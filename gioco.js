@@ -832,7 +832,8 @@ const unoV = l => l[Math.floor(casoV() * l.length)];
 const VESTITI = ['#e0606f', '#4f8fd0', '#f2c94c', '#7cc47f', '#9b7fd0', '#f08a4b', '#5d5a55', '#ef7fb1', '#3fa6a0', '#ffffff', '#c8414f'];
 const PELLI = ['#f6d2b5', '#ecc09c', '#d9a37a', '#b07a52', '#7d5135'];
 const COLORI_AUTO = ['#e86a5f', '#4f8fd0', '#f2c94c', '#ffffff', '#5d5a55', '#7cc47f', '#c9cdd2', '#f08a4b', '#9b7fd0'];
-const NP = 120, NPAC = 36, NF = 64, ALTO = 1.2;   // omini che camminano, pacchi, posti alle finestre; ALTO: quanto sono grandi
+const NP = 120, NPAC = 36, NVAL = 90, NF = 64, ALTO = 1.2;   // omini che camminano, pacchi, valigie, posti alle finestre; ALTO: quanto sono grandi
+const COLORI_VALIGIE = ['#d64b3f', '#3d6fb5', '#2b2a28', '#f2c94c', '#3fa6a0', '#9b7fd0', '#e07a3f', '#7cc47f'];
 const tmpO = new THREE.Object3D(), tmpC = new THREE.Color();
 function inFilaVuota(geo, n, mat = new THREE.MeshLambertMaterial()) {
   const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.castShadow = true;
@@ -841,11 +842,13 @@ function inFilaVuota(geo, n, mat = new THREE.MeshLambertMaterial()) {
 }
 const OM = { corpo: inFilaVuota(new THREE.CylinderGeometry(0.075, 0.1, 0.3, 8), NP), testa: inFilaVuota(new THREE.SphereGeometry(0.08, 10, 8), NP),
   pacco: inFilaVuota(new THREE.BoxGeometry(0.26, 0.22, 0.26), NPAC, new THREE.MeshLambertMaterial({ color: '#c99a62' })),
+  valigia: inFilaVuota(new THREE.BoxGeometry(0.27, 0.33, 0.14), NVAL), manico: inFilaVuota(new THREE.BoxGeometry(0.12, 0.06, 0.035), NVAL, new THREE.MeshLambertMaterial({ color: '#3a3835' })),
   fCorpo: inFilaVuota(new THREE.CylinderGeometry(0.075, 0.1, 0.3, 8), NF), fTesta: inFilaVuota(new THREE.SphereGeometry(0.08, 10, 8), NF) };
 OM.fCorpo.castShadow = OM.fTesta.castShadow = false;
 for (let i = 0; i < NP; i++) { OM.corpo.setColorAt(i, tmpC.set(unoV(VESTITI))); OM.testa.setColorAt(i, tmpC.set(unoV(PELLI))); }
 for (let i = 0; i < NF; i++) { OM.fCorpo.setColorAt(i, tmpC.set(unoV(VESTITI))); OM.fTesta.setColorAt(i, tmpC.set(unoV(PELLI))); }
-const PEDONI = [], LIBERI = { omino: [...Array(NP).keys()], pacco: [...Array(NPAC).keys()] };
+for (let i = 0; i < NVAL; i++) OM.valigia.setColorAt(i, tmpC.set(unoV(COLORI_VALIGIE)));
+const PEDONI = [], LIBERI = { omino: [...Array(NP).keys()], pacco: [...Array(NPAC).keys()], valigia: [...Array(NVAL).keys()] };
 const FOLLA = { arrivi: 0, partenze: 0, verso: 0, traEsci: 0, traAuto: 0, visti: -1 };   // in figure (una ogni 4 passeggeri circa)
 let TERM = null, PARCHEGGIO = null;
 const OFFICINE = {};
@@ -853,16 +856,19 @@ const lunghezza = w => w.slice(1).reduce((t, q, i) => t + Math.hypot(q[0] - w[i]
 const figureDi = a => clamp(Math.round(a.pass / (a.tipo.merci ? 5 : 4)), 2, 9);
 function nascondi(m, i) { tmpO.position.set(0, -10, 0); tmpO.rotation.set(0, 0, 0); tmpO.scale.setScalar(0); tmpO.updateMatrix(); m.setMatrixAt(i, tmpO.matrix); }
 // un omino (o un pacco) che va lungo una strada di punti [x, z]; alla fine sparisce (entra in un edificio, in un'automobile…)
-function pedone(path, { v = 1.7, tipo = 'omino', fine = null, attesa = 0 } = {}) {
+function pedone(path, { v = 1.7, tipo = 'omino', fine = null, attesa = 0, aereo = null, giu = false } = {}) {
   const lib = LIBERI[tipo]; if (!lib.length || path.length < 2) { if (fine) fine(); return null; }
-  const p = { slot: lib.pop(), tipo, path, i: 1, x: path[0][0], z: path[0][1], v, fine, attesa, k: 0, fase: casoV() * 6, esce: false, ry: 0 };
+  const p = { slot: lib.pop(), tipo, path, i: 1, x: path[0][0], z: path[0][1], v, fine, attesa, k: 0, fase: casoV() * 6, esce: false, ry: 0, aereo, giu };
   PEDONI.push(p); return p;
 }
 function liberaPedone(p) {
-  if (p.tipo === 'omino') { nascondi(OM.corpo, p.slot); nascondi(OM.testa, p.slot); } else nascondi(OM.pacco, p.slot);
+  if (p.tipo === 'omino') { nascondi(OM.corpo, p.slot); nascondi(OM.testa, p.slot); }
+  else if (p.tipo === 'valigia') { nascondi(OM.valigia, p.slot); nascondi(OM.manico, p.slot); }
+  else nascondi(OM.pacco, p.slot);
   LIBERI[p.tipo].push(p.slot);
 }
-function sgomberaPedoni() { for (const p of PEDONI) liberaPedone(p); PEDONI.length = 0; OM.corpo.instanceMatrix.needsUpdate = OM.testa.instanceMatrix.needsUpdate = OM.pacco.instanceMatrix.needsUpdate = true; }
+const AGGIORNA_OM = () => { for (const k of ['corpo', 'testa', 'pacco', 'valigia', 'manico']) OM[k].instanceMatrix.needsUpdate = true; };
+function sgomberaPedoni() { for (const p of PEDONI) liberaPedone(p); PEDONI.length = 0; AGGIORNA_OM(); }
 function aggiornaPedoni(dt) {
   for (let j = PEDONI.length - 1; j >= 0; j--) {
     const p = PEDONI[j];
@@ -887,30 +893,69 @@ function aggiornaPedoni(dt) {
       tmpO.rotation.set(0, p.ry, Math.sin(p.fase) * 0.09); tmpO.scale.setScalar(s);
       tmpO.position.set(p.x, (0.15 + su) * s, p.z); tmpO.updateMatrix(); OM.corpo.setMatrixAt(p.slot, tmpO.matrix);
       tmpO.position.set(p.x, (0.38 + su) * s, p.z); tmpO.updateMatrix(); OM.testa.setMatrixAt(p.slot, tmpO.matrix);
+    } else if (p.tipo === 'valigia') {   // la valigia va da sola, di traverso, a saltelli: come portata da un nastro invisibile
+      const su = Math.abs(Math.sin(p.fase * 0.8)) * 0.03;
+      tmpO.rotation.set(0, p.ry + Math.PI / 2, Math.sin(p.fase * 0.8) * 0.12); tmpO.scale.setScalar(s);
+      tmpO.position.set(p.x, (0.165 + su) * s, p.z); tmpO.updateMatrix(); OM.valigia.setMatrixAt(p.slot, tmpO.matrix);
+      tmpO.position.set(p.x, (0.355 + su) * s, p.z); tmpO.updateMatrix(); OM.manico.setMatrixAt(p.slot, tmpO.matrix);
     } else {   // il pacco scivola, come su un nastro
       tmpO.rotation.set(0, p.ry, 0); tmpO.scale.setScalar(s); tmpO.position.set(p.x, 0.11 * s, p.z); tmpO.updateMatrix(); OM.pacco.setMatrixAt(p.slot, tmpO.matrix);
     }
   }
-  OM.corpo.instanceMatrix.needsUpdate = OM.testa.instanceMatrix.needsUpdate = OM.pacco.instanceMatrix.needsUpdate = true;
+  AGGIORNA_OM();
 }
-// la porta dell'aereo: sul fianco verso ovest, un po' avanti
+// la porta dell'aereo: sul fianco verso ovest, un po' avanti; la stiva (o il portellone di Bruno) sul fianco verso est, dietro l'ala
 function portaDi(a) { const F = FORME[a.tipo.id]; a.m.updateMatrixWorld(); const p = a.m.localToWorld(V(-(F.rb + 0.3), 0, F.Lf * 0.18)); return [p.x, p.z]; }
-// al gate: una figura ogni 4 passeggeri circa. Scendendo vanno nel terminal; salendo escono dal terminal e fanno in tempo ad arrivare
+function stivaDi(a) { const F = FORME[a.tipo.id]; a.m.updateMatrixWorld(); const p = a.m.localToWorld(V(F.rb + 0.3, 0, a.tipo.merci ? -0.25 : -F.Lf * 0.15)); return [p.x, p.z]; }
+// le due strade fra l'aereo e il terminal, dall'aereo verso il terminal (per salire si fanno al contrario):
+// le persone dalla porta verso ovest, davanti all'ala, oltre la punta e su fino al terminal a sinistra della passerella
+// (dietro l'aereo non si vedrebbero: la telecamera guarda da sud); i bagagli dalla stiva verso est e su, a destra della passerella
+function stradaPersone(a, st) {
+  if (!a.semiAla) { const B = new THREE.Box3().setFromObject(a.m); a.semiAla = Math.max(a.m.position.x - B.min.x, 0.8); }
+  const [px, pz] = portaDi(a), xl = a.m.position.x - a.semiAla - 0.4, xt = st.x - 0.62;
+  return [[px, pz], [px - 0.25, pz + 0.3], [xl, pz + 0.3], [xl, -5.3], [xt, -5.95], [xt, -6.27]];
+}
+function stradaBagagli(a, st) {
+  const [sx, sz] = stivaDi(a), xr = a.m.position.x + 2.3, xt = st.x + 0.62;
+  return [[sx, sz], [xr, sz - 0.5], [xr, -5.3], [xt, -5.95], [xt, -6.27]];
+}
+const bagagliDi = (a, n) => a.tipo.merci ? n : Math.max(2, Math.round(n * 0.8));   // per Bruno solo pacchi
+// al gate, scendendo: una figura ogni 4 passeggeri circa (per Bruno niente persone) e le valigie (per Bruno i pacchi)
 function passeggeriAlGate(a, s, f) {
   const st = STAZ[s.st]; if (!st || st.tipo !== 'gate') return;
-  if (s.figK !== s.k) { s.figK = s.k; s.fatti = 0; s.nFig = figureDi(a); }   // (lo stesso aereo prima fa scendere, poi salire)
-  const merci = !!a.tipo.merci, n = s.nFig, giu = s.k === 'scendi', fino = giu ? 0.8 : 0.3;
-  if (!a.semiAla) { const B = new THREE.Box3().setFromObject(a.m); a.semiAla = Math.max(a.m.position.x - B.min.x, 0.8); }
-  while (s.fatti < n && f >= fino * s.fatti / n) {
-    s.fatti++;
-    // in fila: dalla porta verso ovest, davanti all'ala, oltre la punta, poi su fino al terminal accanto alla passerella
-    // (dietro l'aereo non si vedrebbero: la telecamera guarda da sud)
-    const [px, pz] = portaDi(a), xl = a.m.position.x - a.semiAla - 0.4, xt = st.x - 0.62;
-    const strada = [[px, pz], [px - 0.25, pz + 0.3], [xl, pz + 0.3], [xl, -5.3], [xt, -5.95], [xt, -6.27]];
-    if (giu) pedone(strada, { v: 1.9, tipo: merci ? 'pacco' : 'omino', fine: merci ? null : () => { FOLLA.arrivi++; } });
-    else {   // chi parte si affretta: deve salire prima che l'aereo se ne vada
-      if (!merci) FOLLA.partenze = Math.max(0, FOLLA.partenze - 1);
-      pedone(strada.slice().reverse(), { v: clamp(lunghezza(strada) / Math.max(0.3, s.dur * (0.95 - fino * s.fatti / n)), 1.9, 7.5), tipo: merci ? 'pacco' : 'omino' });
+  if (s.k === 'sali') { if (!a.imb) a.imb = { st: s.st, n: a.tipo.merci ? 0 : figureDi(a), m: bagagliDi(a, figureDi(a)), fatti: 0, valFatte: 0, tra: 0, dur: s.dur }; return; }
+  if (s.figK !== s.k) { s.figK = s.k; s.fatti = 0; s.valFatte = 0; s.nFig = a.tipo.merci ? 0 : figureDi(a); s.nVal = bagagliDi(a, figureDi(a)); }
+  const fino = 0.65;
+  while (s.fatti < s.nFig && f >= fino * s.fatti / s.nFig) {
+    s.fatti++; pedone(stradaPersone(a, st), { v: 2.4, aereo: a, giu: true, fine: () => { FOLLA.arrivi++; } });
+  }
+  while (s.valFatte < s.nVal && f >= 0.05 + fino * s.valFatte / s.nVal) {
+    s.valFatte++; pedone(stradaBagagli(a, st), { v: 2.2, tipo: a.tipo.merci ? 'pacco' : 'valigia', aereo: a, giu: true });
+  }
+}
+// l'imbarco: comincia quando chi è appena sceso (e i suoi bagagli) è entrato nel terminal, così le due file non si mescolano
+// (ma al massimo si aspetta un terzo del tempo dell'imbarco: l'aereo potrebbe partire subito dopo);
+// poi dal terminal escono uno alla volta le persone (a sinistra) e le valigie (a destra) e vanno all'aereo, in tempo per la fine.
+// Se l'aereo se ne va prima, chi manca resta nel terminal.
+function aggiornaImbarchi(dt) {
+  for (const a of G.aerei) {
+    const I = a.imb; if (!I) continue;
+    const st = STAZ[I.st];
+    if (!st || OCC[I.st] !== a || a.perso || (I.fatti >= I.n && I.valFatte >= I.m)) { a.imb = null; continue; }
+    I.t = (I.t || 0) + dt;
+    if (I.t < I.dur * 0.33 && PEDONI.some(p => p.aereo === a && p.giu)) continue;
+    if ((I.tra -= dt) > 0) continue;
+    const resta = Math.max(0.4, I.dur * 0.92 - I.t), mancano = Math.max(I.n - I.fatti, I.m - I.valFatte);
+    I.tra = clamp(resta * 0.45 / mancano, 0.12, 0.6);
+    if (I.fatti < I.n) {
+      I.fatti++; FOLLA.partenze = Math.max(0, FOLLA.partenze - 1);
+      const w = stradaPersone(a, st).reverse();
+      pedone(w, { v: clamp(lunghezza(w) / resta, 2.1, 4.5), aereo: a });
+    }
+    if (I.valFatte < I.m) {
+      I.valFatte++;
+      const w = stradaBagagli(a, st).reverse();
+      pedone(w, { v: clamp(lunghezza(w) / resta, 2.0, 4.5), tipo: a.tipo.merci ? 'pacco' : 'valigia', aereo: a });
     }
   }
 }
@@ -921,7 +966,7 @@ function aggiornaFolla(dt) {
   const ex = TERM.t1 + 0.55, porta = [[TERM.t1 + 0.05, -7.3], [ex, -7.3], [ex, -11.0]];
   if (FOLLA.arrivi > 0 && (FOLLA.traEsci -= dt) <= 0) { FOLLA.arrivi--; FOLLA.traEsci = 0.55 + casoV() * 0.9; vaACasa(porta, ex); }
   let domanda = 0;
-  for (const a of G.aerei) if (!a.tipo.merci && a.b.sali && !a.perso && a.stato !== 'arriva') domanda += figureDi(a) - (a.serv && a.serv.figK === 'sali' ? a.serv.fatti : 0);
+  for (const a of G.aerei) if (!a.tipo.merci && !a.perso) domanda += a.imb ? a.imb.n - a.imb.fatti : (a.b.sali && a.stato !== 'arriva' ? figureDi(a) : 0);
   const manca = domanda - FOLLA.partenze - FOLLA.verso;
   // chi aspettava un aereo che non c'è più (se n'è andato arrabbiato) torna a casa
   if (manca < 0 && FOLLA.partenze > 0 && (FOLLA.traTorna = (FOLLA.traTorna || 0) - dt) <= 0) { FOLLA.partenze--; FOLLA.arrivi++; FOLLA.traTorna = 1.5; }
@@ -2351,7 +2396,7 @@ function giro(ora) {
   if ((traSalva -= dtReale) <= 0) { traSalva = 4; if (!G.pausa) salvaPartita(); }   // si salva da sola ogni 4 secondi di gioco
   for (const a of [...G.aerei]) a.aggiorna(dt);
   aggiornaGocce(dt); aggiornaLavaggi(dt); aggiornaTraffico(dt);
-  if (!VETRINA) { aggiornaPedoni(dt); aggiornaFolla(dt); aggiornaParcheggio(dt); aggiornaOfficine(dt); }
+  if (!VETRINA) { aggiornaImbarchi(dt); aggiornaPedoni(dt); aggiornaFolla(dt); aggiornaParcheggio(dt); aggiornaOfficine(dt); }
 
   // posti che si accendono quando un aeroplanino è scelto: luce e bollino che pulsa sulla prossima tappa
   // (in cielo, finché non ha la pista, solo le piste); gli altri posti dove può andare al posto di una tappa hanno un bollino fermo
@@ -2436,5 +2481,5 @@ else if (salvata) {
 }
 else iniziaGiornata(G.giorno);
 requestAnimationFrame(giro);
-window.GIOCO = { PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA,
+window.GIOCO = { PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
   persone: () => ({ folla: { ...FOLLA }, pedoni: PEDONI.length, auto: PARCHEGGIO ? PARCHEGGIO.mobili.filter(m => m.attiva).length : -1, finestre: TERM ? TERM.finestre.length : -1, officine: Object.values(OFFICINE).map(o => +o.att.toFixed(2)) }) };
