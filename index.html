@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tino Airport">
+<meta name="theme-color" content="#cfe8f2">
+<title>Tino Airport</title>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icona.png">
+<link rel="apple-touch-icon" href="icona.png">
+<style>
+:root{--ink:#2b2a28;--grigio:#77716a;--ui:"Avenir Next",-apple-system,system-ui,"Helvetica Neue",sans-serif}
+*{box-sizing:border-box}
+html{background:#bfe2a3;height:100%}
+body{margin:0;height:100%;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  font-family:var(--ui);color:var(--ink);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+#tela{position:fixed;inset:0;width:100%;height:100%;display:block}
+#strato{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+
+/* barra in alto */
+#barra{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));
+  display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.9);border-radius:24px;padding:7px 8px 7px 18px;
+  box-shadow:0 4px 18px rgba(40,60,40,.10)}
+.nome{font-weight:700;font-size:17px;letter-spacing:-.01em;white-space:nowrap}
+.nome small{font-weight:500;color:var(--grigio);margin-left:6px;font-size:13px}
+.conti{margin-left:auto;display:flex;gap:16px;font-size:15px;white-space:nowrap}
+.conti span{display:flex;align-items:center;gap:6px}
+.conti b{font-weight:700;font-variant-numeric:tabular-nums}
+.conti svg{width:18px;height:18px}
+button.tondo{width:38px;height:38px;flex:none;border-radius:50%;border:0;background:var(--ink);color:#fff;font:700 18px/1 var(--ui);
+  display:grid;place-items:center;cursor:pointer;padding:0}
+button.tondo svg{width:20px;height:20px}
+button.tondo:active{transform:scale(.94)}
+
+/* consiglio in basso */
+#consiglio{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));
+  background:rgba(43,42,40,.86);color:#fff;padding:11px 20px;border-radius:99px;font-size:16px;font-weight:600;
+  white-space:nowrap;max-width:min(46vw,620px);overflow:hidden;text-overflow:ellipsis;transition:opacity .25s}
+#consiglio.vuoto{opacity:0}
+
+/* fumetti sopra gli aeroplanini */
+/* piccoli, così non rubano la scena alle faccine (richiesta del 25/12 sera) */
+.fumetto{position:absolute;left:0;top:0;display:flex;gap:2px;padding:3px 4px 8px;background:#fff;border-radius:12px;
+  box-shadow:0 2px 8px rgba(0,0,0,.14);will-change:transform;transition:opacity .3s}
+.fumetto::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-top-color:#fff;border-bottom:0}
+.fumetto.sotto::after{top:-5px;bottom:auto;border:5px solid transparent;border-bottom-color:#fff;border-top:0}
+.fumetto.scelto{box-shadow:0 0 0 2.5px #f2b632,0 2px 8px rgba(0,0,0,.14)}
+.fumetto.via{opacity:0;pointer-events:none}
+.fumetto{pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ico{position:relative;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#f3efe7;transition:transform .3s,opacity .3s}
+/* le tappe in fila, nell'ordine in cui le farà; su quelle prenotate il numero del posto (gate 2, pompa 1…), se ce n'è più d'uno */
+.ico[data-n]::after{content:attr(data-n);position:absolute;top:-5px;right:-5px;min-width:12px;height:12px;border-radius:99px;background:#2b2a28;color:#f2c94c;font:700 8.5px/12px var(--ui);text-align:center;box-shadow:0 0 0 1.5px #fff}
+.ico svg{width:15px;height:15px}
+.ico.incorso{background:conic-gradient(#7dcfb0 calc(var(--p,0)*360deg),#f3efe7 0)}
+.ico.fatto{transform:scale(0);opacity:0}
+.ico.dopo{opacity:.35;filter:grayscale(1)}
+/* i segnalini dei posti: con un aereo scelto, dove può andare (si toccano anche se c'è sopra un altro aereo); niente numeri */
+.bollino{position:absolute;left:0;top:0;width:0;height:0;z-index:5;display:none;pointer-events:none}
+.bollino.si{display:block}
+.bollino .dentro{position:absolute;left:0;top:0;width:28px;height:37px;transform:translate(-14px,-37px);transform-origin:14px 37px;
+  pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;animation:saltella .8s ease-in-out infinite alternate}
+.bollino b{position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#f2b632;color:#fff;
+  font:800 16px/1 var(--ui);box-shadow:0 0 0 2.5px #fff,0 3px 8px rgba(0,0,0,.3)}
+.bollino b svg{width:17px;height:17px}
+.bollino .dentro::after{content:"";position:absolute;left:50%;top:29px;margin-left:-5px;border:5px solid transparent;border-top:8px solid #fff;border-bottom:0}
+.bollino.sosta b{background:#4f8fd0}
+.bollino.alt .dentro{animation:none;transform:translate(-14px,-37px) scale(.68);opacity:.8}
+@keyframes saltella{from{transform:translate(-14px,-37px)}to{transform:translate(-14px,-43px)}}
+/* il «✓» che compare un attimo sul posto appena prenotato */
+.ok{position:absolute;left:0;top:0;z-index:6;pointer-events:none}
+.ok i{position:absolute;left:-17px;top:-46px;width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;
+  box-shadow:0 3px 10px rgba(0,0,0,.25);animation:spunta 1.05s ease-out forwards}
+.ok svg{width:22px;height:22px}
+@keyframes spunta{0%{transform:scale(1.9);opacity:0}22%{transform:scale(.88);opacity:1}36%{transform:scale(1)}72%{transform:scale(1);opacity:1}100%{transform:translateY(-12px) scale(.9);opacity:0}}
+/* il timer della pazienza: si accorcia e passa dal verde al rosso */
+.tempo{position:absolute;left:7px;right:7px;bottom:3px;height:3px;border-radius:9px;background:#ece5d8;overflow:hidden}
+.tempo i{display:block;width:100%;height:100%;border-radius:9px;transform-origin:left center;background:#5cb88a}
+.tempo.poco i{animation:lampeggia .5s steps(2,start) infinite}
+@keyframes lampeggia{to{opacity:.25}}
+.fumetto.felice .tempo{display:none}
+.fumetto.etichetta{font-weight:700;font-size:14px;padding:6px 13px;white-space:nowrap}
+.nota{display:none;font-size:15px;line-height:22px;padding:0 3px}
+.fumetto.felice .nota{display:block;animation:canta .5s ease-in-out infinite alternate}
+@keyframes canta{from{transform:translateY(1px) rotate(-8deg)}to{transform:translateY(-3px) rotate(8deg)}}
+.grr{display:none;width:22px;height:22px}
+.grr svg{width:22px;height:22px}
+.fumetto.arrabbiato .ico,.fumetto.arrabbiato .tempo{display:none}
+.fumetto.arrabbiato .grr{display:block;animation:sbotta .3s ease-in-out infinite alternate}
+@keyframes sbotta{from{transform:scale(.8) rotate(-6deg)}to{transform:scale(1.08) rotate(6deg)}}
+
+/* aiuto */
+#aiuto{position:fixed;inset:0;background:rgba(43,42,40,.35);display:grid;place-items:center;padding:20px}
+#aiuto[hidden]{display:none}
+.velo{position:fixed;inset:0;background:rgba(43,42,40,.35);display:grid;place-items:center;padding:20px}
+.velo[hidden]{display:none}
+#g-corpo p{margin:0 0 9px;font-size:16px;line-height:1.45}
+#g-corpo .piccolo{font-size:13.5px;color:var(--grigio)}
+#g-corpo .timbri{display:block;font-size:40px;letter-spacing:6px;color:#f2b632;line-height:1.1;margin:2px 0 6px}
+#g-corpo .timbri i{font-style:normal;color:#e6dfd2}
+#g-bottoni{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.carta button.secondario{background:#e9e3d7;color:var(--ink)}
+.carta button:disabled{opacity:.38;cursor:default}
+.carta svg.moneta{width:18px;height:18px;vertical-align:-3.5px}
+#g-corpo .borsa{font-size:17px;margin:0 0 12px}
+.merce{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #ebe4d6}
+.merce .ico{width:38px;height:38px;flex:none;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.merce .ico svg{width:22px;height:22px}
+.merce .m-testo{flex:1;font-size:15.5px;line-height:1.3}
+.merce .m-testo small{display:block;color:var(--grigio);font-size:13px;margin-top:2px}
+.merce .pallini{margin-left:8px;white-space:nowrap}
+.merce .pallini i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e2dacb;margin-right:3px;vertical-align:1px}
+.merce .pallini i.si{background:#f2b632}
+.merce button{flex:none;padding:10px 14px;font-size:15px;white-space:nowrap}
+.merce button svg.moneta{width:16px;height:16px;vertical-align:-3px}
+.carta{background:#fbf8f2;border-radius:24px;max-width:520px;width:100%;max-height:88vh;overflow:auto;padding:24px 26px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.carta h2{margin:0 0 10px;font-size:22px}
+.carta ul{margin:0 0 14px;padding-left:20px}
+.carta li{margin:0 0 8px;font-size:16px;line-height:1.45}
+.carta .crediti{font-size:12.5px;color:var(--grigio);line-height:1.45;margin:14px 0 16px}
+.carta button{font:600 16px/1 var(--ui);border:0;border-radius:99px;padding:13px 22px;background:var(--ink);color:#fff;cursor:pointer}
+
+#gira{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 60px);transform:translateX(-50%);display:none;
+  background:rgba(255,255,255,.9);padding:8px 14px;border-radius:99px;font-size:14px;color:var(--grigio);white-space:nowrap}
+@media (orientation:portrait) and (max-width:700px){#gira{display:block}.nome small{display:none}}
+@media (max-width:560px){.conti{gap:10px;font-size:14px}.nome{font-size:15px}}
+/* schermi bassi (telefono in orizzontale): comandi più piccoli, più spazio all'aeroporto */
+@media (max-height:500px){
+  #barra{top:max(6px,env(safe-area-inset-top));padding:4px 5px 4px 14px;border-radius:20px}
+  .nome{font-size:15px}.nome small{font-size:12px}.conti{font-size:14px;gap:12px}
+  button.tondo{width:30px;height:30px;font-size:15px}button.tondo svg{width:17px;height:17px}
+  #consiglio{bottom:max(8px,env(safe-area-inset-bottom));padding:7px 15px;font-size:14px}
+  .fumetto{gap:1px;padding:2px 3px 6px;border-radius:10px}
+  .fumetto::after{bottom:-4px;margin-left:-4px;border-width:4px}
+  .fumetto.sotto::after{top:-4px;border-width:4px}
+  .tempo{left:5px;right:5px;bottom:2px;height:2.5px}
+  .ico{width:17px;height:17px}.ico svg{width:12px;height:12px}.nota{font-size:12px;line-height:17px}
+  .ico[data-n]::after{top:-4px;right:-4px;min-width:10px;height:10px;font-size:7px;line-height:10px}
+  .grr,.grr svg{width:17px;height:17px}
+  .bollino .dentro{width:24px;height:32px;transform:translate(-12px,-32px);transform-origin:12px 32px}
+  .bollino b{width:24px;height:24px;font-size:13px}.bollino b svg{width:14px;height:14px}
+  .bollino .dentro::after{top:25px;border-width:4px;border-top-width:7px;margin-left:-4px}
+  .bollino.alt .dentro{transform:translate(-12px,-32px) scale(.68)}
+  @keyframes saltella{from{transform:translate(-12px,-32px)}to{transform:translate(-12px,-37px)}}
+  .ok i{left:-14px;top:-38px;width:28px;height:28px}.ok svg{width:18px;height:18px}
+}
+</style>
+</head>
+<body>
+<canvas id="tela"></canvas>
+<div id="strato"></div>
+
+<header id="barra">
+  <div class="nome">Tino Airport<small id="c-giorno">Giornata 1</small></div>
+  <div class="conti">
+    <span title="Aerei partiti contenti"><svg viewBox="0 0 24 24"><path d="M2.5 13.5 21 7.5c1-.3 1.6.9.8 1.5L15 14l-1.5 6.5-2.2.8.2-5.5-4.5 1.6-1.4 2.6-1.8.4.6-3.8-3-1.2z" fill="#2b2a28"/></svg><b id="c-partiti">0</b></span>
+    <span title="Passeggeri"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.4" fill="#2b2a28"/><rect x="7" y="11.5" width="10" height="9.5" rx="4.5" fill="#2b2a28"/></svg><b id="c-pass">0</b></span>
+    <span title="Monete"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M12 7.2v9.6M9.4 9.6h4.1a1.6 1.6 0 0 1 0 3.2h-3a1.6 1.6 0 0 0 0 3.2h4.1" stroke="#9a6608" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><b id="c-monete">0</b></span>
+  </div>
+  <button class="tondo" id="b-pausa" aria-label="Pausa"><svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.8" height="14" rx="1.4" fill="#fff"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.4" fill="#fff"/></svg></button>
+  <button class="tondo" id="b-suono" aria-label="Suono"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path id="onde" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+  <button class="tondo" id="b-aiuto" aria-label="Come si gioca">?</button>
+</header>
+
+<div id="consiglio" class="vuoto"></div>
+<div id="gira">Meglio con il telefono in orizzontale</div>
+
+<div id="giorno" class="velo" hidden>
+  <div class="carta">
+    <h2 id="g-titolo"></h2>
+    <div id="g-corpo"></div>
+    <div id="g-bottoni"></div>
+  </div>
+</div>
+
+<div id="aiuto" hidden>
+  <div class="carta">
+    <h2>Come si gioca</h2>
+    <ul>
+      <li><b>Tocca l'aeroplanino</b> (o il suo fumetto), poi <b>tocca i posti</b> dove deve andare, <b>uno dopo l'altro</b>: la pista, il gate, la pompa, il lavaggio, di nuovo il gate… L'aereo resta scelto finché non hai prenotato tutto, così non devi toccarlo ogni volta.</li>
+      <li>Quando un aereo è scelto, sui posti dove può andare compare un <b>segnalino giallo che saltella</b> (sulle piazzole di sosta è blu, con la «P»). Tocca il segnalino, o il posto, e la tappa è prenotata, <b>anche se c'è sopra un altro aereo</b>: il tuo aspetta il suo turno. Quando prenoti, lì compare un attimo un <b>«✓»</b>.</li>
+      <li>Toccare un aereo vuol dire sempre <b>scegliere quell'aereo</b>; toccare un posto o un segnalino vuol dire <b>prenotare</b>. Per lasciare la scelta, tocca un punto vuoto o di nuovo l'aereo.</li>
+      <li>In cielo gli serve per prima cosa <b>la pista</b> per atterrare; poi puoi già prenotargli gate, pompa e il resto. Con <b>due tocchi sull'aereo</b> sceglie da solo una pista libera.</li>
+      <li>Nel <b>fumetto</b> le icone sono in fila nell'ordine in cui farà le tappe. Quando di un posto ce n'è più d'uno, il numerino su ogni icona dice <b>in quale</b> andrà (per esempio scende al gate 2, fa il pieno alla pompa 1): è lo stesso numero dei <b>cartelli</b> sugli edifici, sopra ogni gate sul terminal, sul distributore, sopra la porta dell'hangar e accanto all'inizio di ogni pista. Quando è tutto prenotato, se vuoi tocca la pista da cui deve <b>partire</b>: in fondo al fumetto compare l'aereo che decolla.</li>
+      <li>A terra, sempre in quest'ordine: prima <b>il gate</b> per far scendere i passeggeri; poi, se il fumetto li chiede, <b>la pompa</b> per il pieno, <b>l'officina</b> per il controllo e il lavaggio; per ultimo di nuovo <b>il gate</b>, dove salgono i nuovi passeggeri. Le icone chiare nel fumetto sono quelle da prenotare più avanti.</li>
+      <li>La <b>barretta</b> in fondo al fumetto è la sua pazienza: si accorcia piano piano, più in fretta quando aspetta te, e passa dal verde al rosso. Ogni lavoro fatto gliene ridà un po'. Se finisce, se ne va arrabbiato.</li>
+      <li>Quando il fumetto è vuoto, va da solo a decollare.</li>
+      <li>Chi non ha dove andare (o trova il posto occupato) aspetta in una <b>piazzola di sosta</b>, quella con la «P» blu: lì la pazienza cala più piano. Un aereo fermo a fine pista la blocca: mandalo via presto.</li>
+      <li><b>Hai cambiato idea?</b> Tocca di nuovo l'aereo, anche mentre si muove, poi un altro posto dello stesso tipo (l'altro gate, l'altra pompa, una piazzola…): la tappa cambia, e se ci stava già andando cambia strada subito (se serve fa inversione) o appena la via è libera. In cielo, finché gira in tondo, puoi cambiargli la pista.</li>
+      <li>Se il posto che scegli è <b>occupato</b>, il tuo aereo aspetta il suo turno (e intanto si spazientisce), poi ci va. Se però quando tocca a lui c'è un altro posto uguale libero (un altro gate, l'altra pista…), ci va da solo.</li>
+      <li>A terra gli aerei non si scontrano mai: chi è dietro si ferma e aspetta, e prima di partire ognuno guarda che nessuno gli venga incontro sulla via di rullaggio.</li>
+      <li>Dalla giornata 5 c'è l'<b>hangar del lavaggio</b>: gli aerei sporchi (grigi di polvere, con gli schizzi di fango) vanno lavati, come il pieno e l'officina, fra lo scendere e il salire dei passeggeri. Il portale con le spazzole passa sopra l'aereo, e quando esce l'aereo è di nuovo bianco e luccica.</li>
+      <li>Ogni passeggero e ogni pacco vale una <b>moneta</b>, e ogni timbro a fine giornata 25. Con le monete, nel <b>negozio</b> (all'inizio e alla fine di ogni giornata), migliori gate, pompa, officina e lavaggio fino al livello 3 (più veloci, e l'edificio cresce: il terminal si alza di un piano, la pompa diventa doppia col serbatoio e poi ha la pensilina, gli hangar si ingrandiscono), o compri la sala d'attesa con la musica: chi aspetta perde la pazienza più piano.</li>
+      <li>Il tasto <b>pausa</b> in alto ferma tutto (dalla tastiera: P o Esc). La partita <b>si salva da sola</b>: se chiudi la pagina o passi a un'altra app, la ritrovi com'era, anche il giorno dopo.</li>
+      <li>Ogni <b>giornata</b> arrivano più aerei, e l'aeroporto cresce: prima una pista in più, poi più gate (il terminal si allunga), pompe e officine. Gate e officine stanno davanti al terminal; pompe e piazzole di sosta dall'altra parte della via, verso le piste. Arrivano anche aerei nuovi: Lilla, Bruno (il cargo, porta pacchi) e Gigia (la grande). Alla fine i timbri: più aerei contenti, più timbri.</li>
+    </ul>
+    <p class="crediti">Suoni: motore a elica «Musée défense aérienne - Cessna Crane piston engine», Cantons-de-l'Est, CC BY-SA 4.0 (anche atterraggio e decollo ricavati restano CC BY-SA 4.0) · «Propeller plane and birds singing», ezwa, pubblico dominio · «Water bubbles chortling», stephan, pubblico dominio · «WWS Pneumaticdrill», Work With Sounds / Technical Museum of Slovenia, CC BY 4.0 · «Wasstraat - Car Wash», Dirk-Jan Hanegraaff, CC BY 3.0 · tutti da Wikimedia Commons. Grafica 3D con three.js (licenza MIT).</p>
+    <button id="b-chiudi">Gioca</button>
+  </div>
+</div>
+
+<script src="suoni.js"></script>
+<script type="module" src="gioco.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

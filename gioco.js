@@ -1,0 +1,2051 @@
+/* Tino Airport · Tappa 2
+   Un aeroporto visto in 3D di sbieco come un plastico, che cresce giornata dopo giornata:
+   prima più piste, poi più gate, poi più pompe, per ultime più officine (scelta del 24/12).
+   Gli aerei arrivano sempre più numerosi e sono di quattro tipi (Pippo, Lilla, Bruno, Gigia),
+   ognuno travestito a modo suo. Prima scendono i passeggeri, poi pieno e/o officina, per ultimi
+   salgono i nuovi. Le tappe si possono prenotare; chi non ha dove andare aspetta in una piazzola
+   di sosta. Un timer nel fumetto dice quanta pazienza gli resta. A terra non si scontrano mai:
+   chi è dietro si ferma e aspetta.
+   Suoni veri e voci registrate apposta (suoni.js). */
+import * as THREE from './vendor/three.module.js';
+import { TRAVESTIMENTI, scegliTravestimento, vesti, mettiUmore } from './travestimenti.js';
+
+const Q = new URLSearchParams(location.search);
+const TEST = Q.has('test');                       // prova automatica: gioca da solo e scrive «TEST OK» nel titolo
+const VEL = TEST ? Number(Q.get('vel') || 8) : 1; // nella prova il tempo corre più veloce
+const VETRINA = Q.has('vetrina');                 // la vetrina dei travestimenti e dei tipi (vedi in fondo)
+
+/* ---------------- colori ---------------- */
+const C = {
+  cielo: '#cfe8f2', erba: '#bfe2a3', erba2: '#b3db97', pista: '#8e9299', bianco: '#ffffff', taxi: '#aab0b6',
+  piazzale: '#c9cdd2', giallo: '#f2c94c', terminal: '#f7f2e8', vetro: '#9fd2ea', tetto: '#e4dccb',
+  pompa: '#5ea7d8', serbatoio: '#f3f6f8', officina: '#f2ab8c', officinaScuro: '#de9272', pavimento: '#bdb8b0',
+  foglia: '#6dbb72', foglia2: '#5aa864', foglia3: '#86c97a', tronco: '#a8784f', nuvola: '#ffffff', sosta: '#4f8fd0',
+  pippo: '#f4c542', lilla: '#b79ce0', bruno: '#ee8a4e', gigia: '#6fb3e0',
+  bianco_aereo: '#f6f3ec', ali: '#e7e2d8', motore: '#d9d3c7', finestrino: '#7fb2cf',
+  occhio: '#2b2a28', guancia: '#f29bae', bocca: '#2b2a28', ruota: '#3d3b38', elica: '#8a857c',
+  manica: '#f08a4b', palo: '#d9d4cc', oro: '#f2b632', scuro: '#55524d',
+  lavaggio: '#8fd0e6', lavaggioScuro: '#4f9fbf', spazzola: '#3f7fd6', spazzola2: '#8cc0f2', fango: '#6b5338', fango2: '#8a7556', sporco: '#c9c0ad', sporcoAli: '#bfb6a2', cemento: '#a8a39b', rotaia: '#dfe2e6',
+  asfalto: '#a3a6aa', strisce: '#f4f4ef', roggia: '#9fd0e0', argine: '#a6cc8a', sterrato: '#dccfb1', recinto: '#c4c9ce',
+  muro: '#f0e5d2', coppi: '#d98a69', fienile: '#c98f6d', fieno: '#e9cf7c', silo: '#e5e1d9', finestra: '#6f7f8c',
+  pioppo: '#6fa86a', pioppo2: '#7fb974', pioppo3: '#5f9a61', siepe: '#7cb46c', siepe2: '#8cc27a', vetroAuto: '#d2e4ec',
+  luce: '#fffbe2', luceVerde: '#7fe08c', luceRossa: '#ff7b6c', goccia: '#a9def5'
+};
+
+/* ---------------- utilità ---------------- */
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const angolo = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+function semeCasuale(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const caso = TEST ? semeCasuale(7) : Math.random;
+const unoDi = l => l[Math.floor(caso() * l.length)];
+
+/* ---------------- motore 3D ---------------- */
+const tela = document.getElementById('tela');
+const renderer = new THREE.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBuffer: TEST || Q.has('foto') });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const scena = new THREE.Scene();
+scena.background = new THREE.Color(C.erba);
+
+const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
+const MIRA = V(0, 0, -3);
+const DIR_CAM = V(0.22, 1, 1).normalize();   // di sbieco dall'alto, come guardare un plastico
+const VERSO_DI_NOI = Math.atan2(DIR_CAM.x, DIR_CAM.z);   // la direzione in cui un aereo ci guarda in faccia
+
+scena.add(new THREE.HemisphereLight(0xffffff, 0x9fbf86, 1.25));
+const sole = new THREE.DirectionalLight(0xfff3df, 2.0);
+sole.position.set(-14, 30, 16); sole.target.position.set(0, 0, -3);
+sole.castShadow = true; sole.shadow.mapSize.set(2048, 2048);
+Object.assign(sole.shadow.camera, { left: -36, right: 36, top: 30, bottom: -30, near: 1, far: 90 });
+sole.shadow.bias = -0.0004; sole.shadow.normalBias = 0.03; sole.shadow.radius = 2.5;
+scena.add(sole, sole.target);
+
+const MAT = {};
+const mat = col => MAT[col] || (MAT[col] = new THREE.MeshLambertMaterial({ color: col }));
+function mesh(geo, col, { x = 0, y = 0, z = 0, ombra = true, riceve = true, padre = scena } = {}) {
+  const m = new THREE.Mesh(geo, typeof col === 'string' ? mat(col) : col);
+  m.position.set(x, y, z); m.castShadow = ombra; m.receiveShadow = riceve; padre.add(m); return m;
+}
+const PICK = [];   // cose che si possono toccare
+
+// il prato e le nuvole restano sempre; l'aeroporto (AERO) si ricostruisce a ogni giornata
+mesh(new THREE.PlaneGeometry(320, 320), C.erba, { ombra: false }).rotation.x = -Math.PI / 2;
+const nuvole = [];
+{ const r = semeCasuale(5), matN = new THREE.MeshLambertMaterial({ color: C.nuvola, transparent: true, opacity: 0.92 });
+  for (let i = 0; i < 6; i++) {
+    const g = new THREE.Group();
+    for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9 + r() * 0.7, 1), matN); s.position.set(k * 1.1 - 1.6, r() * 0.4, (r() - .5) * 0.8); s.scale.y = 0.7; g.add(s); }
+    g.position.set(-40 + i * 15 + r() * 4, 12 + r() * 2, -26 + r() * 22);
+    scena.add(g); nuvole.push(g);
+  } }
+
+/* ---------------- le giornate: gli aerei aumentano piano piano, l'aeroporto cresce ----------------
+   piste, gate, pompe, officine, lavaggi, soste: quanti ce ne sono · tipi: chi può arrivare
+   aerei: quanti ne arrivano in tutto · insieme: quanti al massimo nello stesso momento · ogni: secondi fra un arrivo e l'altro */
+const GIORNATE = [null,
+  { piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 1, tipi: ['pippo'], aerei: 5, insieme: 2, ogni: 22 },
+  { piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 2, tipi: ['pippo', 'lilla'], aerei: 6, insieme: 2, ogni: 19 },
+  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 2, tipi: ['pippo', 'lilla', 'bruno'], aerei: 7, insieme: 3, ogni: 18 },
+  { piste: 2, gate: 2, pompe: 1, officine: 1, lavaggi: 0, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 8, insieme: 3, ogni: 17 },
+  { piste: 2, gate: 2, pompe: 2, officine: 1, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 9, insieme: 4, ogni: 16 },
+  { piste: 2, gate: 2, pompe: 2, officine: 2, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 10, insieme: 4, ogni: 15 },
+  { piste: 2, gate: 3, pompe: 2, officine: 2, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 11, insieme: 5, ogni: 14 },
+];
+function giornata(n) {
+  if (n < GIORNATE.length) return GIORNATE[n];
+  const u = GIORNATE[GIORNATE.length - 1], k = n - GIORNATE.length + 1;   // dopo l'ultima: solo più aerei, più fitti
+  return { ...u, aerei: u.aerei + k, ogni: Math.max(9, u.ogni - 0.6 * k) };
+}
+
+/* ---------------- le monete e i miglioramenti comprati (restano fra una giornata e l'altra) ---------------- */
+const NEGOZIO = 'aeroportino.negozio';
+const NEG = (() => {
+  const base = { monete: 0, livelli: { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0 } };
+  try { const n = JSON.parse(localStorage.getItem(NEGOZIO)); if (n && n.livelli) return { monete: Math.max(0, n.monete | 0), livelli: { ...base.livelli, ...n.livelli } }; } catch (e) { }
+  return base;
+})();
+function salvaNegozio() { if (TEST) return; try { localStorage.setItem(NEGOZIO, JSON.stringify(NEG)); } catch (e) { } }
+// cosa si compra: gate, pompa, officina e lavaggio hanno tre livelli (veloci ×1, ×1,5, ×2: VELOCITA), e a ogni livello l'edificio cresce
+// (vedi costruisci); la sala d'attesa con la musica si compra una volta
+const MERCE = [
+  { k: 'gate', nome: 'Gate', cosa: 'i passeggeri scendono e salgono più in fretta, e il terminal cresce di un piano', prezzi: [0, 0, 150, 400], max: 3 },
+  { k: 'pompa', nome: 'Pompa', cosa: 'riempie il serbatoio più in fretta: distributore doppio col serbatoio, poi la pensilina', prezzi: [0, 0, 120, 320], max: 3 },
+  { k: 'officina', nome: 'Officina', cosa: "ripara più in fretta: l'hangar si ingrandisce, poi arrivano la gru e i fari", prezzi: [0, 0, 120, 320], max: 3 },
+  { k: 'lavaggio', nome: 'Lavaggio', cosa: "lava più in fretta (arriva con la giornata 5): l'hangar si alza, coi serbatoi dell'acqua", prezzi: [0, 0, 120, 320], max: 3 },
+  { k: 'sala', nome: "Sala d'attesa con la musica", cosa: 'chi aspetta perde la pazienza più piano', prezzi: [0, 250], max: 1 },
+];
+const PREMIO_TIMBRO = 25;   // monete in più per ogni timbro a fine giornata (le altre: una per passeggero o pacco)
+
+/* ---------------- l'aeroporto, costruito per la giornata ---------------- */
+const AERO = new THREE.Group(); scena.add(AERO);
+const am = (geo, col, o = {}) => mesh(geo, col, { padre: AERO, ...o });
+const box = (w, h, d, col, o) => am(new THREE.BoxGeometry(w, h, d), col, o);
+const cil = (rt, rb, h, seg, col, o) => am(new THREE.CylinderGeometry(rt, rb, h, seg), col, o);
+const INVISIBILE = new THREE.MeshBasicMaterial({ visible: false });
+const PASSO = 7.2, ZS = -2.3, ZT = 3, ZS2 = 8.3, PZ = 13.5, PZ2 = 19.1;   // fra le piazzole · piazzole a nord · via di rullaggio · piazzole a sud · pista 1 · pista 2
+const BISOGNI = { gate: ['scendi', 'sali'], pompa: ['pieno'], officina: ['officina'], lavaggio: ['lavaggio'], sosta: [] };
+const SPAZZOLE = {};   // le spazzole di ogni lavaggio, che girano mentre lava
+// dove si va (riempiti da costruisci): i punti a terra e le strade, i posti, chi li occupa
+const NODI = {}, ARCHI = [], STAZ = {}, OCC = {}, BERSAGLI = {}, RUNWAY = {}, PISTE = [], PASSERELLE = [];
+const PUNTI_TERRA = [], PUNTI_CIELO = [], ALTI = [];   // ALTI: le cime degli edifici, che devono restare sotto la barra
+const CENTRO = V(0, 5.0, -6), RAGGIO = 6.2, RAGGIO_Z = 4.6, W_CERCHIO = 3.0 / 5.4;   // il giro dove aspettano in cielo: un ovale, più largo che profondo
+const nelCerchio = (a, y = CENTRO.y) => V(CENTRO.x + RAGGIO * Math.cos(a), y, CENTRO.z + RAGGIO_Z * Math.sin(a));
+const lungoCerchio = a => V(-RAGGIO * Math.sin(a), 0, RAGGIO_Z * Math.cos(a));   // la direzione in cui si vola nel giro (lunga quanto la velocità per W_CERCHIO = 1)
+const ENTRATA = V(36, 8.5, -14);                                  // da dove arrivano
+
+function taxi(x1, z1, x2, z2) {   // via di rullaggio con la riga gialla
+  const lx = Math.abs(x2 - x1), lz = Math.abs(z2 - z1), cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
+  box(lx + 1.5, 0.04, lz + 1.5, C.taxi, { x: cx, y: 0.02, z: cz, ombra: false });
+  box(lx ? lx : 0.08, 0.012, lz ? lz : 0.08, C.giallo, { x: cx, y: 0.047, z: cz, ombra: false });
+}
+/* ---------------- il paesaggio attorno: la pianura coi campi, i filari di pioppi, la roggia, la strada col parcheggio, la cascina ----------------
+   tutto in pochi pezzi (un tappeto unico per i campi, copie in serie per alberi, paletti, luci e automobili): va liscio anche sul telefono */
+function tappeto(quads) {   // tanti rettangoli piatti, ognuno col suo colore, in un pezzo solo
+  const pos = [], col = [], c = new THREE.Color();
+  for (const [x0, z0, x1, z1, y, colore] of quads) {
+    c.set(colore);
+    pos.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0);
+    for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  m.receiveShadow = true; AERO.add(m); return m;
+}
+function inSerie(geo, pezzi, { ombra = true, luce = false } = {}) {   // tante copie dello stesso pezzo, ognuna al suo posto e col suo colore
+  if (!pezzi.length) return null;
+  const m = new THREE.InstancedMesh(geo, luce ? new THREE.MeshBasicMaterial() : new THREE.MeshLambertMaterial(), pezzi.length);
+  const o = new THREE.Object3D(), c = new THREE.Color();
+  pezzi.forEach((p, i) => {
+    o.position.set(p.x, p.y || 0, p.z); o.rotation.set(0, p.ry || 0, 0); o.scale.set(p.sx || 1, p.sy || p.sx || 1, p.sz || p.sx || 1);
+    o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(p.col));
+  });
+  m.castShadow = ombra; m.receiveShadow = true; m.frustumCulled = false; AERO.add(m); return m;
+}
+function tetto(x, y0, z, lungo, mezzoFondo, alto, col, ry = 0) {   // tetto a due falde (un prisma), con la gronda all'altezza y0
+  const g = new THREE.CylinderGeometry(1, 1, 1, 3); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI / 2);
+  const m = am(g, new THREE.MeshLambertMaterial({ color: col, flatShading: true }), { x, y: y0 + 0.5 * alto / 1.5, z });
+  m.scale.set(lungo, alto / 1.5, mezzoFondo / 0.866); m.rotation.y = ry; return m;
+}
+const CAMPI = ['#e3d08f', '#d8c47e', '#bfd889', '#aacf7e', '#9dc474', '#cbae89', '#dccda3', '#b8d592'];   // grano maturo, grano, grano verde, erba medica, mais, arato, stoppie, prato
+let TRAFFICO = null;   // le automobili che passano sulla strada
+function paesaggio({ X0, X1, zS, t0, t1, piste }) {
+  const r = semeCasuale(21), Q = [], PIOPPI = [], TONDI = [], SIEPI = [];
+  const fx0 = X0 - 1.2, fx1 = X1 + 1.2, fz0 = -10.6, fz1 = zS + 2.8;   // la recinzione dell'aeroporto
+  const LX0 = X0 - 30, LX1 = X1 + 30, LZ0 = -36, LZ1 = fz1 + 20;    // fin dove arriva il paesaggio (più in là non si vede)
+  const zR = -14.6, zC = -16.6, zT = fz1 + 1.0, zC2 = fz1 + 2.35;   // la strada e la roggia a nord, il viottolo e la seconda roggia a sud
+  const xc = Math.min(t1 + 6.5, X1 - 3), zc = -20.2;                // la cascina
+  const scuro = (col, k) => '#' + new THREE.Color(col).multiplyScalar(k).getHexString();
+  const nellAia = (x, z, m = 0) => x > xc - 3.8 - m && x < xc + 4.8 + m && z > zc - 2.6 - m && z < zc + 2.2 + m;
+  const libero = (x, z) => !(x > fx0 - 0.7 && x < fx1 + 0.7 && z > fz0 - 0.7 && z < fz1 + 0.7) && Math.abs(z - zR) > 1.1 && Math.abs(z - zC) > 0.55
+    && Math.abs(z - zT) > 0.6 && Math.abs(z - zC2) > 0.55 && !nellAia(x, z, 0.3);
+
+  // un campo: il colore della coltura e, per quasi tutte, i solchi
+  const campo = (x0, z0, x1, z1) => {
+    if (x1 - x0 < 1.5 || z1 - z0 < 1.5) return;
+    const col = CAMPI[Math.floor(r() * CAMPI.length)];
+    Q.push([x0, z0, x1, z1, 0.006, col]);
+    if (col === CAMPI[7]) return;   // il prato: niente solchi
+    const sc = scuro(col, 0.86), lungoX = (x1 - x0 > z1 - z0) ? r() < 0.75 : r() < 0.25, passo = 0.5;
+    if (lungoX) for (let z = z0 + 0.22; z < z1 - 0.18; z += passo) Q.push([x0 + 0.1, z, x1 - 0.1, z + 0.15, 0.008, sc]);
+    else for (let x = x0 + 0.22; x < x1 - 0.18; x += passo) Q.push([x, z0 + 0.1, x + 0.15, z1 - 0.1, 0.008, sc]);
+  };
+  // un filare lungo una riga: pioppi alti e stretti, o una siepe di cespugli
+  const filare = (x0, x1, z, tipo, buchi = 0.18) => {
+    const passo = tipo === 'pioppo' ? 1.25 : 0.6;
+    for (let x = x0 + r() * passo; x < x1; x += passo * (0.85 + r() * 0.3)) {
+      if (r() < buchi) continue;
+      if (tipo === 'pioppo') PIOPPI.push({ x, z: z + (r() - 0.5) * 0.15, s: 0.85 + r() * 0.35 });
+      else SIEPI.push({ x, z: z + (r() - 0.5) * 0.12, s: 0.8 + r() * 0.5 });
+    }
+  };
+  // riempie un rettangolo di campi, a file; fra una fila e l'altra a volte un filare o una siepe
+  const campi = (x0, z0, x1, z1) => {
+    for (let z = z0; z < z1 - 1.5;) {
+      const d = Math.min(z1 - z, 4.5 + r() * 4.5);
+      for (let x = x0; x < x1 - 1.5;) { const w = Math.min(x1 - x, 6 + r() * 8); campo(x + 0.22, z + 0.22, x + w - 0.22, z + d - 0.22); x += w; }
+      const q = r(); if (z + d < z1 - 1.5) { if (q < 0.25) filare(x0, x1, z + d, 'pioppo', 0.3); else if (q < 0.45) filare(x0, x1, z + d, 'siepe', 0.25); }
+      z += d;
+    }
+  };
+
+  // a nord, dietro la recinzione: il parcheggio del terminal, la strada, i pioppi, la roggia e poi i campi
+  const p0 = t0 - 0.6, p1 = t1 + 0.6;
+  Q.push([p0, -13.8, p1, -11.0, 0.011, C.asfalto]);
+  for (let x = p0 + 0.1; x <= p1 - 0.05; x += 0.72) Q.push([x, -12.02, x + 0.05, -11.05, 0.013, C.strisce], [x, -13.75, x + 0.05, -12.78, 0.013, C.strisce]);
+  Q.push([LX0, zR - 0.7, LX1, zR + 0.7, 0.012, C.asfalto]);
+  Q.push([LX0, zC - 0.52, LX1, zC + 0.52, 0.009, C.argine], [LX0, zC - 0.33, LX1, zC + 0.33, 0.011, C.roggia]);
+  filare(LX0, LX1, zR - 1.15, 'pioppo', 0.12);
+  campi(LX0, LZ0, LX1, zC - 0.6);
+  // la cascina nella sua aia: la casa col tetto di coppi, il fienile aperto col fieno, il silo e i grandi alberi
+  Q.push([xc - 3.6, zc - 2.4, xc + 4.6, zc + 2.0, 0.012, C.sterrato]);
+  { const hx = xc - 1.4, hz = zc - 0.5;
+    box(3.2, 1.35, 1.5, C.muro, { x: hx, y: 0.675, z: hz });
+    tetto(hx, 1.35, hz, 3.5, 0.95, 0.72, C.coppi);
+    box(0.24, 0.5, 0.24, C.muro, { x: hx + 0.9, y: 2.0, z: hz - 0.2 });   // il comignolo
+    for (const dx of [-1.05, -0.35, 0.35, 1.05]) box(0.24, 0.3, 0.03, C.finestra, { x: hx + dx, y: 0.95, z: hz + 0.76, ombra: false });
+    box(0.32, 0.55, 0.03, C.fienile, { x: hx, y: 0.28, z: hz + 0.76, ombra: false });   // la porta
+    const fx = xc + 2.3, fz = zc - 0.7;   // il fienile: pilastri, tetto, le balle di fieno
+    for (const dx of [-1.1, 0, 1.1]) for (const dz of [-0.75, 0.75]) box(0.2, 1.45, 0.2, C.fienile, { x: fx + dx, y: 0.725, z: fz + dz });
+    box(2.4, 1.45, 0.12, C.fienile, { x: fx, y: 0.725, z: fz - 0.8 });
+    tetto(fx, 1.45, fz, 2.7, 1.05, 0.62, C.coppi);
+    for (const [dx, dy] of [[-0.6, 0.25], [0, 0.25], [0.6, 0.25], [-0.3, 0.72], [0.3, 0.72]]) { const b = cil(0.24, 0.24, 0.5, 12, C.fieno, { x: fx + dx, y: dy, z: fz - 0.1 }); b.rotation.x = Math.PI / 2; }
+    cil(0.42, 0.42, 2.3, 16, C.silo, { x: xc + 4.0, y: 1.15, z: zc + 1.0 });
+    am(new THREE.SphereGeometry(0.42, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), C.silo, { x: xc + 4.0, y: 2.3, z: zc + 1.0 });
+    for (const [dx, dz, k] of [[-3.3, -1.9, 1.35], [-3.0, 1.6, 1.2], [1.0, 1.7, 1.1]]) TONDI.push({ x: xc + dx, z: zc + dz, s: k });
+  }
+  // a sud: il viottolo di campagna, la seconda roggia, una fila di pioppi e i campi
+  Q.push([LX0, zT - 0.4, LX1, zT + 0.4, 0.01, C.sterrato]);
+  Q.push([LX0, zC2 - 0.5, LX1, zC2 + 0.5, 0.009, C.argine], [LX0, zC2 - 0.31, LX1, zC2 + 0.31, 0.011, C.roggia]);
+  filare(LX0, LX1, zC2 + 0.95, 'pioppo', 0.35);
+  campi(LX0, zC2 + 1.5, LX1, LZ1);
+  // ai lati dell'aeroporto, fra la strada e il viottolo
+  campi(LX0, zR + 1.1, fx0 - 0.9, zT - 0.5);
+  campi(fx1 + 0.9, zR + 1.1, LX1, zT - 0.5);
+  // un boschetto a sud-ovest e qualche grande albero isolato ai bordi dei campi
+  { const bx = X0 + 7, bz = zC2 + 6.5;
+    for (let i = 0; i < 16; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 3.6; TONDI.push({ x: bx + Math.cos(a) * d * 1.5, z: bz + Math.sin(a) * d, s: 0.9 + r() * 0.5 }); } }
+  for (let i = 0; i < 14; i++) TONDI.push({ x: LX0 + r() * (LX1 - LX0), z: LZ0 + r() * (LZ1 - LZ0), s: 1 + r() * 0.5 });
+  // il prato dentro la recinzione, a chiazze appena più scure
+  const chiazze = [];
+  for (let i = 0; i < 26; i++) chiazze.push({ x: fx0 + 2 + r() * (fx1 - fx0 - 4), z: fz0 + 2 + r() * (fz1 - fz0 - 4), sx: 1.4 + r() * 2.4, sy: 1, sz: 1.2 + r() * 1.6, ry: r() * Math.PI, col: C.erba2 });
+
+  // tutto il piatto in un tappeto solo
+  tappeto(Q);
+  { const g = new THREE.CircleGeometry(1, 20); g.rotateX(-Math.PI / 2); g.translate(0, 0.004, 0); inSerie(g, chiazze, { ombra: false }); }
+  // gli alberi, in serie
+  const pioppi = PIOPPI.filter(p => libero(p.x, p.z)), tondi = TONDI.filter(p => libero(p.x, p.z) || nellAia(p.x, p.z, 1.5)), siepi = SIEPI.filter(p => libero(p.x, p.z));
+  const verdiP = [C.pioppo, C.pioppo2, C.pioppo3], verdiT = [C.foglia, C.foglia2, C.foglia3], verdiS = [C.siepe, C.siepe2];
+  inSerie(new THREE.IcosahedronGeometry(1, 1), pioppi.map(p => ({ x: p.x, z: p.z, y: 1.85 * p.s, sx: 0.36 * p.s, sy: 1.3 * p.s, sz: 0.36 * p.s, col: verdiP[Math.floor(r() * 3)] })));
+  inSerie(new THREE.CylinderGeometry(0.05, 0.07, 1, 5), pioppi.map(p => ({ x: p.x, z: p.z, y: 0.3 * p.s, sx: p.s, sy: 0.6 * p.s, sz: p.s, col: C.tronco })));
+  inSerie(new THREE.IcosahedronGeometry(1, 1), tondi.map(p => ({ x: p.x, z: p.z, y: 1.15 * p.s, sx: 0.74 * p.s, col: verdiT[Math.floor(r() * 3)] })));
+  inSerie(new THREE.CylinderGeometry(0.09, 0.12, 0.6, 6), tondi.map(p => ({ x: p.x, z: p.z, y: 0.3 * p.s, sx: p.s, col: C.tronco })));
+  inSerie(new THREE.IcosahedronGeometry(1, 0), siepi.map(p => ({ x: p.x, z: p.z, y: 0.2 * p.s, sx: 0.42 * p.s, sy: 0.34 * p.s, sz: 0.42 * p.s, ry: r() * 3, col: verdiS[Math.floor(r() * 2)] })));
+
+  // la recinzione dell'aeroporto: paletti e due fili
+  const paletti = [], lati = [[fx0, fz0, fx1, fz0], [fx1, fz0, fx1, fz1], [fx1, fz1, fx0, fz1], [fx0, fz1, fx0, fz0]];
+  for (const [ax, az, bx, bz] of lati) {
+    const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 1.4);
+    for (let k = 0; k < n; k++) paletti.push({ x: ax + (bx - ax) * k / n, z: az + (bz - az) * k / n, y: 0.27, col: C.recinto });
+    for (const y of [0.22, 0.46]) box(Math.abs(bx - ax) + 0.03, 0.022, Math.abs(bz - az) + 0.03, C.recinto, { x: (ax + bx) / 2, y, z: (az + bz) / 2, ombra: false });
+  }
+  inSerie(new THREE.BoxGeometry(0.06, 0.54, 0.06), paletti);
+  // le luci delle piste: bianche ai bordi, verdi all'inizio, rosse in fondo
+  const luci = [];
+  for (const p of piste) {
+    for (let x = p.x0 + 0.5; x <= p.x1 - 0.4; x += 2.5) for (const dz of [-1.62, 1.62]) luci.push({ x, z: p.z + dz, y: 0.06, col: C.luce });
+    for (let k = -3; k <= 3; k++) { luci.push({ x: p.x0 + 0.16, z: p.z + k * 0.45, y: 0.06, col: C.luceVerde }); luci.push({ x: p.x1 - 0.16, z: p.z + k * 0.45, y: 0.06, col: C.luceRossa }); }
+  }
+  inSerie(new THREE.BoxGeometry(0.15, 0.07, 0.15), luci, { ombra: false, luce: true });
+  // le automobili: ferme nel parcheggio, e quattro che passano sulla strada
+  const colori = ['#e86a5f', '#4f8fd0', '#f2c94c', '#ffffff', '#5d5a55', '#7cc47f', '#c9cdd2', '#f08a4b', '#9b7fd0'];
+  const ferme = [];
+  for (let x = p0 + 0.46; x < p1 - 0.3; x += 0.72) for (const z of [-11.53, -13.27]) if (r() < 0.62) ferme.push({ x, z, ry: r() < 0.5 ? 0 : Math.PI, col: colori[Math.floor(r() * colori.length)] });
+  inSerie(new THREE.BoxGeometry(0.44, 0.2, 0.86), ferme.map(a => ({ ...a, y: 0.14 })));
+  inSerie(new THREE.BoxGeometry(0.38, 0.16, 0.46), ferme.map(a => ({ ...a, y: 0.32, col: C.vetroAuto })));
+  const auto = [0, 1, 2, 3].map(i => ({ x: LX0 + r() * (LX1 - LX0), z: zR + (i % 2 ? -0.34 : 0.34), v: (i % 2 ? -1 : 1) * (1.5 + r() * 0.8), ry: Math.PI / 2, col: colori[Math.floor(r() * colori.length)] }));
+  TRAFFICO = { auto, x0: LX0, x1: LX1, corpi: inSerie(new THREE.BoxGeometry(0.44, 0.2, 0.86), auto.map(a => ({ ...a, y: 0.14 }))), cabine: inSerie(new THREE.BoxGeometry(0.38, 0.16, 0.46), auto.map(a => ({ ...a, y: 0.32, col: C.vetroAuto }))) };
+}
+function aggiornaTraffico(dt) {   // le automobili sulla strada vanno avanti e, uscite da una parte, rientrano dall'altra
+  const T = TRAFFICO; if (!T) return;
+  const o = new THREE.Object3D();
+  T.auto.forEach((a, i) => {
+    a.x += a.v * dt; if (a.x > T.x1) a.x = T.x0; if (a.x < T.x0) a.x = T.x1;
+    o.rotation.set(0, a.ry, 0);
+    o.position.set(a.x, 0.14, a.z); o.updateMatrix(); T.corpi.setMatrixAt(i, o.matrix);
+    o.position.set(a.x, 0.32, a.z); o.updateMatrix(); T.cabine.setMatrixAt(i, o.matrix);
+  });
+  T.corpi.instanceMatrix.needsUpdate = true; T.cabine.instanceMatrix.needsUpdate = true;
+}
+/* il numero dei posti, solo quando ce n'è più d'uno dello stesso tipo: un cartello come negli aeroporti veri
+   (fondo scuro, bordo e numero gialli), sull'edificio: sopra il gate sul terminal, sul distributore, sopra la porta
+   dell'hangar, sul prato accanto all'inizio della pista. A terra niente numeri. */
+const CARTELLI = {};
+function matCartello(n) {
+  if (!CARTELLI[n]) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const tondo = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    g.fillStyle = '#2b2a28'; tondo(4, 4, 120, 120, 18); g.fill();
+    g.strokeStyle = '#f2c94c'; g.lineWidth = 7; tondo(15, 15, 98, 98, 10); g.stroke();
+    g.fillStyle = '#f2c94c'; g.font = 'bold 72px Verdana, "DejaVu Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 64, 68);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    CARTELLI[n] = new THREE.MeshBasicMaterial({ map: t, transparent: true });
+  }
+  return CARTELLI[n];
+}
+function cartello(n, x, y, z, lato = 0.55) { const m = new THREE.Mesh(new THREE.PlaneGeometry(lato, lato), matCartello(n)); m.position.set(x, y, z); AERO.add(m); return m; }
+/* i posti da toccare: un'area invisibile per il tocco e una luce che pulsa quando l'aereo scelto può andarci */
+function bersaglio(nome, x, z, luceGeo, hitGeo, hitPos) {
+  const luce = new THREE.Mesh(luceGeo, new THREE.MeshBasicMaterial({ color: '#ffd84d', transparent: true, opacity: 0.4, depthWrite: false }));
+  luce.rotation.x = -Math.PI / 2; luce.position.set(x, 0.08, z); luce.visible = false; AERO.add(luce);
+  const freccia = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.75, 16), mat(C.oro)); freccia.rotation.x = Math.PI;
+  freccia.position.set(x, 2.6, z); freccia.visible = false; AERO.add(freccia);
+  tocco(nome, hitGeo, hitPos);
+  BERSAGLI[nome] = { luce, freccia, y0: freccia.position.y };
+}
+function tocco(nome, geo, pos) { const hit = new THREE.Mesh(geo, INVISIBILE); hit.position.copy(pos); hit.userData.bersaglio = nome; AERO.add(hit); PICK.push(hit); }
+
+function costruisci(L) {
+  // via quello di prima
+  AERO.clear();
+  for (const o of [NODI, STAZ, OCC, BERSAGLI, RUNWAY, SPAZZOLE]) for (const k in o) delete o[k];
+  for (const g of GOCCE) g.m.visible = false;
+  ARCHI.length = 0; PISTE.length = 0; PASSERELLE.length = 0; ALTI.length = 0;
+  for (let i = PICK.length - 1; i >= 0; i--) if (PICK[i].userData.bersaglio) PICK.splice(i, 1);
+  const cfg = giornata(L);
+
+  // le piazzole su due file, ai due lati della via di rullaggio:
+  // a nord, davanti al terminal, i gate e le officine; a sud, verso le piste, le pompe e le piazzole di sosta (sfalsate di mezzo passo)
+  const nord = [], sud = [];
+  for (const [tipo, n, fila, z] of [['gate', cfg.gate, nord, ZS], ['officina', cfg.officine, nord, ZS], ['lavaggio', cfg.lavaggi || 0, nord, ZS], ['pompa', cfg.pompe, sud, ZS2], ['sosta', cfg.soste, sud, ZS2]])
+    for (let i = 1; i <= n; i++) fila.push({ tipo, n: i, id: tipo + i, quanti: n, z });
+  const sfasa = (nord.length - sud.length) % 2 === 0 ? PASSO / 2 : 0;
+  nord.forEach((s, i) => { s.x = (i - (nord.length - 1) / 2) * PASSO; });
+  sud.forEach((s, i) => { s.x = (i - (sud.length - 1) / 2) * PASSO + sfasa; });
+  const lista = [...nord, ...sud];
+  const xa = Math.min(...lista.map(s => s.x)), xb = Math.max(...lista.map(s => s.x));
+
+  // le piste: la seconda più a sud e più lunga, con i raccordi che girano attorno alla prima
+  const piste = [{ k: 1, z: PZ, xh: xa - 6.5, xe: xb + 5.5 }];
+  if (cfg.piste > 1) piste.push({ k: 2, z: PZ2, xh: xa - 10.5, xe: xb + 9.5 });
+  for (const p of piste) {
+    p.id = 'pista' + p.k; p.x0 = p.xh - 1.9; p.x1 = p.xe + 1.9; p.via = null; RUNWAY[p.id] = p; PISTE.push(p.id); OCC[p.id] = null;
+    const lun = p.x1 - p.x0, cx = (p.x0 + p.x1) / 2;
+    box(lun, 0.05, 3.2, C.pista, { x: cx, y: 0.025, z: p.z, ombra: false });
+    for (let x = p.x0 + 5; x <= p.x1 - 4.9; x += 2.5) box(1.2, 0.012, 0.14, C.bianco, { x, y: 0.056, z: p.z, ombra: false });
+    for (const sx of [p.x0 + 1.0, p.x1 - 1.0]) for (let k = -3; k <= 3; k++) if (k) box(1.6, 0.012, 0.2, C.bianco, { x: sx, y: 0.056, z: p.z + k * 0.4, ombra: false });
+    for (const dz of [-1.45, 1.45]) box(lun - 0.8, 0.012, 0.08, C.bianco, { x: cx, y: 0.056, z: p.z + dz, ombra: false });
+    p.tx = p.x0 + 3.2; p.tz = p.z;   // dove compare il segnalino da toccare
+    if (cfg.piste > 1) {   // il cartello col numero della pista, sul prato a sud dell'inizio (a nord aspetta chi deve decollare)
+      const sx = p.x0 + 4.4, sz = p.z + 2.45;
+      for (const dx of [-0.5, 0.5]) cil(0.05, 0.05, 0.6, 6, C.palo, { x: sx + dx, y: 0.3, z: sz });
+      box(1.45, 1.1, 0.1, C.scuro, { x: sx, y: 1.1, z: sz });
+      cartello(p.k, sx, 1.1, sz + 0.056, 1.0);
+    }
+    taxi(p.xh, ZT, p.xh, p.z - 1.6); taxi(p.xe, ZT, p.xe, p.z - 1.6);
+    NODI['T' + p.k] = [p.xh, ZT]; NODI['H' + p.k] = [p.xh, p.z - 2.5];   // raccordo e attesa per decollare
+    NODI['U' + p.k] = [p.xe, ZT]; NODI['R' + p.k] = [p.xe, p.z];         // uscita: fine della pista
+    ARCHI.push(['T' + p.k, 'H' + p.k], ['U' + p.k, 'R' + p.k]);
+    bersaglio(p.id, cx, p.z, new THREE.PlaneGeometry(lun - 1.5, 3.3), new THREE.BoxGeometry(lun, 1, 4.4), V(cx, 0.5, p.z));
+  }
+  const pUlt = piste[piste.length - 1], X0 = Math.min(...piste.map(p => p.x0)), X1 = Math.max(...piste.map(p => p.x1));
+
+  // la via lunga e il piazzale
+  taxi(pUlt.xh, ZT, pUlt.xe, ZT);
+  for (const [f, z, dz] of [[nord, ZS, -0.2], [sud, ZS2, 0.2]]) if (f.length) {
+    const x0 = Math.min(...f.map(s => s.x)), x1 = Math.max(...f.map(s => s.x));
+    box(x1 - x0 + 6.8, 0.03, 4.2, C.piazzale, { x: (x0 + x1) / 2, y: 0.015, z: z + dz, ombra: false });
+  }
+  for (const s of lista) {
+    const v = Math.sign(s.z - ZT);   // -1 a nord, +1 a sud
+    NODI['J' + s.id] = [s.x, ZT]; NODI[s.id] = [s.x, s.z]; ARCHI.push(['J' + s.id, s.id]);
+    STAZ[s.id] = { tipo: s.tipo, n: s.n, quanti: s.quanti, nodo: s.id, x: s.x, z: s.z, bisogni: BISOGNI[s.tipo], livello: NEG.livelli[s.tipo] || 1, tx: s.x - 1.95, tz: s.z + 0.55 };   // (tx, tz: dove punta il segnalino, sul bordo della piazzola: l'aereo fermo non lo copre)
+    OCC[s.id] = null;
+    taxi(s.x, ZT, s.x, s.z - v * 1.7);
+    const r = am(new THREE.RingGeometry(1.55, 1.7, 48), s.tipo === 'sosta' ? C.sosta : C.giallo, { x: s.x, y: 0.05, z: s.z, ombra: false }); r.rotation.x = -Math.PI / 2;
+    box(0.08, 0.012, 3.2, C.giallo, { x: s.x, y: 0.047, z: s.z - v * 1.6, ombra: false });
+    bersaglio(s.id, s.x, s.z, new THREE.CircleGeometry(1.85, 40), new THREE.CylinderGeometry(2.4, 2.4, 3, 16), V(s.x, 1.5, s.z));
+  }
+  // la via lunga: tutti i raccordi in fila
+  const fila = Object.keys(NODI).filter(n => NODI[n][1] === ZT).sort((a, b) => NODI[a][0] - NODI[b][0]);
+  for (let i = 0; i < fila.length - 1; i++) ARCHI.push([fila[i], fila[i + 1]]);
+
+  // gli edifici, dietro le piazzole
+  const gates = lista.filter(s => s.tipo === 'gate');
+  { // il terminal si allunga con i gate; la torre di controllo a ovest
+    // livello 2: un piano in più e le macchine sul tetto; livello 3: un altro piano, il lucernario di vetro e le bandierine
+    const lg = NEG.livelli.gate || 1;
+    const t0 = gates[0].x - PASSO / 2 + 0.5, t1 = gates[gates.length - 1].x + PASSO / 2 - 0.5, w = t1 - t0, cx = (t0 + t1) / 2, h = 1.9 + 0.3 * (gates.length - 1) + 0.85 * (lg - 1);
+    box(w, h, 2.6, C.terminal, { x: cx, y: h / 2, z: -7.6 });
+    for (let k = 0; k < lg; k++) box(w - 0.6, 0.62, 0.06, C.vetro, { x: cx, y: 1.2 + 0.85 * k, z: -6.28, ombra: false });   // una fascia di vetri per piano
+    if (gates.length > 1 && h - 0.5 - (1.2 + 0.85 * (lg - 1)) > 0.6) box(w - 0.6, 0.5, 0.06, C.vetro, { x: cx, y: h - 0.5, z: -6.28, ombra: false });
+    box(w + 0.6, 0.18, 3.0, C.tetto, { x: cx, y: h + 0.09, z: -7.6 });
+    if (lg >= 2) for (const f of [0.22, 0.42]) box(0.75, 0.38, 0.65, C.palo, { x: t0 + f * w, y: h + 0.37, z: -8.1 });
+    if (lg >= 3) {
+      box(Math.min(3.2, w * 0.36), 0.6, 1.5, C.vetro, { x: cx + w * 0.12, y: h + 0.48, z: -7.7 });
+      [C.pippo, C.lilla, C.bruno, C.gigia].forEach((col, i) => {
+        const fx = t0 + 0.55 + i * 0.7;
+        cil(0.035, 0.035, 1.3, 6, C.palo, { x: fx, y: h + 0.82, z: -6.55 });
+        box(0.5, 0.32, 0.02, col, { x: fx + 0.26, y: h + 1.3, z: -6.55, ombra: false });
+      });
+    }
+    if (NEG.livelli.sala) {   // la sala d'attesa con la musica: una nota dorata sul tetto
+      const nx = t1 - 0.9, ny = h + 0.18;
+      am(new THREE.SphereGeometry(0.22, 16, 12), C.oro, { x: nx, y: ny + 0.22, z: -6.7 }).scale.set(1.25, 0.9, 0.7);
+      cil(0.045, 0.045, 0.85, 8, C.oro, { x: nx + 0.24, y: ny + 0.62, z: -6.7 });
+      box(0.36, 0.1, 0.06, C.oro, { x: nx + 0.4, y: ny + 1.0, z: -6.7 });
+    }
+    const tx = t0 - 1.2, th = Math.max(3.3 + 0.4 * (gates.length - 1), h + 1.3);   // la torre resta più alta del terminal
+    ALTI.push(V(tx, th + 1.5, -8.3));
+    cil(0.42, 0.5, th, 20, C.terminal, { x: tx, y: th / 2, z: -8.3 });
+    cil(0.78, 0.7, 0.6, 20, C.vetro, { x: tx, y: th + 0.3, z: -8.3 });
+    cil(0.9, 0.9, 0.14, 20, C.tetto, { x: tx, y: th + 0.67, z: -8.3 });
+    cil(0.025, 0.025, 0.7, 6, C.scuro, { x: tx, y: th + 1.1, z: -8.3 });
+    for (const g of gates) {   // la passerella di ogni gate: si allunga verso l'aereo
+      const p = new THREE.Group(); p.position.set(g.x, 1.02, -6.3); AERO.add(p);
+      const geo = new THREE.BoxGeometry(0.62, 0.55, 1); geo.translate(0, 0, 0.5); const m = new THREE.Mesh(geo, mat(C.tetto)); m.castShadow = true; p.add(m);
+      const zampa = cil(0.06, 0.06, 0.8, 8, C.scuro, { x: g.x, y: 0.4, z: -5.6 });
+      p.scale.z = 0.55; PASSERELLE.push({ id: g.id, p, zampa });
+      if (gates.length > 1) cartello(g.n, g.x - 1.05, 1.4, -6.24, 1.05);   // il numero accanto alla passerella, come ai gate veri
+      tocco(g.id, new THREE.BoxGeometry(PASSO - 0.8, h + 0.3, 2.8), V(g.x, h / 2, -7.6));
+    }
+  }
+  for (const s of lista) {
+    const x = s.x;
+    if (s.tipo === 'pompa') {   // il distributore, piccolo e basso, nell'angolo verso di noi (non copre la faccina dell'aereo)
+      const px = x + 2.25, pz = s.z + 2.0, lp = NEG.livelli.pompa || 1, lw = lp >= 2 ? 0.85 : 0.55;
+      box(lw + 0.4, 0.06, 0.9, C.piazzale, { x: px, y: 0.03, z: pz, ombra: false });
+      box(lw, 1.0, 0.42, C.pompa, { x: px, y: 0.5, z: pz }); box(lw - 0.19, 0.24, 0.02, C.bianco, { x: px, y: 0.74, z: pz + 0.22, ombra: false });
+      box(lw + 0.2, 0.08, 0.6, C.bianco, { x: px, y: 1.06, z: pz });
+      for (const sx of lp >= 2 ? [-1, 1] : [-1]) {   // la pistola col tubo (al livello 2 una per lato)
+        const tubo = am(new THREE.TorusGeometry(0.2, 0.03, 6, 14, Math.PI), C.scuro, { x: px + sx * (lw / 2 + 0.025), y: 0.55, z: pz }); tubo.rotation.y = Math.PI / 2; tubo.rotation.z = -sx * Math.PI / 2;
+      }
+      if (lp >= 2) {   // il serbatoio, sdraiato sui suoi supporti (al livello 3 più lungo)
+        const L = lp >= 3 ? 1.7 : 1.2, sz = s.z + 1.6, sx = x + 3.4;
+        const tk = cil(0.3, 0.3, L, 18, C.serbatoio, { x: sx, y: 0.44, z: sz }); tk.rotation.x = Math.PI / 2;
+        const fa = cil(0.31, 0.31, 0.14, 18, C.pompa, { x: sx, y: 0.44, z: sz }); fa.rotation.x = Math.PI / 2;
+        for (const dz of [-0.32, 0.32]) box(0.5, 0.16, 0.12, C.scuro, { x: sx, y: 0.08, z: sz + dz * L });
+      }
+      if (lp >= 3) {   // la pensilina sopra il distributore, come dal benzinaio
+        for (const dx of [-0.58, 0.58]) for (const dz of [-0.46, 0.46]) cil(0.035, 0.035, 1.8, 6, C.palo, { x: px + dx, y: 0.9, z: pz + dz });
+        box(1.44, 0.15, 1.24, C.pompa, { x: px, y: 1.78, z: pz });
+        box(1.4, 0.08, 1.2, C.bianco, { x: px, y: 1.89, z: pz });
+      }
+      if (s.quanti > 1) cartello(s.n, px, lp >= 3 ? 2.4 : 1.55, pz, 0.86);   // il numero sopra il distributore (al livello 3 sulla pensilina)
+      tocco(s.id, new THREE.BoxGeometry(lp >= 2 ? 2.4 : 1.4, lp >= 3 ? 2.1 : 1.6, 1.6), V(px + (lp >= 2 ? 0.5 : 0), 0.8, pz));
+    } else if (s.tipo === 'officina') {   // un hangar ad arco aperto verso il piazzale
+      const lo = NEG.livelli.officina || 1, R = [2.2, 2.5, 2.8][lo - 1], LN = [3.8, 4.2, 4.6][lo - 1], zc = -5.7 - LN / 2;   // la porta resta dov'è, cresce all'indietro
+      const g = new THREE.CylinderGeometry(R, R, LN, 28, 1, true, Math.PI / 2, Math.PI); g.rotateX(Math.PI / 2);
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: C.officina, side: THREE.DoubleSide }));
+      m.position.set(x, 0, zc); m.castShadow = true; m.receiveShadow = true; AERO.add(m);
+      am(new THREE.CircleGeometry(R, 24, 0, Math.PI), new THREE.MeshLambertMaterial({ color: C.officinaScuro, side: THREE.DoubleSide }), { x, y: 0, z: zc - LN / 2 + 0.05 });
+      box(R * 2 - 0.1, 0.02, LN, C.pavimento, { x, y: 0.035, z: zc, ombra: false });
+      const arco = am(new THREE.TorusGeometry(R, 0.09, 8, 28, Math.PI), C.officinaScuro, { x, y: 0, z: -5.72 });
+      if (lo >= 2) for (const dx of [-0.85, 0.85]) {   // i lucernari sul tetto
+        const lu = box(0.55, 0.04, LN - 0.8, C.vetro, { x: x + dx, y: Math.sqrt(R * R - dx * dx) + 0.03, z: zc, ombra: false }); lu.rotation.z = -Math.asin(dx / R);
+      }
+      if (lo >= 3) {   // la gru gialla sopra la porta, col gancio, e due fari ai lati
+        box(R * 2 - 0.6, 0.16, 0.22, C.giallo, { x, y: R * 0.8, z: -5.95 });
+        cil(0.02, 0.02, 0.5, 6, C.scuro, { x: x + 0.5, y: R * 0.8 - 0.33, z: -5.95 });
+        box(0.18, 0.12, 0.12, C.scuro, { x: x + 0.5, y: R * 0.8 - 0.62, z: -5.95 });
+        for (const sx of [-1, 1]) { cil(0.04, 0.05, 2.9, 6, C.palo, { x: x + sx * (R + 0.35), y: 1.45, z: -5.9 }); box(0.34, 0.16, 0.22, C.luce, { x: x + sx * (R + 0.22), y: 2.95, z: -5.84 }); }
+      }
+      if (s.quanti > 1) cartello(s.n, x + 1.15, R + 0.45, -5.6, 0.98);   // il numero accanto all'insegna
+      const ins = new THREE.Group(); ins.position.set(x, R + 0.45, -5.62); AERO.add(ins);   // insegna con la chiave inglese
+      const disco = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 24), mat(C.bianco)); disco.rotation.x = Math.PI / 2; ins.add(disco);
+      const manico = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.04), mat(C.scuro)); manico.position.set(-0.05, -0.06, 0.04); manico.rotation.z = 0.7; ins.add(manico);
+      const testa = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.035, 6, 14, Math.PI * 1.5), mat(C.scuro)); testa.position.set(0.11, 0.13, 0.04); testa.rotation.z = -0.4; ins.add(testa);
+      tocco(s.id, new THREE.BoxGeometry(R * 2 + 0.2, R + 0.6, LN + 0.2), V(x, (R + 0.6) / 2, zc));
+    } else if (s.tipo === 'lavaggio') {   // l'hangar del lavaggio: dentro riposa il portale, che esce sui binari e passa sopra l'aereo
+      const HW = 2.85, RIPOSO = -6.4;   // mezza larghezza (ci passa anche Gigia, la più larga) e dove sta il portale quando non lava
+      const lw = NEG.livelli.lavaggio || 1, H = [3.3, 3.85, 4.4][lw - 1];   // l'hangar si alza col livello
+      for (const sx of [-1, 1]) box(0.24, H, 3.8, C.lavaggio, { x: x + sx * (HW + 0.32), y: H / 2, z: -7.6 });
+      box(HW * 2 + 0.88, H, 0.2, C.lavaggioScuro, { x, y: H / 2, z: -9.42 });
+      box(HW * 2 + 1.2, 0.2, 4.0, C.bianco, { x, y: H + 0.1, z: -7.6 });
+      box(HW * 2 + 1.2, 0.5, 0.14, C.spazzola, { x, y: H - 0.2, z: -5.6 });   // la fascia blu sopra l'ingresso, con la goccia bianca
+      am(new THREE.SphereGeometry(0.15, 14, 10), C.bianco, { x, y: H - 0.23, z: -5.5 });
+      am(new THREE.ConeGeometry(0.135, 0.26, 14), C.bianco, { x, y: H - 0.03, z: -5.5 });
+      if (lw >= 2) {   // il serbatoio dell'acqua sul tetto e una seconda fascia
+        cil(0.55, 0.55, 0.85, 20, C.lavaggioScuro, { x: x + 2.0, y: H + 0.62, z: -8.3 }); cil(0.6, 0.6, 0.1, 20, C.bianco, { x: x + 2.0, y: H + 1.1, z: -8.3 });
+        box(HW * 2 + 1.2, 0.12, 0.14, C.spazzola2, { x, y: H - 0.56, z: -5.6, ombra: false });
+      }
+      if (lw >= 3) {   // il secondo serbatoio e le bolle di sapone accanto alla goccia
+        cil(0.45, 0.45, 0.7, 20, C.lavaggio, { x: x - 2.0, y: H + 0.55, z: -8.3 }); cil(0.5, 0.5, 0.1, 20, C.bianco, { x: x - 2.0, y: H + 0.95, z: -8.3 });
+        for (const [dx, dy, rr] of [[0.5, -0.1, 0.16], [0.78, 0.08, 0.12], [0.98, -0.16, 0.09], [-0.55, 0.0, 0.13]]) am(new THREE.SphereGeometry(rr, 14, 10), C.bianco, { x: x + dx, y: H + dy, z: -5.46 });
+      }
+      if (s.quanti > 1) cartello(s.n, x + 2.3, H - 0.2, -5.51, 0.95);
+      box(HW * 2 + 0.6, 0.02, 3.8, C.pavimento, { x, y: 0.035, z: -7.6, ombra: false });
+      for (const sx of [-1, 1]) {   // i binari: una striscia di cemento con la rotaia d'acciaio
+        box(0.44, 0.02, 9.6, C.cemento, { x: x + sx * HW, y: 0.045, z: -4.5, ombra: false });
+        box(0.08, 0.04, 9.6, C.rotaia, { x: x + sx * HW, y: 0.06, z: -4.5, ombra: false });
+      }
+      const pozza = am(new THREE.CircleGeometry(0.8, 28), C.goccia, { x: x - 1.2, y: 0.05, z: -4.6, ombra: false }); pozza.rotation.x = -Math.PI / 2; pozza.scale.set(1.4, 0.7, 1);
+      // il portale: due gambe, la trave con gli ugelli, il rullo appeso a due bracci e due spazzole in piedi
+      const P = new THREE.Group(); P.position.set(x, 0, RIPOSO); AERO.add(P);
+      for (const sx of [-1, 1]) {
+        box(0.24, 3.0, 0.36, C.lavaggio, { padre: P, x: sx * HW, y: 1.5 });
+        box(0.4, 0.16, 0.6, C.scuro, { padre: P, x: sx * HW, y: 0.1 });   // il carrello sul binario
+      }
+      box(HW * 2 + 0.24, 0.28, 0.42, C.lavaggioScuro, { padre: P, y: 3.0 });
+      for (let k = -2; k <= 2; k++) box(0.12, 0.12, 0.16, C.scuro, { padre: P, x: k * 1.0, y: 2.82, z: 0.1 });   // gli ugelli
+      const rullo = new THREE.Group(); P.add(rullo);
+      const giro = new THREE.Group(); rullo.add(giro);
+      const lr = HW * 2 - 0.7;
+      const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, lr, 18), mat(C.spazzola)); cr.rotation.z = Math.PI / 2; cr.castShadow = true; giro.add(cr);
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, c = new THREE.Mesh(new THREE.BoxGeometry(lr + 0.04, 0.12, 0.12), mat(C.spazzola2)); c.position.set(0, Math.cos(a) * 0.3, Math.sin(a) * 0.3); giro.add(c); }
+      const bracci = [-1, 1].map(sx => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1, 0.1), mat(C.scuro)); b.position.x = sx * (lr / 2 - 0.15); P.add(b); return b; });
+      const lati = [-1, 1].map(sx => {
+        const g = new THREE.Group(); g.position.set(sx * (HW - 0.36), 0.9, 0); P.add(g);
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.3, 14), mat(C.spazzola)); c.castShadow = true; g.add(c);
+        for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, t = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.34, 0.1), mat(C.spazzola2)); t.position.set(Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22); g.add(t); }
+        return g;
+      });
+      const L = { P, rullo, giro, bracci, lati, z0: RIPOSO, alto: 2.45, y: 2.45, usato: -Infinity, HW,
+        metti() { this.rullo.position.y = this.y; const l = 2.86 - this.y; for (const b of this.bracci) { b.scale.y = Math.max(0.05, l); b.position.y = this.y + l / 2; } } };
+      L.metti(); SPAZZOLE[s.id] = L;
+      tocco(s.id, new THREE.BoxGeometry(HW * 2 + 1.2, H + 0.1, 4.1), V(x, (H + 0.1) / 2, -7.6));
+    } else if (s.tipo === 'sosta') {   // piazzola di sosta: una «P» dipinta e un cartello
+      const P = [[-0.28, 0, 0.16, 1.2], [0.02, -0.5, 0.6, 0.16], [0.02, -0.02, 0.6, 0.16], [0.3, -0.26, 0.16, 0.5]];
+      for (const [dx, dz, w, d] of P) box(w, 0.012, d, C.sosta, { x: x + dx, y: 0.052, z: s.z + dz, ombra: false });
+      const cz = s.z + 2.0;   // il cartello nell'angolo verso di noi
+      cil(0.05, 0.05, 1.6, 6, C.palo, { x: x + 2.2, y: 0.8, z: cz });
+      box(0.75, 0.75, 0.06, C.sosta, { x: x + 2.2, y: 1.75, z: cz });
+      for (const [dx, dy, w, h] of [[-0.12, 0, 0.1, 0.5], [0.02, 0.2, 0.3, 0.09], [0.02, 0.02, 0.3, 0.09], [0.15, 0.11, 0.09, 0.2]]) box(w, h, 0.02, C.bianco, { x: x + 2.2 + dx, y: 1.75 + dy, z: cz + 0.04, ombra: false });
+    }
+  }
+
+  // la manica a vento, a sud dell'ultima pista
+  cil(0.04, 0.05, 1.8, 6, C.palo, { x: X0 + 9, y: 0.9, z: pUlt.z + 3.4 });
+  { const m = am(new THREE.ConeGeometry(0.22, 0.9, 12, 1, true), new THREE.MeshLambertMaterial({ color: C.manica, side: THREE.DoubleSide }), { x: X0 + 9.45, y: 1.68, z: pUlt.z + 3.4 }); m.rotation.z = Math.PI / 2 + 0.25; }
+
+  // il paesaggio attorno: la pianura coi campi, i filari, la roggia, la strada col parcheggio e la cascina
+  paesaggio({ X0, X1, zS: pUlt.z + 1.6, t0: gates[0].x - PASSO / 2 + 0.5, t1: gates[gates.length - 1].x + PASSO / 2 - 0.5, piste });
+
+  // il cielo: il cerchio d'attesa sopra le piazzole (gli aerei entrano da punti a caso del bordo: puntoAlBordo)
+  CENTRO.set((xa + xb) / 2, 5.0, -6.2); ENTRATA.set(X1 + 16, 8.5, -14);
+  PUNTI_TERRA.length = 0; PUNTI_CIELO.length = 0;
+  // cosa deve stare nell'inquadratura: le piste (anche a metà del bordo, per il consiglio), la via di rullaggio, gli edifici con la torre,
+  // la manica a vento; gli angoli vuoti di prato no
+  const xhMin = Math.min(...piste.map(p => p.xh)), xeMax = Math.max(...piste.map(p => p.xe)), xn0 = Math.min(...nord.map(s => s.x)), xn1 = Math.max(...nord.map(s => s.x));
+  for (const p of piste) for (let k = 0; k <= 6; k++) { const x = p.x0 + (p.x1 - p.x0) * k / 6; PUNTI_TERRA.push(V(x, 0, p.z - 1.7), V(x, 0, p.z + 1.7)); }
+  PUNTI_TERRA.push(V(xhMin - 0.6, 0, ZT - 0.6), V(xeMax + 0.6, 0, ZT - 0.6), V(xn0 - 5.4, 0, -9.4), V(xn1 + 3.6, 3.6, -9.7), V(xn1 + 3.6, 0, -5.4),
+    V(X0 + 9.5, 1.9, pUlt.z + 3.6), ...ALTI);
+  for (const p of piste) PUNTI_CIELO.push(V(p.x0 - 1.9, 4.3, 2), V(p.x0 - 1.1, 2.6, p.z));
+  PUNTI_CIELO.push(V(CENTRO.x - RAGGIO - 1, CENTRO.y + 1, CENTRO.z), V(CENTRO.x + RAGGIO + 1, CENTRO.y + 1, CENTRO.z),
+    V(CENTRO.x, CENTRO.y + 1.4, CENTRO.z - RAGGIO_Z), V(CENTRO.x, CENTRO.y + 1, CENTRO.z + RAGGIO_Z));   // in cima allo schermo il fumetto va sotto l'aereo
+  const ombra = Math.max(36, (X1 - X0) / 2 + 8);
+  Object.assign(sole.shadow.camera, { left: -ombra, right: ombra, top: 34, bottom: -34 }); sole.shadow.camera.updateProjectionMatrix();
+}
+// un punto a caso appena fuori dal bordo dello schermo, all'altezza del cielo: da lì arrivano gli aerei
+// (e lì se ne vanno gli arrabbiati); il bordo si sceglie in proporzione alla sua lunghezza, così i lati lunghi capitano più spesso
+function puntoAlBordo(y = 8.5) {
+  const w = window.innerWidth, h = window.innerHeight, u = caso() * 2 * (w + h), t = 0.08 + 0.84 * caso(), f = 2 * t - 1;
+  const ndc = u < w ? [f, 1.25] : u < 2 * w ? [f, -1.2] : u < 2 * w + h ? [1.15, f] : [-1.15, f];   // sopra, sotto, destra, sinistra
+  const p = V(ndc[0], ndc[1], -1).unproject(camera), d = V(0, 0, -1).transformDirection(camera.matrixWorld);
+  return p.addScaledVector(d, (y - p.y) / d.y);
+}
+function strada(da, a) {
+  const dist = {}, prima = {}, fatti = new Set();
+  for (const n in NODI) dist[n] = Infinity; dist[da] = 0;
+  while (true) {
+    let u = null; for (const n in NODI) if (!fatti.has(n) && (u === null || dist[n] < dist[u])) u = n;
+    if (u === null || dist[u] === Infinity || u === a) break; fatti.add(u);
+    for (const [p, q] of ARCHI) { const w = p === u ? q : q === u ? p : null; if (!w) continue;
+      const d = dist[u] + Math.hypot(NODI[u][0] - NODI[w][0], NODI[u][1] - NODI[w][1]);
+      if (d < dist[w]) { dist[w] = d; prima[w] = u; } }
+  }
+  const out = [a]; while (out[0] !== da) out.unshift(prima[out[0]]); return out;
+}
+
+// i nomi dei posti, per i messaggi: «il gate», «al gate», «Il gate è occupato» (con il numero se sono più d'uno)
+const PAROLE = {
+  pista: ['la pista', 'alla pista', 'La pista è occupata'], gate: ['il gate', 'al gate', 'Il gate è occupato'],
+  pompa: ['la pompa', 'alla pompa', 'La pompa è occupata'], officina: ["l'officina", "all'officina", "L'officina è occupata"],
+  lavaggio: ['il lavaggio', 'al lavaggio', 'Il lavaggio è occupato'],
+  sosta: ['una piazzola di sosta', 'in una piazzola di sosta', 'La piazzola è occupata']
+};
+const tipoDi = id => RUNWAY[id] ? 'pista' : STAZ[id].tipo;
+function nome(id, k = 0) {
+  const t = tipoDi(id), p = PAROLE[t][k], tanti = t === 'pista' ? PISTE.length > 1 : t !== 'sosta' && STAZ[id].quanti > 1;
+  return tanti ? p.replace(/(pista|gate|pompa|officina|lavaggio)/, '$1 ' + (t === 'pista' ? RUNWAY[id].k : STAZ[id].n)) : p;
+}
+const eSosta = id => !!STAZ[id] && STAZ[id].tipo === 'sosta';
+
+/* ---------------- gli aeroplanini: quattro tipi ----------------
+   Più è grosso, più passeggeri porta e più carburante beve, quindi ci mette di più (tempi nel PROGETTO).
+   voce: quanto più acuta (>1) o più grave (<1) suona la voce registrata per quel personaggio */
+const TIPI = {
+  pippo: { nome: 'Pippo', colore: C.pippo, scala: 1.5, posti: [6, 12], serbatoio: 1, pazienza: 45, voce: 1.3,
+           canti: { arrivo: ['allegra-1', 'allegra-2', 'allegra-3'], attesa: 'canticchia' }, chi: 'il piccolo a elica, svelto e un po\' impaziente' },
+  lilla: { nome: 'Lilla', colore: C.lilla, scala: 1.4, posti: [12, 20], serbatoio: 1.4, pazienza: 55, voce: 1.12, sempre: ['officina'],
+           canti: { arrivo: ['dolce'], attesa: 'dolce' }, chi: 'la regionale gentile: vuole sempre un controllo in officina' },
+  bruno: { nome: 'Bruno', colore: C.bruno, scala: 1.45, posti: [15, 25], merci: true, serbatoio: 2.5, pazienza: 40, voce: 0.86, sempre: ['pieno'],
+           canti: { arrivo: ['brontolio'], attesa: 'brontolio' }, chi: 'il cargo brontolone: porta pacchi e beve tanto carburante' },
+  gigia: { nome: 'Gigia', colore: C.gigia, scala: 1.35, posti: [24, 36], serbatoio: 3, pazienza: 55, voce: 0.74,
+           canti: { arrivo: ['canticchia', 'allegra-2'], attesa: 'canticchia' }, chi: 'la grande, lenta e tranquilla: tanti passeggeri' },
+};
+for (const k in TIPI) TIPI[k].id = k;
+// le forme: R = raggio della testa (dove stanno faccina e travestimento), Lf = lunghezza della fusoliera, Y = altezza
+const FORME = { pippo: { R: 0.47, Lf: 1.2, Y: 0.8 }, lilla: { R: 0.47, Lf: 2.0, Y: 0.82 }, bruno: { R: 0.56, Lf: 1.6, Y: 0.9 }, gigia: { R: 0.52, Lf: 2.7, Y: 0.86 } };
+
+// l'aereo è bianco; la testa con la faccina e la pinna della coda hanno il colore del personaggio (scelta del 24/12)
+function creaAereo(tipo) {
+  const col = tipo.colore, { R, Lf, Y } = FORME[tipo.id], NASO = Lf / 2, CODA = -Lf / 2;
+  const g = new THREE.Group(), corpo = new THREE.Group(); g.add(corpo);
+  const scuro = new THREE.Color(col).multiplyScalar(0.8).getStyle();
+  const PELLE = new THREE.MeshLambertMaterial({ color: C.bianco_aereo }), ALI = new THREE.MeshLambertMaterial({ color: C.ali });   // suoi: si sporcano e si lavano
+  const fus = mesh(new THREE.CapsuleGeometry(R, Lf, 10, 22), PELLE, { padre: corpo, y: Y }); fus.rotation.x = Math.PI / 2;
+  // la testa: mezza sfera colorata appoggiata sulla punta bianca, con una fascetta dove finisce
+  const testa = mesh(new THREE.SphereGeometry(R + 0.003, 26, 14, 0, Math.PI * 2, 0, Math.PI / 2), col, { padre: corpo, y: Y, z: NASO }); testa.rotation.x = Math.PI / 2;
+  mesh(new THREE.TorusGeometry(R + 0.006, 0.03, 8, 32), scuro, { padre: corpo, y: Y, z: NASO });
+  const eliche = [];
+  const elica = (x, y, z, lung) => { const e = new THREE.Group(); e.position.set(x, y, z); corpo.add(e); mesh(new THREE.BoxGeometry(0.09, lung, 0.03), C.elica, { padre: e }); e.rotation.z = Math.PI / 2; eliche.push(e); };
+  const ala = (w, d, y, z) => {   // ala dritta con le punte tonde
+    mesh(new THREE.BoxGeometry(w, 0.08, d), ALI, { padre: corpo, y, z });
+    for (const sx of [-w / 2, w / 2]) mesh(new THREE.CylinderGeometry(d / 2, d / 2, 0.08, 16), ALI, { padre: corpo, x: sx, y, z });
+  };
+  const finestrini = (n, z0, z1, y) => {
+    for (const sx of [-1, 1]) for (let i = 0; i < n; i++) {
+      const w = mesh(new THREE.SphereGeometry(0.075, 10, 8), C.finestrino, { padre: corpo, ombra: false, x: sx * (R - 0.02), y, z: z0 + (z1 - z0) * i / Math.max(1, n - 1) });
+      w.scale.set(0.4, 1, 1.15);
+    }
+  };
+  const motore = (x, y, z, r, l, conElica) => {   // gondola del motore, con l'elica o con la presa d'aria del jet
+    const n = mesh(new THREE.CylinderGeometry(r, r * 0.85, l, 16), C.motore, { padre: corpo, x, y, z }); n.rotation.x = Math.PI / 2;
+    if (conElica) { const o = mesh(new THREE.ConeGeometry(r * 0.7, 0.2, 12), col, { padre: corpo, x, y, z: z + l / 2 + 0.08 }); o.rotation.x = Math.PI / 2; elica(x, y, z + l / 2 + 0.06, 0.85); }
+    else { const d = mesh(new THREE.CircleGeometry(r * 0.8, 16), C.scuro, { padre: corpo, ombra: false, x, y, z: z + l / 2 + 0.005 }); }
+  };
+  let PINNA = null;
+  const deriva = (h, d, y, z, piega) => { const m = mesh(new THREE.BoxGeometry(0.1, h, d), col, { padre: corpo, y, z }); m.rotation.x = piega; PINNA = { z, d, alto: y + h / 2 }; };
+  let ruote;
+  if (tipo.id === 'pippo') {   // piccolo a elica, ala bassa
+    ala(2.6, 0.6, 0.72, 0.05);
+    deriva(0.6, 0.48, 1.22, CODA - 0.24, -0.4);
+    mesh(new THREE.BoxGeometry(1.1, 0.07, 0.36), ALI, { padre: corpo, y: 0.9, z: CODA - 0.28 });
+    const ogiva = mesh(new THREE.ConeGeometry(0.12, 0.24, 14), scuro, { padre: corpo, y: Y, z: NASO + R + 0.06 }); ogiva.rotation.x = Math.PI / 2;
+    elica(0, Y, NASO + R + 0.02, 1.0);
+    ruote = [[-0.4, 0.15, 0.14], [0.4, 0.15, 0.14], [0, NASO + 0.12, 0.14]];
+  } else if (tipo.id === 'lilla') {   // regionale: ala alta, due eliche, i finestrini, la coda a T
+    const ya = Y + R - 0.04; ala(3.5, 0.62, ya, 0.3);
+    for (const sx of [-1, 1]) motore(sx * 0.98, ya - 0.13, 0.42, 0.14, 0.75, true);
+    finestrini(5, -0.75, 0.55, Y + 0.12);
+    deriva(0.72, 0.56, Y + R + 0.28, CODA - 0.2, -0.42);
+    mesh(new THREE.BoxGeometry(1.25, 0.07, 0.36), ALI, { padre: corpo, y: Y + R + 0.6, z: CODA - 0.42 });
+    ruote = [[-0.42, 0.05, 0.14], [0.42, 0.05, 0.14], [0, NASO + 0.12, 0.13]];
+  } else if (tipo.id === 'bruno') {   // cargo cicciotto: ala alta, due eliche, il portellone
+    const ya = Y + R - 0.05; ala(3.7, 0.68, ya, 0.2);
+    for (const sx of [-1, 1]) motore(sx * 1.08, ya - 0.14, 0.35, 0.16, 0.8, true);
+    for (const sx of [-1, 1]) { box(0.02, 0.56, 0.8, C.motore, { padre: corpo, x: sx * (R + 0.004), y: Y + 0.02, z: -0.25 }); }
+    deriva(0.78, 0.62, Y + R + 0.26, CODA - 0.26, -0.36);
+    mesh(new THREE.BoxGeometry(1.45, 0.08, 0.42), ALI, { padre: corpo, y: Y + 0.2, z: CODA - 0.42 });
+    ruote = [[-0.5, 0, 0.16], [0.5, 0, 0.16], [0, NASO + 0.15, 0.14]];
+  } else {   // Gigia, la grande: un jet con le ali a freccia e due motori sotto
+    for (const sx of [-1, 1]) {
+      const a = mesh(new THREE.BoxGeometry(1.95, 0.08, 0.72), ALI, { padre: corpo, x: sx * (R + 0.88), y: 0.6, z: -0.15 }); a.rotation.y = sx * 0.32;
+      motore(sx * 1.08, 0.4, 0.3, 0.18, 0.72, false);
+      box(0.08, 0.16, 0.4, ALI, { padre: corpo, x: sx * 1.08, y: 0.55, z: 0.2 });
+    }
+    finestrini(7, -1.25, 0.75, Y + 0.13);
+    deriva(0.85, 0.75, Y + R + 0.3, CODA - 0.3, -0.48);
+    for (const sx of [-1, 1]) { const s = mesh(new THREE.BoxGeometry(0.85, 0.07, 0.42), ALI, { padre: corpo, x: sx * 0.62, y: Y + 0.12, z: CODA - 0.42 }); s.rotation.y = sx * 0.3; }
+    ruote = [[-0.55, -0.1, 0.15], [0.55, -0.1, 0.15], [0, NASO + 0.1, 0.13]];
+  }
+  // carrello
+  for (const [sx, sz, rr] of ruote) {
+    const h = Y - R + 0.12;
+    mesh(new THREE.CylinderGeometry(0.035, 0.035, h, 6), C.scuro, { padre: corpo, x: sx, y: rr + h / 2, z: sz });
+    const r = mesh(new THREE.CylinderGeometry(rr, rr, 0.09, 14), C.ruota, { padre: corpo, x: sx, y: rr, z: sz }); r.rotation.z = Math.PI / 2;
+  }
+  // faccia: occhi a puntino, guance, sorriso
+  const centro = V(0, Y, NASO), sulla = (dx, dy, dz, r = R) => centro.clone().addScaledVector(V(dx, dy, dz).normalize(), r);
+  const occhi = [];
+  for (const sx of [-1, 1]) {
+    const o = new THREE.Group(); o.position.copy(sulla(sx * 0.36, 0.62, 0.7, R - 0.016)); corpo.add(o);
+    mesh(new THREE.SphereGeometry(0.085, 14, 10), C.occhio, { padre: o, ombra: false });
+    mesh(new THREE.SphereGeometry(0.027, 8, 6), C.bianco, { padre: o, x: 0.025, y: 0.04, z: 0.055, ombra: false });
+    occhi.push(o);
+  }
+  const guance = new THREE.MeshLambertMaterial({ color: C.guancia });   // ogni aereo le sue: diventano rosse quando si arrabbia
+  for (const sx of [-1, 1]) {
+    const gu = mesh(new THREE.SphereGeometry(0.1, 12, 8), guance, { padre: corpo, ombra: false });
+    gu.position.copy(sulla(sx * 0.64, 0.3, 0.72, R - 0.02)); gu.scale.set(1.1, 0.66, 0.4); gu.lookAt(sulla(sx * 0.64, 0.3, 0.72, 2));
+  }
+  // la bocca sta in un gruppo appoggiato alla faccia: così può sorridere, stare dritta o fare il broncio
+  const boccaG = new THREE.Group(); boccaG.position.copy(sulla(0, 0.47, 0.88, R - 0.005)); corpo.add(boccaG); boccaG.lookAt(sulla(0, 0.47, 0.88, 2));
+  const bocca = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.022, 6, 16, Math.PI), new THREE.MeshLambertMaterial({ color: C.bocca }));
+  bocca.rotation.z = Math.PI; boccaG.add(bocca);
+
+  // il fango: schizzi piccoli sui fianchi, più fitti verso la coda, mai sul muso (si vede solo quando ha bisogno del lavaggio)
+  const fango = new THREE.Group(); fango.visible = false; corpo.add(fango);
+  { const rf = semeCasuale(tipo.id.length * 7 + 3), geo = new THREE.SphereGeometry(1, 8, 5);
+    const schizzo = (th, z, r, col) => {
+      const m = mesh(geo, col, { padre: fango, ombra: false, x: Math.sin(th) * R, y: Y + Math.cos(th) * R, z });
+      m.scale.set(r * (0.8 + rf() * 0.6), r * 0.3, r * (0.9 + rf() * 1.3)); m.rotation.z = -th;
+    };
+    for (let i = 0; i < 8; i++) {
+      const lato = i % 2 ? 1 : -1, th = lato * (0.4 + rf() * 0.9), z = CODA - R * 0.4 + Math.pow(rf(), 0.75) * (Lf * 0.72 + R * 0.4);
+      const r = 0.035 + rf() * 0.05, col = rf() < 0.6 ? C.fango : C.fango2;
+      schizzo(th, z, r, col);
+      for (let k = 0, n = 1 + Math.floor(rf() * 2); k < n; k++) schizzo(th + (rf() - 0.5) * 0.4, z + (rf() - 0.5) * 0.3, r * (0.3 + rf() * 0.3), col);
+    }
+  }
+  const pinna = PINNA;
+  // area per il tocco (più grande dell'aereo, così si prende facilmente col dito)
+  const lung = Lf + 2 * R + 0.5, rTocco = Math.max(1.7, lung / 2 + 0.2);
+  const colpo = new THREE.Mesh(new THREE.SphereGeometry(rTocco, 10, 8), INVISIBILE); colpo.position.y = 0.8; g.add(colpo);
+  // anello quando è scelto
+  const r1 = Math.max(1.25, lung / 2 - 0.3);
+  const anello = new THREE.Mesh(new THREE.RingGeometry(r1, r1 + 0.3, 48), new THREE.MeshBasicMaterial({ color: C.oro, transparent: true, opacity: 0.85, depthWrite: false }));
+  anello.rotation.x = -Math.PI / 2; anello.position.y = 0.09; anello.visible = false; g.add(anello);
+  g.traverse(o => { if (o.isMesh && o !== colpo && o !== anello) o.castShadow = true; });
+  g.userData = { corpo, eliche, occhi, bocca, colpo, anello, lung, fango, pinna, pelle: PELLE, ali: ALI, faccia: { corpo, centro, R, Y, NASO, sulla, boccaG, bocca, guance } };
+  return g;
+}
+
+/* ---------------- schiuma, spruzzi e luccichii del lavaggio (sempre gli stessi pallini, riusati) ---------------- */
+const GOCCE = [], GEO_GOCCIA = new THREE.SphereGeometry(1, 10, 8);
+const MAT_SCHIUMA = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.92 });
+const MAT_SPRUZZO = new THREE.MeshBasicMaterial({ color: C.goccia, transparent: true, opacity: 0.85 });
+const MAT_LUCE = new THREE.MeshBasicMaterial({ color: '#fff4c2' });
+const COL_SPORCO = new THREE.Color(C.sporco), COL_SPORCO_ALI = new THREE.Color(C.sporcoAli);
+function goccia(m, p, v, vita, r0, r1, peso) {
+  let g = GOCCE.find(x => !x.m.visible);
+  if (!g) { if (GOCCE.length >= 110) return; g = { m: new THREE.Mesh(GEO_GOCCIA, m) }; scena.add(g.m); GOCCE.push(g); }
+  Object.assign(g, { v, vita, t0: vita, r0, r1, peso }); g.m.material = m; g.m.visible = true; g.m.position.copy(p); g.m.scale.setScalar(r0);
+}
+function aggiornaLavaggi(dt) {   // il portale torna piano piano nell'hangar quando non lava nessuno
+  for (const k in SPAZZOLE) { const L = SPAZZOLE[k]; if (G.t - L.usato < 0.2) continue;
+    const a = Math.min(1, dt * 3); L.P.position.z += (L.z0 - L.P.position.z) * a; L.y += (L.alto - L.y) * a; L.metti(); }
+}
+function aggiornaGocce(dt) {
+  for (const g of GOCCE) if (g.m.visible) {
+    g.vita -= dt; g.v.y -= g.peso * dt; g.m.position.addScaledVector(g.v, dt);
+    if (g.vita <= 0 || g.m.position.y < 0.03) { g.m.visible = false; continue; }
+    const f = 1 - g.vita / g.t0;   // cresce, e alla fine scoppia
+    g.m.scale.setScalar(f < 0.85 ? g.r0 + (g.r1 - g.r0) * f / 0.85 : g.r1 * (1 - f) / 0.15);
+  }
+}
+
+/* ---------------- percorsi: strade con le curve arrotondate e la velocità che cambia ---------------- */
+function arrotonda(wps) {
+  const P = wps.map(w => w.p), out = [P[0].clone()];
+  for (let i = 1; i < P.length - 1; i++) {
+    const a = P[i - 1], b = P[i], c = P[i + 1], r = wps[i].r || 0;
+    const u = b.clone().sub(a), w = c.clone().sub(b), lu = u.length(), lw = w.length();
+    const rr = Math.min(r, lu * 0.5, lw * 0.5);
+    if (rr < 0.01 || lu < 1e-6 || lw < 1e-6) { out.push(b.clone()); continue; }
+    u.divideScalar(lu); w.divideScalar(lw);
+    if (u.dot(w) > 0.9999) { out.push(b.clone()); continue; }
+    const p1 = b.clone().addScaledVector(u, -rr), p2 = b.clone().addScaledVector(w, rr);
+    for (let k = 0; k <= 12; k++) { const t = k / 12, m = 1 - t; out.push(new THREE.Vector3().addScaledVector(p1, m * m).addScaledVector(b, 2 * m * t).addScaledVector(p2, t * t)); }
+  }
+  out.push(P[P.length - 1].clone());
+  return out.filter((p, i) => i === 0 || p.distanceToSquared(out[i - 1]) > 1e-8);
+}
+class Percorso {
+  /* wps: [{p: punto, v: velocità in quel punto, r: raggio della curva, ev: evento}] */
+  constructor(wps) {
+    this.pts = arrotonda(wps); this.cum = [0];
+    for (let i = 1; i < this.pts.length; i++) this.cum.push(this.cum[i - 1] + this.pts[i].distanceTo(this.pts[i - 1]));
+    this.L = this.cum[this.cum.length - 1];
+    this.kf = wps.map((w, i) => ({ s: i === 0 ? 0 : i === wps.length - 1 ? this.L : this.vicino(w.p), v: w.v, ev: w.ev }));
+    for (let i = 1; i < this.kf.length; i++) if (this.kf[i].s < this.kf[i - 1].s) this.kf[i].s = this.kf[i - 1].s;
+    this.s = 0;
+  }
+  vicino(p) { let b = 0, bd = Infinity; for (let i = 0; i < this.pts.length; i++) { const d = this.pts[i].distanceToSquared(p); if (d < bd) { bd = d; b = i; } } return this.cum[b]; }
+  vel(s) {
+    const k = this.kf;
+    for (let i = 0; i < k.length - 1; i++) if (s <= k[i + 1].s) { const L = k[i + 1].s - k[i].s; const f = L > 1e-6 ? (s - k[i].s) / L : 1; return k[i].v + (k[i + 1].v - k[i].v) * clamp(f, 0, 1); }
+    return k[k.length - 1].v;
+  }
+  punto(s, pos, dir) {
+    const c = this.cum; let i = 0; while (i < c.length - 2 && c[i + 1] < s) i++;
+    const L = c[i + 1] - c[i], f = L > 1e-9 ? clamp((s - c[i]) / L, 0, 1) : 0;
+    pos.lerpVectors(this.pts[i], this.pts[i + 1], f); dir.subVectors(this.pts[i + 1], this.pts[i]);
+  }
+  avanza(dt, eventi) {
+    const s0 = this.s; this.s = Math.min(this.L, this.s + Math.max(this.vel(this.s), 0.3) * dt);
+    for (const k of this.kf) if (k.ev && k.s > s0 && k.s <= this.s) eventi(k.ev);
+    return this.s >= this.L;
+  }
+}
+const punto = n => V(NODI[n][0], 0, NODI[n][1]);
+/* aggiunge una piccola partenza e una frenata dolce ai percorsi a terra */
+function conRampe(wps, vMax = 2.3, partenza = true) {
+  const out = [...wps];
+  if (partenza && out.length >= 2) { const a = out[0].p, b = out[1].p, d = b.clone().sub(a); if (d.length() > 2) out.splice(1, 0, { p: a.clone().addScaledVector(d.normalize(), 0.9), v: vMax }); out[0] = { ...out[0], v: 0.8 }; }
+  const n = out.length;
+  if (n >= 2 && out[n - 1].v <= 0.5) { const a = out[n - 2].p, b = out[n - 1].p, d = b.clone().sub(a); if (d.length() > 2.6) out.splice(n - 1, 0, { p: b.clone().addScaledVector(d.normalize(), -1.4), v: vMax }); }
+  return out;
+}
+
+
+/* ---------------- fumetto ---------------- */
+const strato = document.getElementById('strato');
+const ICONE = {
+  scendi: '<svg viewBox="0 0 24 24"><circle cx="9" cy="6.5" r="3" fill="#2b2a28"/><rect x="5" y="10.5" width="8" height="10" rx="3.6" fill="#2b2a28"/><path d="M18 5v11.5M14.8 13.4 18 16.6l3.2-3.2" stroke="#e0606f" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  sali: '<svg viewBox="0 0 24 24"><circle cx="9" cy="6.5" r="3" fill="#2b2a28"/><rect x="5" y="10.5" width="8" height="10" rx="3.6" fill="#2b2a28"/><path d="M18 17.5V6M14.8 9.2 18 6l3.2 3.2" stroke="#3a9c74" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  pieno: '<svg viewBox="0 0 24 24"><path d="M12 2.8c4.2 5.6 6.3 8.7 6.3 11.7a6.3 6.3 0 0 1-12.6 0c0-3 2.1-6.1 6.3-11.7z" fill="#5ea7d8"/><path d="M9.2 15a3 3 0 0 0 2.6 2.6" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
+  lavaggio: '<svg viewBox="0 0 24 24"><circle cx="9" cy="14.2" r="5.8" fill="#7fcbec"/><circle cx="16.6" cy="8" r="4.1" fill="#b3e2f7"/><circle cx="17.6" cy="16.8" r="2.6" fill="#7fcbec"/><path d="M6.2 12a3.4 3.4 0 0 1 2.6-1.8M14.6 6.6a2.1 2.1 0 0 1 1.6-1" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>',
+  officina: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a4.2 4.2 0 0 0-5.5 5.5L3.4 17.6a1.6 1.6 0 0 0 0 2.3l.7.7a1.6 1.6 0 0 0 2.3 0l5.8-5.8a4.2 4.2 0 0 0 5.5-5.5l-2.6 2.6-2.4-.6-.6-2.4z" fill="#77716a"/></svg>'
+};
+// l'aereo visto dall'alto: inclinato in giù per atterrare, in su per partire, sopra la riga della pista
+const SAGOMA = '<path d="M3.6 10.9h16.6a1.4 1.1 0 0 1 0 2.2H3.6z" fill="#5d6b78"/><path d="M9.6 11 6.6 3.6h2.3L14 11zM9.6 13l-3 7.4h2.3L14 13zM4.4 11 3 7.6h1.5L6.9 11zM4.4 13 3 16.4h1.5L6.9 13z" fill="#5d6b78"/>';
+ICONE.pista = `<svg viewBox="0 0 24 24"><path d="M2.5 21h19" stroke="#8d9096" stroke-width="2.2" stroke-linecap="round"/><g transform="translate(12 10.5) rotate(28) scale(.78) translate(-12 -12)">${SAGOMA}</g></svg>`;
+ICONE.decollo = `<svg viewBox="0 0 24 24"><path d="M2.5 21h19" stroke="#8d9096" stroke-width="2.2" stroke-linecap="round"/><g transform="translate(12 10.5) rotate(-28) scale(.78) translate(-12 -12)">${SAGOMA}</g></svg>`;
+ICONE.sosta = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="#4f8fd0"/><path d="M9.6 17V7.2h3.3a3 3 0 0 1 0 6H9.6" stroke="#fff" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// per Bruno, il cargo: al posto dei passeggeri scendono e salgono i pacchi
+const PACCO = '<rect x="3.5" y="9" width="10" height="10.5" rx="1.6" fill="#c99a62"/><path d="M3.5 13.2h10M8.5 9v10.5" stroke="#9a7344" stroke-width="1.4"/>';
+ICONE.scendiMerci = `<svg viewBox="0 0 24 24">${PACCO}<path d="M18 5v11.5M14.8 13.4 18 16.6l3.2-3.2" stroke="#e0606f" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+ICONE.saliMerci = `<svg viewBox="0 0 24 24">${PACCO}<path d="M18 17.5V6M14.8 9.2 18 6l3.2 3.2" stroke="#3a9c74" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// l'ordine dei servizi: PRIMA scendono i passeggeri; poi pieno e/o officina (come vuoi tu); PER ULTIMI salgono i nuovi
+const ORDINE = ['scendi', 'pieno', 'officina', 'lavaggio', 'sali'];
+const iconaDi = (k, a) => a.tipo.merci && (k === 'scendi' || k === 'sali') ? ICONE[k + 'Merci'] : ICONE[k];
+function creaFumetto(a) {   // le icone delle tappe le mette (e le riordina) aggiornaFumetto
+  const d = document.createElement('div'); d.className = 'fumetto'; d.aereo = a;   // toccare il fumetto vuol dire scegliere l'aereo
+  const n = document.createElement('span'); n.className = 'nota'; n.textContent = '♪'; d.appendChild(n);
+  const g = document.createElement('span'); g.className = 'grr';   // il segno della rabbia, quando se ne va
+  g.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#e2493b" stroke-width="2.8" stroke-linecap="round"><path d="M3 9.5Q9.5 9.5 9.5 3M14.5 3Q14.5 9.5 21 9.5M3 14.5Q9.5 14.5 9.5 21M14.5 21Q14.5 14.5 21 14.5"/></svg>'; d.appendChild(g);
+  const t = document.createElement('span'); t.className = 'tempo'; t.innerHTML = '<i></i>'; d.appendChild(t);   // il timer della pazienza
+  strato.appendChild(d); return d;
+}
+const coloreTempo = p => `hsl(${Math.round(4 + 136 * clamp((p - 0.12) / 0.6, 0, 1))} 64% 50%)`;   // dal verde al rosso
+
+/* ---------------- lo stato del gioco ---------------- */
+const SALVA = 'aeroportino.giornata';
+const G = { aerei: [], sel: null, partiti: 0, persi: 0, passeggeri: 0, pacchi: 0, t: 0, prossimo: 1.2, flash: 0, flashTesto: '',
+  pausa: false, tocco: null, ultimoPerso: false, giorno: 1, arrivati: 0, fine: false, inizio: 0 };
+const tmpP = V(0, 0, 0), tmpD = V(0, 0, 0), tmpE = V(0, 0, 0), tmpF = V(0, 0, 0);
+// gate, pompa e officina si potranno ingrandire fino al livello 3: più livello, più svelti
+const VELOCITA = [0, 1, 1.5, 2];
+const V_TAXI = 3.3;   // velocità in rullaggio
+let NUMERO = 0;       // ogni aereo ha il suo numero: a parità, passa chi è arrivato prima
+// la pista: OCC[pista] = chi atterra (dall'avvicinamento fino a quando la lascia), RUNWAY[pista].via = chi sta decollando
+const liberaPerAtterrare = p => !OCC[p] && !RUNWAY[p].via;
+function tempoAlTocco(o) {   // fra quanto tocca terra chi sta atterrando
+  if (!o || o.stato !== 'atterra' || o.toccato) return 0;
+  const k = o.p.kf.find(k => k.ev === 'tocca'); return k ? (k.s - o.p.s) / 5.5 : 0;
+}
+// si può decollare se nessuno sta decollando e chi atterra è ancora lontano
+const liberaPerDecollare = p => !RUNWAY[p].via && (!OCC[p] || tempoAlTocco(OCC[p]) > 8);
+/* la via di rullaggio è una sola, come un binario: prima di partire si guarda il tratto che serve */
+function trattoDi(nodi, verso) {
+  const sulla = nodi.filter(n => NODI[n][1] === ZT); if (!sulla.length) return null;
+  const xa = NODI[sulla[0]][0], xb = NODI[sulla[sulla.length - 1]][0];
+  return { xa, xb, dir: Math.sign(xb - xa), via: false, chiesto: G.t, verso, sFine: Infinity };
+}
+// la pazienza (1 = piena): cala piano mentre lavora o si muove, in fretta quando aspetta te, ancora di più se il posto
+// è occupato; in una piazzola di sosta cala più piano
+const PAZ = { lavoro: 400, premio: 0.08, occupato: 1.6, sosta: 0.6 };
+
+function possibili(b) {   // cosa si può fare adesso, rispettando l'ordine
+  if (b.scendi) return ['scendi'];
+  const mezzo = ['pieno', 'officina', 'lavaggio'].filter(k => b[k]);
+  if (mezzo.length) return mezzo;
+  return b.sali ? ['sali'] : [];
+}
+function faiServizi(st, b) {   // cosa farà in quel posto (al gate: scendono e, se non serve altro, salgono subito)
+  const fatti = [];
+  for (;;) { const ora = possibili(b), k = STAZ[st].bisogni.find(x => b[x] && ora.includes(x)); if (!k) break; b[k] = false; fatti.push(k); }
+  return fatti;
+}
+// va bene st come tappa dopo «prima», con questi bisogni? (le piazzole di sosta sì, ma non due di fila
+// e non quando dopo non resta più niente da fare)
+function adatto(st, b, prima) {
+  if (!STAZ[st] || st === prima) return false;
+  const ora = possibili(b);
+  return eSosta(st) ? !eSosta(prima) && ora.length > 0 : STAZ[st].bisogni.some(k => b[k] && ora.includes(k));
+}
+// c'è un aereo a terra proprio sopra quel posto?
+function sopra(a, b) {
+  const p = a.m.position; if (p.y > 0.3) return false;
+  if (STAZ[b]) return Math.hypot(p.x - STAZ[b].x, p.z - STAZ[b].z) < 4;
+  return !!RUNWAY[b] && Math.abs(p.z - RUNWAY[b].z) < 2.6;
+}
+let ultimaCombinazione = '';
+function bisogniACaso() {   // pieno, officina e lavaggio a caso, ma mai la stessa combinazione due volte di fila
+  const conLavaggio = (giornata(G.giorno).lavaggi || 0) > 0;
+  for (let i = 0; ; i++) {
+    const pieno = caso() < 0.6, officina = caso() < 0.4, lavaggio = conLavaggio && caso() < 0.35, k = `${pieno}${officina}${lavaggio}`;
+    if (k !== ultimaCombinazione || i >= 3) { ultimaCombinazione = k; return { pieno, officina, lavaggio }; }
+  }
+}
+
+
+class Aereo {
+  constructor(tipo, rip = null) {   // rip: l'aereo com'era nella partita salvata
+    this.tipo = tipo; this.scala = tipo.scala; this.id = ++NUMERO; this.tratto = null; this.bloccatoDa = null;
+    this.m = creaAereo(tipo); this.u = this.m.userData;
+    this.trav = rip ? (TRAVESTIMENTI[rip.trav] || TRAVESTIMENTI[0]) : scegliTravestimento(caso); this.vest = vesti(this.u.faccia, this.trav);   // prima di ingrandirlo
+    this.m.scale.setScalar(this.scala); scena.add(this.m);
+    this.lung = this.u.lung * this.scala;
+    this.altFum = Math.max(2.7, (this.u.faccia.Y + this.u.faccia.R + this.vest.alto + 0.4) * this.scala);
+    this.u.colpo.userData.aereo = this; PICK.push(this.u.colpo);
+    this.b = rip ? { ...rip.b } : { scendi: true, sali: true, ...(TEST && Q.has('tutto') ? { pieno: true, officina: true, lavaggio: (giornata(G.giorno).lavaggi || 0) > 0 } : bisogniACaso()) };
+    if (!rip) for (const k of tipo.sempre || []) this.b[k] = true;
+    const [p0, p1] = tipo.posti; this.pass = rip ? rip.pass : p0 + Math.floor(caso() * (p1 - p0 + 1));
+    this.coda = []; this.dest = null; this.cambio = null; this.da = null; this.rotta = []; this.paz = 1; this.umore = ''; this.perso = false; this.finito = false; this.aspettaPosto = null; this.sbuffo = 0;
+    this.nodo = null; this.serv = null; this.t = 0; this.giri = 1.3; this.rollio = 0; this.fermoDa = 0;
+    this.battito = 0; this.prossimoBattito = 1 + caso() * 3; this.rimb = 0; this.no = 0; this.toccato = false; this.inPista = false;
+    this.timbro = tipo.voce * (0.96 + caso() * 0.08); this.zitto = 0; this.canzone = 0.6;   // ogni aereo ha la voce un filo diversa
+    this.pistaVoluta = rip && RUNWAY[rip.pistaVoluta] ? rip.pistaVoluta : null;   // la pista da cui vuoi che parta (se l'hai scelta)
+    if (rip) { this.paz = rip.paz; this.finito = !!rip.finito; if (rip.timbro) this.timbro = rip.timbro; }
+    this.fum = creaFumetto(this); this.barra = this.fum.querySelector('.tempo i');
+    if (this.finito) this.fum.classList.add('felice');
+    this.sporca(this.b.lavaggio ? 1 : 0);
+    this.aggiornaFumetto(); this.cambiaUmore();
+    if (rip) { this.ripristina(rip); return; }
+    // entra da un punto a caso del bordo dello schermo e si mette nel cerchio, dove c'è spazio e vicino a dove entra
+    const S = puntoAlBordo(), a = this.angoloLibero(S);
+    const B = nelCerchio(a), A = B.clone().addScaledVector(lungoCerchio(a).normalize(), -4.5);
+    this.angArrivo = a; this.arrivoT = G.t + (S.distanceTo(A) + 4.5) / 4.2;
+    this.m.position.copy(S); this.m.rotation.y = Math.atan2(A.x - S.x, A.z - S.z);
+    this.parti(new Percorso([{ p: S, v: 4.5 }, { p: A, v: 3.6, r: 3 }, { p: B, v: lungoCerchio(a).length() * W_CERCHIO }]), 'arriva', () => { this.stato = 'cerchio'; this.ang = a; });
+  }
+  // lo rimette dov'era: in cielo, a un posto (anche a metà di un lavoro), in fondo alla pista o in attesa di decollare
+  ripristina(r) {
+    const d = r.dove || { k: 'cielo', ang: 0 }, m = this.m;
+    this.zitto = G.t + 2;   // appena ripreso non parla subito
+    this.coda = (r.coda || []).filter(x => STAZ[x] || RUNWAY[x]);
+    const aTerra = (nodo, rot) => { this.nodo = nodo; m.position.copy(punto(nodo)); m.rotation.y = rot; this.giri = 0; };
+    if ((d.k === 'servizio' || d.k === 'posto' || d.k === 'contento' || d.k === 'fermo') && STAZ[d.st || d.nodo] && OCC[d.st || d.nodo]) d.k = 'cielo';   // (non dovrebbe succedere)
+    if (d.k === 'servizio' || d.k === 'posto') {
+      aTerra(d.st, VERSO_DI_NOI); OCC[d.st] = this; this.inizia(d.st);
+      if (d.k === 'servizio' && this.serv && this.serv.k === d.sk) this.serv.t = d.t || 0;
+    } else if (d.k === 'contento') {
+      aTerra(d.st, VERSO_DI_NOI); OCC[d.st] = this; this.stato = 'contento'; this.tc = 0;
+    } else if (d.k === 'fermo' && RUNWAY['pista' + String(d.nodo).slice(1)] && d.nodo[0] === 'R') {
+      aTerra(d.nodo, Math.PI / 2); OCC['pista' + d.nodo.slice(1)] = this; this.stato = 'fermo'; this.toccato = true;
+    } else if (d.k === 'fermo' && STAZ[d.nodo]) {
+      aTerra(d.nodo, VERSO_DI_NOI); OCC[d.nodo] = this; this.stato = 'fermo';
+    } else if (d.k === 'pista') {   // ha finito: aspetta il suo turno per decollare
+      const pid = this.pistaDecollo = this.scegliPistaDecollo(), H = 'H' + RUNWAY[pid].k;
+      const davanti = G.aerei.filter(x => x.nodo === H).length;
+      aTerra(H, 0); m.position.z -= davanti * 4.4; this.stato = 'fermo'; this.inAttesaPista = true; this.coda = [];
+    } else {   // in cielo, nel cerchio d'attesa
+      const a = this.ang = d.ang || 0; this.stato = 'cerchio';
+      m.position.copy(nelCerchio(a)); { const t = lungoCerchio(a); m.rotation.y = Math.atan2(t.x, t.z); }
+      if (d.pista && RUNWAY[d.pista] && !this.coda.includes(d.pista)) this.coda.unshift(d.pista);   // stava atterrando: riprova subito
+    }
+    this.aggiornaFumetto();
+  }
+  angoloLibero(S) {   // il punto del cerchio più lontano dagli altri aerei, quando ci arriverà
+    const T = G.t + (S.distanceTo(CENTRO) + 2) / 4.2;
+    const altri = G.aerei.filter(x => x !== this && (x.stato === 'cerchio' || x.stato === 'arriva'))
+      .map(x => x.stato === 'cerchio' ? x.ang + W_CERCHIO * (T - G.t) : x.angArrivo + W_CERCHIO * Math.max(0, T - x.arrivoT));
+    let meglio = 0, md = -Infinity;
+    for (let i = 0; i < 12; i++) {
+      const c = i * Math.PI / 6, d = altri.length ? Math.min(...altri.map(o => Math.abs(angolo(c - o)))) : 9;
+      // conta di più stare lontano dagli altri; poi esser vicino a dove entra e arrivarci già nel verso del giro
+      const B = nelCerchio(c), v = B.clone().sub(S); v.y = 0; v.normalize();
+      const s = Math.min(d, 1.2) * 3 - 0.03 * S.distanceTo(B) + 0.5 * (v.x * -Math.sin(c) + v.z * Math.cos(c));
+      if (s > md + 1e-6) { md = s; meglio = c; }
+    }
+    return meglio;
+  }
+  parti(percorso, stato, fine) {
+    this.p = percorso; this.stato = stato; this.fine = fine;
+    percorso.punto(0.001, tmpP, tmpD);
+    if (this.m.position.y < 0.05 && Math.hypot(tmpD.x, tmpD.z) > 1e-6) {   // a terra: prima si gira sul posto
+      const h = Math.atan2(tmpD.x, tmpD.z);
+      if (Math.abs(angolo(h - this.m.rotation.y)) > 0.12) this.giraVerso(h, () => { this.stato = stato; });
+    }
+  }
+  giraVerso(h, poi) { this.girata = { h, poi }; this.stato = 'gira'; }
+  /* ---- il tratto di via di rullaggio: si parte solo se nessuno viene incontro ---- */
+  chiediTratto(nodi, verso) {
+    const t = this.tratto = trattoDi(nodi, verso); if (!t) return;
+    const n = nodi.filter(x => NODI[x][1] === ZT).pop();
+    t.sFine = this.p.vicino(punto(n)) + this.lung / 2 + 0.6;   // oltre questo punto ha lasciato la via
+  }
+  intervallo() {   // il pezzo di via che gli serve ancora
+    const t = this.tratto, x = t.via ? clamp(this.m.position.x, Math.min(t.xa, t.xb), Math.max(t.xa, t.xb)) : t.xa;
+    return [Math.min(x, t.xb), Math.max(x, t.xb)];
+  }
+  // è fermo nella piazzola st? (e allora chi ci deve andare lo lascia uscire per primo)
+  inPiazzola(st) { const d = STAZ[st], p = this.m.position; return !!d && p.y < 0.3 && Math.abs(p.x - d.x) < 2.8 && (d.z < ZT ? p.z < ZT - 1.2 : p.z > ZT + 1.2); }
+  // l'ordine di partenza fra chi aspetta: prima chi ha chiesto prima, ma chi occupa la piazzola dove va un altro
+  // eredita il suo turno e passa davanti (una catena così non chiude mai il cerchio: un posto si prenota solo quando è libero)
+  turno(visti = new Set()) {
+    visti.add(this); let c = this.tratto.chiesto, p = 0;
+    for (const w of G.aerei) if (!visti.has(w) && w.tratto && !w.tratto.via && this.inPiazzola(w.tratto.verso)) {
+      const [cw, pw] = w.turno(visti);
+      if (cw < c) { c = cw; p = pw + 1; } else if (cw === c) p = Math.max(p, pw + 1);
+    }
+    return [c, p];
+  }
+  primaDi(o) {   // o parte prima di questo aereo?
+    if (o.tratto.via) return true;
+    if (o.inPiazzola(this.tratto.verso)) return true;
+    if (this.inPiazzola(o.tratto.verso)) return false;
+    const [c1, p1] = this.turno(), [c2, p2] = o.turno();
+    return c2 < c1 || (c2 === c1 && (p2 > p1 || (p2 === p1 && o.id < this.id)));
+  }
+  puoPartire() {
+    const t = this.tratto, [a0, a1] = this.intervallo(), M = 3.6;
+    for (const o of G.aerei) {
+      if (o === this || o.m.position.y > 0.3) continue;
+      const ot = o.tratto, op = o.m.position;
+      // qualcuno viene incontro sul tratto che serve (e tocca a lui): si aspetta
+      if (ot && (ot.dir !== t.dir || !t.dir)) {
+        const [b0, b1] = o.intervallo();
+        if (a0 < b1 + M && b0 < a1 + M && this.primaDi(o)) { this.motivo = 'incontro'; return false; }
+      }
+      // qualcuno sta passando proprio dove si entra nella via
+      if (ot && ot.via && Math.abs(op.z - ZT) < 1.2 && Math.abs(op.x - t.xa) < (this.lung + o.lung) / 2 + 2.5) { this.motivo = 'incrocio'; return false; }
+      // la piazzola dove va è ancora sgombra?
+      if (o.inPiazzola(t.verso)) { this.motivo = 'piazzola'; return false; }
+    }
+    this.motivo = ''; return true;
+  }
+  // lascia libero il posto dove si trova (piazzola, o la fine della pista dopo l'atterraggio)
+  libera() {
+    const n = this.nodo; if (!n) return;
+    if (STAZ[n] && OCC[n] === this) OCC[n] = null;
+    if (n[0] === 'R') this.lasciaPista = 'pista' + n.slice(1);   // la pista si libera solo quando l'ha lasciata davvero
+  }
+  suPista() { return this.stato === 'fermo' && !!this.nodo && this.nodo[0] === 'R'; }
+  sostaLibera() { return Object.keys(STAZ).find(s => eSosta(s) && !OCC[s]); }
+
+  /* ---- le prenotazioni: si possono già scegliere le tappe successive ---- */
+  // i bisogni come saranno dopo il lavoro in corso e le tappe già prenotate
+  bisogniFuturi() {
+    const b = { ...this.b }, qui = this.serv ? this.serv.st : this.meta();
+    if (qui) faiServizi(qui, b);
+    for (const st of this.coda) if (STAZ[st]) faiServizi(st, b);
+    return b;
+  }
+  // dove lo si può mandare adesso, o prenotare per dopo (le piazzole di sosta vanno sempre bene)
+  inCielo() { return this.stato === 'cerchio' || this.stato === 'arriva'; }
+  pistaPrenotata() { return this.coda.find(x => RUNWAY[x]) || null; }   // in cielo: la pista dove atterrerà (è sempre la prima della coda)
+  completo() {   // ha già un posto per ogni cosa che gli serve?
+    if (this.perso || this.finito) return false;
+    const b = this.bisogniFuturi(); return !ORDINE.some(k => b[k]);
+  }
+  // resta ancora qualcosa da prenotare? (se no, la scelta dell'aereo si chiude da sola)
+  daAggiungere() { return this.prenotabili().some(x => !eSosta(x)) || (this.completo() && !this.pistaVoluta); }
+  // le tappe nell'ordine in cui le farà: { k: un bisogno, oppure 'pista' (atterraggio), 'sosta', 'decollo'; st: il posto, null se non ancora scelto }
+  piano() {
+    const out = [], b = { ...this.b }, pista = this.pistaPrenotata();
+    if (pista) out.push({ k: 'pista', st: pista });
+    const metti = st => { const f = faiServizi(st, b); for (const k of f) out.push({ k, st }); if (!f.length && eSosta(st)) out.push({ k: 'sosta', st }); };
+    const qui = this.serv ? this.serv.st : this.meta();
+    if (qui && STAZ[qui]) metti(qui);
+    for (const st of this.coda) if (STAZ[st]) metti(st);
+    for (const k of ORDINE) if (b[k]) out.push({ k, st: null });
+    if (this.pistaVoluta && !this.finito && !this.perso) out.push({ k: 'decollo', st: this.pistaVoluta });
+    return out;
+  }
+  prenotabili() {
+    if (this.perso || this.finito) return [];
+    if (this.inCielo() && !this.pistaPrenotata()) return PISTE.slice();   // prima la pista (si può scegliere appena entra nello schermo); poi anche le tappe a terra
+    let { b, prima } = this.partenza();
+    for (const st of this.tappe()) { faiServizi(st, b); prima = st; }
+    return Object.keys(STAZ).filter(st => adatto(st, b, prima));
+  }
+  /* ---- si può anche cambiare idea: un'altra tappa al posto di una già scelta, anche mentre sta andando ---- */
+  meta() { return this.cambio || this.dest; }   // dove sta andando (o dove andrà, se ha appena cambiato idea)
+  inViaggio() { return !!this.dest && (this.stato === 'rulla' || this.stato === 'gira'); }
+  tappe() { return (this.inViaggio() ? [this.meta()] : []).concat(this.coda.filter(x => STAZ[x])); }   // le tappe ancora da fare, in ordine
+  partenza() {   // da dove si contano le tappe: i bisogni dopo il lavoro in corso, e il posto da cui parte
+    const b = { ...this.b }; if (this.serv) faiServizi(this.serv.st, b);
+    return { b, prima: this.inViaggio() ? this.da : this.serv ? this.serv.st : STAZ[this.nodo] ? this.nodo : null };
+  }
+  alPostoDi(i, L) {   // cosa si può mettere al posto della tappa i (0 = la prossima)
+    let { b, prima } = this.partenza();
+    for (let j = 0; j < i; j++) { faiServizi(L[j], b); prima = L[j]; }
+    return Object.keys(STAZ).filter(st => st !== L[i] && adatto(st, b, prima));
+  }
+  // toccato il posto P: prende il posto della tappa i, o si aggiunge in fondo (i = -1)? null: lì no
+  // { partenza: true }: la pista da cui partirà · { auto: true }: in cielo senza pista, tocchi già il gate: la pista la sceglie da solo
+  cosaFa(P) {
+    if (this.perso || this.finito) return null;
+    const cielo = this.inCielo(), pista = cielo && this.pistaPrenotata();
+    if (cielo && !pista) {   // in cielo, prima di tutto la pista
+      if (RUNWAY[P]) return { i: -1 };
+      return STAZ[P] && !eSosta(P) && adatto(P, { ...this.b }, null) ? { i: -1, auto: true } : null;
+    }
+    if (RUNWAY[P]) {
+      if (this.completo()) return P !== this.pistaVoluta ? { partenza: true } : null;   // tutto prenotato: la pista vale per partire
+      return pista && P !== pista ? { i: 0 } : null;                                     // in cielo si può ancora cambiare la pista dove atterra
+    }
+    if (!STAZ[P]) return null;
+    const L = this.tappe(), va = i => this.alPostoDi(i, L).includes(P);
+    const libero = !OCC[P] && !G.aerei.some(o => o !== this && o.inPiazzola(P));
+    // andava ad aspettare in una piazzola, e il posto toccato è libero: ci va subito
+    if (L.length && eSosta(L[0]) && !eSosta(P) && libero && va(0)) return { i: 0 };
+    // aspetta che si liberi la prossima tappa: un altro posto dello stesso tipo prende il suo posto
+    if (L.length && this.aspettaPosto === L[0] && STAZ[L[0]].tipo === STAZ[P].tipo && va(0)) return { i: 0 };
+    // una piazzola di sosta: va ad aspettare lì, al posto della prossima tappa
+    if (eSosta(P) && L.length && va(0)) return { i: 0 };
+    // un posto che va bene come tappa successiva si aggiunge in fondo: così le tappe si toccano una dopo l'altra
+    if (this.prenotabili().includes(P)) return { i: -1 };
+    if (L.includes(P)) return null;   // è già una sua tappa (toccato due volte): non cambia niente
+    // se no prende il posto di una tappa dello stesso tipo (un altro gate, un'altra pompa…), cominciando dall'ultima scelta
+    for (let i = L.length - 1; i >= 0; i--) if (STAZ[L[i]].tipo === STAZ[P].tipo && va(i)) return { i };
+    for (let i = L.length - 1; i >= 0; i--) if (va(i)) return { i };   // o quella che può sostituire
+    return null;
+  }
+  scelte() { return [...Object.keys(STAZ), ...PISTE].filter(P => this.cosaFa(P)); }
+  manda(P) {   // il giocatore ha scelto questo aereo e poi il posto P
+    const c = this.cosaFa(P); if (!c) return false;
+    if (c.partenza) {
+      this.pistaVoluta = P; flash(this.tipo.nome + ' partirà ' + nome(P, 1).replace(/^alla /, 'dalla ')); this.aggiornaFumetto(); return true;
+    }
+    if (c.auto) this.prenota(PISTE.find(liberaPerAtterrare) || PISTE[0]);   // la pista la sceglie da solo, poi il posto toccato
+    if (c.i < 0) { this.prenota(P); return true; }
+    if (RUNWAY[P]) { this.coda[0] = P; this.aspettaPosto = null; flash(this.tipo.nome + ' cambia pista: va ' + nome(P, 1)); this.provaPrenotazione(); this.aggiornaFumetto(); return true; }
+    const perStrada = this.inViaggio() && c.i === 0, L = this.tappe();
+    if (perStrada) {   // sta andando: il posto nuovo dev'essere libero, o almeno uno uguale (magari proprio quello dove stava andando)
+      const occ = x => (OCC[x] && OCC[x] !== this) || G.aerei.some(o => o !== this && o.inPiazzola(x));
+      if (occ(P)) {
+        const uguali = Object.keys(STAZ).filter(x => STAZ[x].tipo === STAZ[P].tipo && !occ(x)), altro = uguali.includes(this.dest) ? this.dest : uguali[0];
+        if (!altro) { this.motivoNo = eSosta(P) ? 'Le piazzole di sosta sono tutte occupate' : nome(P, 2); return false; }
+        flash(nome(P, 2) + ': ' + this.tipo.nome + ' va ' + nome(altro, 1)); P = altro;
+      }
+    }
+    L[c.i] = P;
+    // le tappe dopo restano solo se hanno ancora senso
+    let { b, prima } = this.partenza();
+    for (let j = 0; j < L.length; j++) {
+      if (j > c.i && !adatto(L[j], b, prima)) { L.length = j; break; }
+      faiServizi(L[j], b); prima = L[j];
+    }
+    this.coda = this.coda.filter(x => RUNWAY[x]).concat(this.inViaggio() ? L.slice(1) : L); this.aspettaPosto = null;   // (in cielo la pista resta la prima)
+    if (perStrada) this.cambiaMeta(P);
+    else { flash(this.tipo.nome + ': ' + (this.stato === 'fermo' && c.i === 0 ? 'ora va ' : 'poi va ') + nome(P, 1)); if (this.stato === 'fermo') this.provaPrenotazione(); }
+    this.aggiornaFumetto();
+    return true;
+  }
+  // cambia meta mentre va: se può cambia strada subito (anche facendo inversione, se la via è libera);
+  // se no prosegue e cambia appena può; al peggio arriva al posto di prima e riparte subito
+  cambiaMeta(P) {
+    if (this.cambio && OCC[this.cambio] === this) OCC[this.cambio] = null;
+    this.cambio = null;
+    if (P === this.dest) return;   // resta dov'era diretto
+    this.cambio = P; OCC[P] = this;
+    flash(this.tipo.nome + ' cambia strada: va ' + nome(P, 1));
+    this.provaCambio();
+  }
+  provaCambio() {
+    const P = this.cambio, m = this.m;
+    if (this.nodo === this.dest) return this.riparti(this.dest);   // è già arrivato: riparte da lì
+    if (this.da && m.position.distanceTo(punto(this.da)) < 0.35) return this.riparti(this.da);   // non è ancora partito: riparte da capo
+    if (this.stato !== 'rulla' || !this.tratto || !this.tratto.via) return;   // ha già lasciato la via: arriva e riparte
+    const r = this.rotta, k = r.findIndex((x, i) => i > 0 && x.s > this.p.s + 0.05);
+    if (k < 1) return;
+    const avanti = r[k].n, dietro = r[k - 1].n || r[k - 1].dietro;
+    let R2 = strada(avanti, P), inversione = false;
+    if (R2.length > 1 && R2[1] === dietro) { R2 = strada(dietro, P); inversione = true; }   // il posto è alle sue spalle
+    const zt = R2.filter(n => NODI[n][1] === ZT), suVia = Math.abs(m.position.z - ZT) < 0.6;
+    if (!zt.length && !suVia) return;
+    const xa = suVia ? m.position.x : NODI[zt[0]][0], xb = zt.length ? NODI[zt[zt.length - 1]][0] : xa;
+    const t = { xa, xb, dir: Math.abs(xb - xa) < 0.05 ? 0 : Math.sign(xb - xa), via: true, chiesto: -1, verso: P, sFine: Infinity };
+    if (!this.viaLibera(t, P)) return;   // la via non è libera: prosegue e riprova fra un attimo
+    const wps = [{ p: m.position.clone(), v: inversione ? 0.8 : clamp(this.p.vel(this.p.s), 0.8, V_TAXI) },
+      ...R2.map((n, i) => ({ p: punto(n), v: i === R2.length - 1 ? 0.3 : V_TAXI, r: 1.2 }))];
+    if (wps.length > 2 && wps[0].p.distanceTo(wps[1].p) < 0.1) wps.splice(1, 1);
+    const perc = new Percorso(conRampe(wps, V_TAXI, inversione));
+    if (OCC[this.dest] === this) OCC[this.dest] = null;   // il posto di prima torna libero per gli altri
+    this.dest = P; this.cambio = null;
+    this.rotta = [{ n: null, s: 0, dietro: inversione ? avanti : dietro }, ...R2.map(n => ({ n, s: perc.vicino(punto(n)) }))];
+    this.parti(perc, 'rulla', () => this.arrivato(P));   // se deve fare inversione, prima si gira sul posto
+    if (zt.length) t.sFine = perc.vicino(punto(zt[zt.length - 1])) + this.lung / 2 + 0.6;
+    this.tratto = t;
+  }
+  riparti(n) {   // riparte dal nodo n verso la meta nuova
+    const P = this.cambio; this.cambio = null;
+    if (this.dest !== n && OCC[this.dest] === this) OCC[this.dest] = null;
+    this.tratto = null; this.girata = null; this.dest = null; this.nodo = n;
+    this.vai(P);
+  }
+  // la via fino al posto nuovo è libera? (chi viene incontro sul tratto, chi passa proprio dove entra, chi sta ancora uscendo da lì)
+  viaLibera(t, P) {
+    const lo = Math.min(t.xa, t.xb), hi = Math.max(t.xa, t.xb), M = 3.6, entra = Math.abs(this.m.position.z - ZT) > 0.6;
+    for (const o of G.aerei) {
+      if (o === this || o.m.position.y > 0.3) continue;
+      if (o.inPiazzola(P)) return false;
+      const op = o.m.position;
+      if (entra && o.tratto && o.tratto.via && Math.abs(op.z - ZT) < 1.2 && Math.abs(op.x - t.xa) < (this.lung + o.lung) / 2 + 2.5) return false;
+      const ot = o.tratto; if (!ot || !ot.via) continue;   // chi aspetta di partire aspetta lui
+      if (ot.dir === t.dir && t.dir) continue;              // nello stesso verso si va in fila
+      const [b0, b1] = o.intervallo();
+      if (lo < b1 + M && b0 < hi + M) return false;
+    }
+    return true;
+  }
+  prenota(st) {
+    const prima = G.flashTesto;
+    this.coda.push(st);
+    if (this.stato === 'fermo' || this.stato === 'cerchio' || this.stato === 'arriva') this.provaPrenotazione();
+    // se non ci va subito, il messaggio dice dove andrà (e se adesso quel posto è occupato)
+    if (STAZ[st] && this.coda.includes(st) && G.flashTesto === prima) {
+      const occ = (OCC[st] && OCC[st] !== this) || G.aerei.some(o => o !== this && o.inPiazzola(st));
+      flash(this.tipo.nome + ': poi va ' + nome(st, 1) + (occ ? ' (ora è occupato: aspetterà il suo turno)' : ''));
+    }
+    this.aggiornaFumetto();
+  }
+  provaPrenotazione() {
+    let st = this.coda[0]; if (!st) return;
+    const occupato = x => (OCC[x] && OCC[x] !== this) || (RUNWAY[x] && RUNWAY[x].via);
+    if (occupato(st)) {   // occupato: se c'è un posto uguale libero ci va lì (un'altra pista, un altro gate…)
+      const uguali = RUNWAY[st] ? PISTE : Object.keys(STAZ).filter(x => STAZ[x].tipo === STAZ[st].tipo && x !== this.nodo);
+      const altro = uguali.find(x => !occupato(x) && !this.coda.includes(x));
+      if (altro) { flash(nome(st, 2) + ': ' + this.tipo.nome + ' va ' + nome(altro, 1)); st = this.coda[0] = altro; }
+    }
+    if (occupato(st)) {   // il posto è occupato: aspetta il suo turno (e si spazientisce), senza scontrarsi
+      if (this.aspettaPosto !== st) { this.aspettaPosto = st; this.aspettaDa = G.t; flash(nome(st, 2) + ': ' + this.tipo.nome + ' aspetta il suo turno'); }
+      if (this.suPista()) this.vaiInSosta();   // non resta sulla pista: va ad aspettare in una piazzola
+      return;
+    }
+    this.aspettaPosto = null; this.coda.shift();
+    if (RUNWAY[st]) this.atterra(st);
+    else if (eSosta(st) || STAZ[st].bisogni.some(k => this.b[k] && possibili(this.b).includes(k))) this.vai(st);
+    this.aggiornaFumetto();
+  }
+  vaiInSosta() {
+    const s = this.sostaLibera(); if (!s) return false;
+    this.aspettaPosto = null; this.vai(s); flash(this.tipo.nome + ' va ad aspettare in una piazzola di sosta');
+    return true;
+  }
+  vai(dove) {
+    if (dove === this.nodo) { OCC[dove] = this; this.dest = dove; this.arrivato(dove); return; }   // è già lì (ha cambiato idea prima di partire)
+    const nodi = strada(this.nodo, dove);
+    this.libera(); OCC[dove] = this; this.dest = dove; this.da = this.nodo;
+    const wps = conRampe(nodi.map((n, i) => ({ p: punto(n), v: i === nodi.length - 1 ? 0.3 : V_TAXI, r: 1.2 })), V_TAXI);
+    this.nodo = null;
+    const perc = new Percorso(wps);
+    this.rotta = nodi.map(n => ({ n, s: perc.vicino(punto(n)) }));
+    this.parti(perc, 'rulla', () => this.arrivato(dove));
+    this.chiediTratto(nodi, dove);
+  }
+  // arrivato alla piazzola si gira verso di noi (così vediamo la sua faccina), poi comincia il servizio;
+  // se per strada ha cambiato idea e non ha potuto cambiare strada, riparte subito
+  arrivato(dove) {
+    this.nodo = dove;
+    if (this.cambio) return this.riparti(dove);
+    this.giraVerso(VERSO_DI_NOI, () => this.cambio ? this.riparti(dove) : this.inizia(dove));
+  }
+  atterra(pid) {
+    const P = RUNWAY[pid]; OCC[pid] = this;
+    if (this.ang === undefined) this.ang = this.angArrivo;   // atterra mentre stava ancora arrivando
+    const h = this.m.rotation.y, P0 = this.m.position.clone(), d0 = V(Math.sin(h), 0, Math.cos(h));   // prosegue nella direzione in cui vola
+    const wps = [
+      { p: P0, v: 3.6 }, { p: P0.clone().addScaledVector(d0, 4), v: 4.8, r: 4 },
+      { p: V(P.x0 + 3, 5.8, -7), v: 6.0, r: 4 }, { p: V(P.x0 - 1.6, 4.6, 2), v: 6.0, r: 4 }, { p: V(P.x0 - 0.6, 3, P.z), v: 5.6, r: 3 },
+      { p: V(P.x0 + 8, 0, P.z), v: 5.4, r: 3, ev: 'tocca' }, { p: V(P.xe - 5, 0, P.z), v: 2.6 }, { p: V(P.xe, 0, P.z), v: 0.3 }
+    ];
+    // a fine pista si ferma: se il posto prenotato è libero ci va, se no va ad aspettare in una piazzola di sosta
+    this.parti(new Percorso(wps), 'atterra', () => { this.stato = 'fermo'; this.nodo = 'R' + P.k; this.m.position.y = 0; });
+  }
+  evento(ev) {
+    if (ev === 'tocca') { this.toccato = true; this.rimb = 0.4; SUONI.suona('atterraggio'); }
+    if (ev === 'pista') { this.inPista = true; this.fum.classList.add('via'); SUONI.suona('decollo'); }
+    if (ev === 'stacca') { if (!this.perso) this.parla('uiii', { subito: true }); const P = RUNWAY[this.pistaDecollo]; if (P && P.via === this) P.via = null; }
+  }
+  /* ---- la voce: subito = anche se sta già parlando ---- */
+  parla(nome, { subito = false, vol = 0.8 } = {}) {
+    if (VETRINA || (!subito && G.t < this.zitto)) return;
+    this.zitto = G.t + 1.5;
+    SUONI.suona('v:' + nome, { rate: this.timbro, vol }).then(d => { if (d) this.zitto = G.t + d + 0.4; });
+  }
+
+
+  /* ---- i servizi ---- */
+  inizia(st) {
+    this.dest = null; this.serv = { st };
+    if (caso() < 0.4) this.parla('sbuffo-2', { vol: 0.6 });
+    this.stato = 'servizio'; this.prossimoServizio();
+  }
+  prossimoServizio() {
+    const s = this.serv, ora = possibili(this.b);
+    this.aggiornaFumetto();
+    const k = STAZ[s.st].bisogni.find(x => this.b[x] && ora.includes(x));
+    if (!k) {
+      this.serv = null; this.stato = 'fermo';
+      if (!ORDINE.some(x => this.b[x])) { this.stato = 'contento'; this.finito = true; this.coda = []; this.tc = 0; this.fum.classList.add('felice'); this.cambiaUmore(); }
+      return;
+    }
+    s.k = k; s.t = 0; s.dur = this.durata(k, s.st); s.suono = 0;
+    s.ico = this.fum.querySelector(`.ico[data-k="${k}"]:not(.fatto)`); s.ico.classList.add('incorso');
+  }
+  // quanto ci mette: dipende da quanto è grosso l'aereo e dal livello del posto
+  durata(k, st) {
+    const vel = VELOCITA[STAZ[st].livello];
+    if (k === 'scendi' || k === 'sali') return (1.2 + 0.18 * this.pass) / vel;   // più passeggeri, più tempo
+    if (k === 'pieno') return 2.8 * this.tipo.serbatoio / vel;                     // serbatoio più grande, più tempo
+    if (k === 'lavaggio') return (2.0 + 0.7 * this.lung) / vel;                      // aereo più lungo, più da lavare
+    return 3.4 / vel;                                                              // officina
+  }
+  aggiornaServizio(dt) {
+    const s = this.serv; s.t += dt; const f = clamp(s.t / s.dur, 0, 1);
+    s.ico.style.setProperty('--p', f.toFixed(3));
+    // i suoni veri: il glu glu si ripete se il pieno dura di più, l'avvitatore fa due giri
+    if (s.t >= s.suono && s.t < s.dur - 0.6) {
+      if (s.k === 'pieno') { SUONI.suona('pieno'); s.suono = s.t + 2.6; }
+      else if (s.k === 'officina') { SUONI.suona('officina'); s.suono = s.t + 1.75; }
+      else if (s.k === 'lavaggio') { SUONI.suona('lavaggio'); s.suono = s.t + 2.3; }
+      else s.suono = Infinity;
+    }
+    if (s.k === 'officina') this.u.corpo.rotation.z = Math.sin(this.t * 38) * 0.025;
+    if (s.k === 'lavaggio') this.lava(s, dt);
+    if (f >= 1) {
+      this.b[s.k] = false; this.u.corpo.rotation.z = 0;
+      this.paz = Math.min(1, this.paz + PAZ.premio);   // ogni lavoro fatto gli ridà un po' di pazienza
+      s.ico.classList.remove('incorso'); s.ico.classList.add('fatto'); const ico = s.ico; setTimeout(() => ico.remove(), 350);
+      if (s.k === 'lavaggio') this.splende();
+      if (s.k === 'scendi' || s.k === 'sali') { if (this.tipo.merci) G.pacchi += this.pass; else G.passeggeri += this.pass; NEG.monete += this.pass; salvaNegozio(); aggiornaConti(); }
+      this.prossimoServizio();
+    }
+  }
+  // il lavaggio: il portale esce dall'hangar, passa sopra l'aereo fin oltre il muso e torna indietro;
+  // il rullo in alto sale e scende seguendo la sagoma (come negli autolavaggi veri), l'acqua cade dalla trave e sull'aereo sale la schiuma
+  lava(s, dt) {
+    const L = SPAZZOLE[s.st], F = FORME[this.tipo.id], f = clamp(s.t / s.dur, 0, 1);
+    if (!L) return;
+    L.usato = G.t;
+    const fronte = this.m.position.z + this.lung * 0.5 + 0.4;
+    L.P.position.z = L.z0 + (fronte - L.z0) * (1 - Math.cos(f * Math.PI * 2)) / 2;
+    const gz = L.P.position.z, sotto = Math.max(this.altezzaSotto(gz - 0.3), this.altezzaSotto(gz), this.altezzaSotto(gz + 0.3));
+    const meta = sotto > 0 ? sotto + 0.34 : L.alto;
+    L.y += (meta - L.y) * Math.min(1, dt * 14); L.metti();
+    L.giro.rotation.x += dt * 10; for (const l of L.lati) l.rotation.y += dt * 9;
+    this.sporca(1 - clamp((f - 0.1) / 0.75, 0, 1));   // torna bianco man mano che il portale passa
+    const lz = (gz - this.m.position.z) * Math.cos(this.m.rotation.y);
+    for (s.bolle = (s.bolle || 0) + dt * 16; s.bolle >= 1; s.bolle--) {   // la schiuma: soprattutto dove è appena passato il rullo
+      const th = (caso() - 0.5) * 3.4, zl = caso() < 0.6 ? clamp(lz + (caso() - 0.5) * 1.4, -F.Lf / 2 - F.R, F.Lf / 2 + F.R) : (caso() - 0.5) * (F.Lf + F.R);
+      const p = this.m.localToWorld(V(Math.sin(th) * F.R * 1.08, F.Y + Math.cos(th) * F.R * 1.08, zl));
+      goccia(MAT_SCHIUMA, p, V((caso() - 0.5) * 0.3, 0.3 + caso() * 0.4, (caso() - 0.5) * 0.3), 0.9 + caso() * 0.6, 0.05, 0.12 + caso() * 0.1, 0);
+    }
+    for (s.spruzzi = (s.spruzzi || 0) + dt * 34; s.spruzzi >= 1; s.spruzzi--) {   // l'acqua dagli ugelli della trave
+      const P0 = V(L.P.position.x + (caso() - 0.5) * 2 * (L.HW - 0.4), 2.78, gz + 0.1);
+      goccia(MAT_SPRUZZO, P0, V((caso() - 0.5) * 0.8, -1.2 - caso() * 1.4, (caso() - 0.5) * 1.6), 0.45 + caso() * 0.2, 0.045, 0.07, 6);
+    }
+  }
+  // quanto è sporco (0 pulito, 1 da lavare): pelle e ali ingrigiscono e compaiono gli schizzi di fango
+  sporca(q) {
+    const u = this.u; this.sporco = q;
+    u.pelle.color.set(C.bianco_aereo).lerp(COL_SPORCO, q); u.ali.color.set(C.ali).lerp(COL_SPORCO_ALI, q);
+    u.fango.visible = q > 0.02; u.fango.scale.setScalar(0.5 + 0.5 * q);   // gli schizzi rimpiccioliscono e spariscono dentro la pelle
+  }
+  // quanto è alto l'aereo sotto una riga del portale (zw: dove sta il portale)
+  altezzaSotto(zw) {
+    const F = FORME[this.tipo.id], lz = (zw - this.m.position.z) * Math.cos(this.m.rotation.y), d = Math.max(0, Math.abs(lz) - F.Lf / 2);
+    let y = d < F.R ? F.Y + Math.sqrt(F.R * F.R - d * d) : 0;
+    const p = this.u.pinna; if (p && lz > p.z - p.d / 2 - 0.3 && lz < p.z + p.d / 2 + 0.05) y = Math.max(y, p.alto);
+    return y;
+  }
+  splende() {   // lavato: il fango sparisce e l'aereo luccica
+    this.sporca(0);
+    const F = FORME[this.tipo.id];
+    for (let i = 0; i < 10; i++) {
+      const th = (caso() - 0.5) * 3, z = (caso() - 0.5) * (F.Lf + F.R * 2);
+      goccia(MAT_LUCE, this.m.localToWorld(V(Math.sin(th) * F.R * 1.3, F.Y + Math.cos(th) * F.R * 1.3, z)), V(0, 0.7, 0), 0.45 + caso() * 0.3, 0.02, 0.1, 0);
+    }
+  }
+  // per decollare va al raccordo della pista più libera e aspetta lì il suo turno
+  scegliPistaDecollo() {
+    if (this.pistaVoluta && RUNWAY[this.pistaVoluta] && !this.perso) return this.pistaVoluta;   // quella che hai scelto tu
+    let meglio = PISTE[0], ms = Infinity;
+    for (const p of [...PISTE].reverse()) {   // a parità meglio l'ultima pista: la prima la preferisce chi atterra
+      const s = (OCC[p] || RUNWAY[p].via ? 1 : 0) + 1.5 * G.aerei.filter(x => x !== this && x.pistaDecollo === p && !x.inPista).length;
+      if (s < ms) { ms = s; meglio = p; }
+    }
+    return meglio;
+  }
+  decolla() {
+    if (this.cambio && OCC[this.cambio] === this) OCC[this.cambio] = null;
+    this.libera(); this.dest = null; this.cambio = null; this.coda = [];
+    const pid = this.pistaDecollo = this.scegliPistaDecollo(), P = RUNWAY[pid], H = 'H' + P.k;
+    const nodi = strada(this.nodo, H);
+    const wps = conRampe(nodi.map((n, i) => ({ p: punto(n), v: i === nodi.length - 1 ? 0.3 : V_TAXI, r: 1.2 })), V_TAXI);
+    this.nodo = null;
+    this.parti(new Percorso(wps), 'decolla', () => { this.nodo = H; this.stato = 'fermo'; this.inAttesaPista = true; });
+    this.chiediTratto(nodi, H);
+  }
+  partiDallaPista() {   // la pista è libera: entra, prende la rincorsa e vola via
+    const P = RUNWAY[this.pistaDecollo]; P.via = this; this.inAttesaPista = false; this.nodo = null; this.tratto = null;
+    const wps = [{ p: this.m.position.clone(), v: 1.4 }, { p: V(P.xh, 0, P.z), v: 1.8, r: 1.0, ev: 'pista' }, { p: V(P.xh + 3, 0, P.z), v: 3.2 },
+      { p: V(P.xh + 21, 0, P.z), v: 8, r: 4, ev: 'stacca' }, { p: V(P.xh + 38, 3.5, P.z), v: 9, r: 6 }, { p: V(P.xh + 74, 13, P.z), v: 10 }];
+    this.parti(new Percorso(wps), 'decolla', () => this.sparisci());
+  }
+  vaVia() {   // la pazienza è finita: se ne va arrabbiato verso un altro aeroporto
+    this.perso = true; this.coda = []; this.aspettaPosto = null; if (G.sel === this) G.sel = null;
+    flash(this.tipo.nome + ' ha perso la pazienza: se ne va arrabbiato!'); this.cambiaUmore(); this.fum.classList.add('arrabbiato');
+    this.parla('arrabbiato', { subito: true, vol: 0.9 });
+    if (this.stato === 'cerchio') {
+      const P0 = this.m.position.clone(), a = this.ang, d0 = V(-Math.sin(a), 0, Math.cos(a));
+      this.parti(new Percorso([{ p: P0, v: 3.2 }, { p: P0.clone().addScaledVector(d0, 5), v: 4, r: 4 }, { p: puntoAlBordo(12), v: 7 }]), 'decolla', () => this.sparisci());
+    } else this.decolla();
+  }
+  sparisci(zitto = false) {
+    scena.remove(this.m); this.fum.remove();
+    PICK.splice(PICK.indexOf(this.u.colpo), 1);
+    G.aerei.splice(G.aerei.indexOf(this), 1); if (G.sel === this) G.sel = null;
+    for (const k in OCC) if (OCC[k] === this) OCC[k] = null;
+    for (const p of PISTE) if (RUNWAY[p].via === this) RUNWAY[p].via = null;
+    if (zitto) return;
+    if (this.perso) G.persi++; else G.partiti++;
+    G.ultimoPerso = this.perso; aggiornaConti();
+  }
+
+  /* ---- la faccia, il fumetto, i messaggi ---- */
+  cambiaUmore() {
+    const u = this.perso ? 'arrabbiato' : this.finito ? 'felice'
+      : this.paz < 0.15 ? 'arrabbiato' : this.paz < 0.35 ? 'impaziente' : this.paz < 0.6 ? 'aspetta' : 'contento';
+    if (u === this.umore) return;
+    const prima = this.umore; this.umore = u; mettiUmore(this.u.faccia, this.vest, u);
+    if (prima && !this.perso && !this.finito) {
+      if (u === 'impaziente' && prima !== 'arrabbiato') { flash(this.tipo.nome + ' si sta spazientendo: sbrigati!'); this.parla('impaziente', { subito: true }); }
+      if (u === 'arrabbiato') { flash(this.tipo.nome + ' è arrabbiato: il tempo sta per finire!'); this.parla('arrabbiato', { subito: true }); }
+    }
+    if (u === 'felice' && prima) this.parla('evviva', { subito: true, vol: 0.9 });
+  }
+  // il fumetto: le icone nell'ordine in cui farà le tappe; su quelle già prenotate il numerino dice QUALE posto
+  // (gate 2, pompa 1, pista 2…), lo stesso numero dipinto a terra; quelle non ancora prenotate e che vengono dopo restano chiare
+  aggiornaFumetto() {
+    const piano = this.piano(), ora = possibili(this.bisogniFuturi());   // in pieno colore quello che si può prenotare adesso
+    const chiave = piano.map(x => x.k + ':' + (x.st || '')).join('|') + '/' + ora.join();
+    if (chiave === this.chiaveFum) return; this.chiaveFum = chiave;
+    const d = this.fum, nota = d.querySelector('.nota'), vecchie = [...d.querySelectorAll('.ico:not(.fatto)')], usate = new Set();
+    for (const x of piano) {
+      let el = vecchie.find(e => e.dataset.k === x.k && !usate.has(e));
+      if (!el) { el = document.createElement('span'); el.className = 'ico'; el.dataset.k = x.k; el.innerHTML = iconaDi(x.k, this); }
+      usate.add(el); if (el.nextSibling !== nota || el.parentNode !== d) d.insertBefore(el, nota);
+      const n = !x.st || eSosta(x.st) ? '' : RUNWAY[x.st] ? (PISTE.length > 1 ? RUNWAY[x.st].k : '') : (STAZ[x.st].quanti > 1 ? STAZ[x.st].n : '');   // il numero solo se ce n'è più d'uno
+      if (n !== '') el.dataset.n = n; else delete el.dataset.n;
+      el.classList.toggle('dopo', !x.st && ORDINE.includes(x.k) && !ora.includes(x.k));
+    }
+    for (const e of vecchie) if (!usate.has(e) && !e.classList.contains('incorso')) e.remove();
+  }
+  // perché lì no (per il messaggio in basso)
+  perche(st) {
+    if (RUNWAY[st]) return st === this.pistaVoluta ? 'Partirà già da questa pista' : this.inCielo() && st === this.pistaPrenotata() ? 'Ha già scelto questa pista' : this.stato === 'atterra' && !this.toccato ? 'Sta già atterrando' : 'Prima prenota le tappe a terra: poi, se vuoi, la pista per partire';
+    if (st === this.meta() || this.coda.includes(st)) return this.tipo.nome + ' ci va già: è una sua tappa';
+    if ((this.serv && this.serv.st === st) || (this.nodo === st && !this.inViaggio())) return 'È già lì';
+    const b = this.bisogniFuturi();
+    if (eSosta(st)) return eSosta(this.nodo) && !this.inViaggio() ? 'È già in una piazzola di sosta' : this.inViaggio() && eSosta(this.da) ? 'Esce adesso da una piazzola di sosta' : 'Dopo ha finito: non serve aspettare';
+    if (!STAZ[st].bisogni.some(k => b[k])) return 'Lì non gli serve';
+    if (b.scendi) return this.tipo.merci ? 'Prima si scaricano i pacchi: al gate!' : 'Prima devono scendere i passeggeri: al gate!';
+    if (STAZ[st].tipo === 'gate') return 'Prima ' + ['pieno', 'officina', 'lavaggio'].filter(k => b[k]).map(k => ({ pieno: 'il pieno', officina: "l'officina", lavaggio: 'il lavaggio' })[k]).join(' e ') + (this.tipo.merci ? ', poi si caricano i pacchi' : ', poi salgono i passeggeri');
+    return 'Ci va già: scegli la tappa dopo';
+  }
+  dici_no() { this.no = 0.5; this.parla('oh-oh', { subito: true }); }
+  // a terra non si scontrano: se c'è un aereo davanti, si ferma e aspetta
+  davanti() {
+    if (this.stato !== 'rulla' && !(this.stato === 'decolla' && !this.inPista && this.m.position.y < 0.05)) return null;
+    this.p.punto(this.p.s, tmpE, tmpF);
+    const l = Math.hypot(tmpF.x, tmpF.z); if (l < 1e-6) return null;
+    const p = this.m.position;
+    for (const o of G.aerei) {
+      if (o === this || o.m.position.y > 0.3 || o.inPista) continue;
+      const vx = o.m.position.x - p.x, vz = o.m.position.z - p.z, d = Math.hypot(vx, vz);
+      if (d < (this.lung + o.lung) / 2 + 0.5 && (vx * tmpF.x + vz * tmpF.z) / (d * l) > 0.55) return o;
+    }
+    return null;
+  }
+  punta(dx, dy, dz, dt) {
+    const oriz = Math.hypot(dx, dz), m = this.m, corpo = this.u.corpo;
+    if (oriz > 1e-6) {
+      const h = Math.atan2(dx, dz), dh = angolo(h - m.rotation.y); m.rotation.y = h;
+      const voli = m.position.y > 0.4 ? 1 : 0;
+      const rt = clamp(-dh / Math.max(dt, 1e-3) * 0.55, -0.55, 0.55) * voli;
+      this.rollio += (rt - this.rollio) * Math.min(1, dt * 3);
+    }
+    const pitch = -Math.atan2(dy, Math.max(oriz, 1e-6));
+    corpo.rotation.x += (pitch - corpo.rotation.x) * Math.min(1, dt * 6);
+    corpo.rotation.z = this.rollio;
+  }
+  aggiorna(dt) {
+    this.t += dt; const m = this.m, u = this.u;
+    if (this.cambio && (this.stato === 'rulla' || this.stato === 'gira')) this.provaCambio();
+    switch (this.stato) {
+      case 'cerchio': {
+        this.ang += W_CERCHIO * dt; const a = this.ang;
+        m.position.copy(nelCerchio(a, CENTRO.y + Math.sin(this.t * 1.4) * 0.15));
+        { const t = lungoCerchio(a); this.punta(t.x, 0, t.z, dt); } break;
+      }
+      case 'gira': {
+        const d = angolo(this.girata.h - m.rotation.y), passo = 3.4 * dt;
+        if (Math.abs(d) <= passo) { m.rotation.y = this.girata.h; const poi = this.girata.poi; this.girata = null; poi(); } else m.rotation.y += Math.sign(d) * passo;
+        break;
+      }
+      case 'arriva': case 'atterra': case 'rulla': case 'decolla': {
+        // prima di partire: il tratto di via di rullaggio dev'essere libero (nessuno che viene incontro)
+        if (this.tratto && !this.tratto.via) { if (this.puoPartire()) { this.tratto.via = true; this.tratto.chiesto = -1; } else { this.fermoDa += dt; break; } }
+        // c'è qualcuno davanti? aspetta; se ci si blocca a vicenda passa chi è arrivato prima
+        const o = this.davanti();
+        if (o) { this.bloccatoDa = o; this.fermoDa += dt; if (!(o.bloccatoDa === this && this.id < o.id) && this.fermoDa < 30) break; }
+        else { this.bloccatoDa = null; this.fermoDa = 0; }
+        const fatto = this.p.avanza(dt, ev => this.evento(ev));
+        this.p.punto(this.p.s, tmpP, tmpD); m.position.copy(tmpP); this.punta(tmpD.x, tmpD.y, tmpD.z, dt);
+        if (this.tratto && this.p.s >= this.tratto.sFine) this.tratto = null;   // ha lasciato la via
+        if (this.lasciaPista && Math.abs(m.position.z - RUNWAY[this.lasciaPista].z) > 2.4) { if (OCC[this.lasciaPista] === this) OCC[this.lasciaPista] = null; this.lasciaPista = null; }
+        if (fatto) { this.tratto = null; const f = this.fine; this.fine = null; if (f) f(); }
+        break;
+      }
+      case 'servizio': this.aggiornaServizio(dt); break;
+      case 'contento': {
+        this.tc += dt; u.corpo.position.y = Math.abs(Math.sin(this.tc * 9)) * 0.24 * Math.max(0, 1 - this.tc / 1.5);
+        if (this.tc > 1.6) { u.corpo.position.y = 0; this.decolla(); }
+        break;
+      }
+    }
+    if (!this.m.parent) return;   // è appena sparito
+    this.aggiornaFumetto();
+    // la pazienza: il timer nel fumetto
+    if (!this.perso && !this.finito && this.stato !== 'arriva') {
+      const aspetta = this.stato === 'cerchio' || this.stato === 'fermo';
+      let v = aspetta ? 1 / this.tipo.pazienza : 1 / PAZ.lavoro;
+      if (aspetta && NEG.livelli.sala) v *= 0.85;
+      if (aspetta && eSosta(this.nodo)) v *= PAZ.sosta;
+      if (this.aspettaPosto) v *= PAZ.occupato;
+      this.paz = Math.max(0, this.paz - v * dt);
+    }
+    this.cambiaUmore();
+    // canta: arriva allegro; mentre aspetta (in cielo o fermo) ogni tanto canticchia
+    const inAttesa = this.stato === 'arriva' || this.stato === 'cerchio' || (this.stato === 'fermo' && !this.finito);
+    if (inAttesa && !this.perso && (this.umore === 'contento' || this.umore === 'aspetta')) {
+      this.canzone -= dt;
+      if (this.canzone <= 0) {
+        this.parla(this.umore === 'contento' ? unoDi(this.tipo.canti.arrivo) : this.tipo.canti.attesa, { vol: 0.7 });
+        this.canzone = 9 + caso() * 6;
+      }
+    }
+    const libero = this.stato === 'fermo' || this.stato === 'cerchio';
+    if (this.stato === 'fermo' && this.inAttesaPista) { if (liberaPerDecollare(this.pistaDecollo)) this.partiDallaPista(); }
+    else if (!this.perso && this.paz <= 0 && libero) this.vaVia();
+    else if ((libero || this.stato === 'arriva') && this.coda.length) this.provaPrenotazione();
+    else if (this.suPista() && !this.coda.length) this.vaiInSosta();   // a fine pista senza una meta: in sosta, se c'è posto
+    // quando è arrabbiato, da fermo trema e sbuffa
+    if (this.umore === 'arrabbiato' && (this.stato === 'fermo' || (this.stato === 'servizio' && this.serv.k !== 'officina'))) {
+      this.sbuffo -= dt; if (this.sbuffo < -2.2) { this.sbuffo = 0.45; this.parla(unoDi(['sbuffo-1', 'sbuffo-3']), { vol: 0.7 }); }
+      u.corpo.rotation.z = this.sbuffo > 0 ? Math.sin(this.sbuffo * 40) * 0.05 : 0;
+    }
+    for (const f of this.vest.anime) f(dt, this.t, m.position.y > 0.05);
+    // eliche: girano forte in volo, piano a terra, ferme quando è parcheggiato
+    const vola = m.position.y > 0.05 || this.inPista, fermoQui = this.fermoDa > 0;
+    const giriVoluti = vola ? 1.4 : fermoQui ? 0.3 : (this.stato === 'rulla' || this.stato === 'gira' || this.stato === 'decolla') ? 0.7 : (this.stato === 'atterra' ? 0.8 : 0);
+    this.giri += (giriVoluti - this.giri) * Math.min(1, dt * 1.2);
+    for (const e of u.eliche) {
+      if (this.giri > 0.06) e.rotation.z += this.giri * dt * 30;
+      else { const riposo = Math.round((e.rotation.z - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2; e.rotation.z += (riposo - e.rotation.z) * Math.min(1, dt * 4); }
+    }
+    // battito di ciglia
+    this.prossimoBattito -= dt; if (this.prossimoBattito <= 0) { this.battito = 0.13; this.prossimoBattito = 2 + caso() * 3.5; }
+    this.battito -= dt; const sy = this.battito > 0 ? 0.15 : 1; u.occhi[0].scale.y = u.occhi[1].scale.y = sy;
+    // piccolo rimbalzo quando tocca la pista
+    if (this.rimb > 0) { this.rimb -= dt; u.corpo.position.y = Math.sin((0.4 - Math.max(this.rimb, 0)) / 0.4 * Math.PI) * 0.12; if (this.rimb <= 0) u.corpo.position.y = 0; }
+    // «no» con la testa quando si sbaglia posto
+    if (this.no > 0) { this.no -= dt; u.corpo.rotation.y = Math.sin(this.no * 30) * 0.18 * (this.no / 0.5); if (this.no <= 0) u.corpo.rotation.y = 0; }
+    // anello di selezione
+    u.anello.visible = G.sel === this; if (u.anello.visible) { const k = 1 + Math.sin(G.t * 6) * 0.06; u.anello.scale.set(k, k, k); }
+    this.fum.classList.toggle('scelto', G.sel === this);
+  }
+}
+
+/* ---------------- camera: inquadra sempre tutto l'aeroporto ---------------- */
+// il terreno deve stare fra la barra e il consiglio; il cielo (cerchio d'attesa, avvicinamento) può passare anche sotto la barra
+function estremi(punti) {
+  const e = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+  for (const p of punti) { const q = p.clone().applyMatrix4(camera.matrixWorldInverse);
+    e.x0 = Math.min(e.x0, q.x); e.x1 = Math.max(e.x1, q.x); e.y0 = Math.min(e.y0, q.y); e.y1 = Math.max(e.y1, q.y); }
+  return e;
+}
+function adatta() {
+  const w = window.innerWidth, h = window.innerHeight, asp = w / h;
+  renderer.setSize(w, h, false);
+  camera.position.copy(MIRA).addScaledVector(DIR_CAM, 150); camera.lookAt(MIRA); camera.updateMatrixWorld();
+  const T = estremi(PUNTI_TERRA), A = estremi(PUNTI_CIELO), TT = PUNTI_TERRA.map(p => p.clone().applyMatrix4(camera.matrixWorldInverse));
+  // quanto spazio prendono la barra in alto (tutta la larghezza) e il consiglio in basso a sinistra (a destra il prato scende fin quasi al bordo)
+  const su = (document.getElementById('barra').getBoundingClientRect().bottom + 6) / h;
+  const cr = document.getElementById('consiglio').getBoundingClientRect(), giu = (h - cr.bottom + Math.max(cr.height, 36) + 6) / h;
+  G.barraGiu = su * h;
+  const x0 = Math.min(T.x0, A.x0), x1 = Math.max(T.x1, A.x1), cx = (x0 + x1) / 2;
+  // per un'altezza H, dove può stare il bordo basso b dell'inquadratura?
+  const intervallo = H => {
+    const W = H * asp; let basso = A.y0 - 0.015 * H;
+    for (const q of TT) basso = Math.min(basso, q.y - ((q.x - cx) / W + 0.5 < 0.5 ? giu : 0.015) * H);
+    return [Math.max(T.y1, A.y1) - (1 - su) * H, basso];
+  };
+  let H = Math.max((x1 - x0) * 1.015 / asp, (T.y1 - T.y0) / (1 - su - 0.015));
+  for (let i = 0; i < 120; i++) { const [lo, hi] = intervallo(H); if (lo <= hi) break; H *= 1.01; }
+  H *= 1.008;
+  const [lo, hi] = intervallo(H);
+  const b = Math.min(hi, Math.max(lo, (T.y0 + T.y1) / 2 - (giu + 1 - su) / 2 * H));
+  const W = H * asp;
+  Object.assign(camera, { left: cx - W / 2, right: cx + W / 2, top: b + H, bottom: b, near: 1, far: 320 });
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', adatta); window.addEventListener('orientationchange', () => setTimeout(adatta, 200));
+
+/* ---------------- tocchi ---------------- */
+const raggio = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function colpisci(x, y) {
+  const r = tela.getBoundingClientRect(); ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+  raggio.setFromCamera(ndc, camera);
+  const hits = raggio.intersectObjects(PICK, false); if (!hits.length) return null;
+  const ha = hits.find(h => h.object.userData.aereo), hb = hits.find(h => h.object.userData.bersaglio);
+  return { aereo: ha ? ha.object.userData.aereo : null, bersaglio: hb ? hb.object.userData.bersaglio : null };
+}
+function flash(t) { G.flash = 1.8; G.flashTesto = t; }
+// dopo una prenotazione l'aereo resta scelto, così si toccano in fila tutte le sue tappe; si chiude da solo quando è tutto prenotato
+const restaScelto = a => { G.sel = a.daAggiungere() ? a : null; };
+function comanda(h) {
+  if (!h) { G.sel = null; return; }
+  // toccare un aereo vuol dire sempre scegliere lui; per prenotare un posto occupato si tocca il suo bollino col numero
+  if (h.aereo) {
+    const a = h.aereo, ora = performance.now(), doppio = G.tocco && G.tocco.a === a && ora - G.tocco.t < 400;
+    G.tocco = { a, t: ora };
+    // due tocchi su un aereo in volo: sceglie da solo una pista libera e atterra (e resta scelto per le tappe dopo)
+    if (doppio && a.inCielo() && !a.pistaPrenotata() && !a.perso) {
+      G.tocco = null; const p = PISTE.find(liberaPerAtterrare) || PISTE[0]; a.prenota(p); segnaOk(p); restaScelto(a); return;
+    }
+    if (a.scelte().length) G.sel = G.sel === a ? null : a;
+    else flash(a.perso ? 'Se ne va arrabbiato…' : a.finito ? 'Ha finito: va a decollare' : a.stato === 'atterra' ? 'Sta atterrando…' : a.serv && !a.coda.length ? 'Dopo questo ha finito: poi decolla da solo' : 'Ha già tutte le tappe prenotate');
+    return;
+  }
+  if (!h.bersaglio) { G.sel = null; return; }
+  const b = h.bersaglio; let a = G.sel;
+  if (!a) { const pronti = G.aerei.filter(x => x.prenotabili().includes(b)); if (pronti.length === 1) a = pronti[0]; }
+  if (!a) { flash("Prima tocca l'aeroplanino"); return; }
+  // se è libero ci va subito; se è occupato la tappa resta prenotata; se ha già una tappa così, la cambia
+  if (a.manda(b)) { segnaOk(b); restaScelto(a); }
+  else if (a.piano().some(x => x.st === b)) flash(a.perche(b));   // è già una sua tappa: lo dice, senza «oh-oh»
+  else { a.dici_no(); flash(a.motivoNo || a.perche(b)); a.motivoNo = null; }
+}
+tela.addEventListener('pointerdown', e => {
+  if (G.pausa || VETRINA) return;
+  SUONI.sblocca();
+  comanda(colpisci(e.clientX, e.clientY));
+});
+// sopra il gioco: il fumetto sceglie il suo aereo, il bollino prenota il suo posto
+strato.addEventListener('pointerdown', e => {
+  const bo = e.target.closest('.bollino'), fu = e.target.closest('.fumetto');
+  if (G.pausa || VETRINA || (!bo && !fu)) return;
+  e.preventDefault(); SUONI.sblocca();
+  if (bo) comanda({ bersaglio: bo.dataset.id });
+  else if (fu.aereo && G.aerei.includes(fu.aereo)) comanda({ aereo: fu.aereo });
+});
+
+/* ---------------- i segnalini dei posti ----------------
+   Quando un aeroplanino è scelto, dove può andare compare un segnalino giallo che saltella (blu con la «P» sulle piazzole di sosta):
+   si tocca anche se sul posto c'è un altro aereo. Piccolo e fermo dove può andare al posto di una tappa già scelta.
+   Quando prenoti, lì compare un attimo un «✓». Niente numeri: i numeri stanno sui cartelli degli edifici e nel fumetto. */
+const BOLLINI = {};
+const FRECCIA = '<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6" fill="none" stroke="#2b2a28" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SPUNTA = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.6 4.6L19 7.6" fill="none" stroke="#3fa66b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function aSchermo(x, z) {
+  tmpP.set(x, 0.06, z).project(camera);
+  return `translate(${((tmpP.x + 1) / 2 * tela.clientWidth).toFixed(1)}px,${((1 - tmpP.y) / 2 * tela.clientHeight).toFixed(1)}px)`;
+}
+function bollino(id) {
+  let el = BOLLINI[id];
+  if (!el) {
+    el = BOLLINI[id] = document.createElement('div'); el.className = 'bollino' + (eSosta(id) ? ' sosta' : ''); el.dataset.id = id;
+    el.innerHTML = `<div class="dentro"><b>${eSosta(id) ? 'P' : FRECCIA}</b></div>`; strato.appendChild(el);
+  }
+  return el;
+}
+function aggiornaBollini(ok, prossimi) {
+  for (const id in BOLLINI) if (!ok.includes(id)) BOLLINI[id].classList.remove('si');
+  for (const id of ok) {
+    const d = STAZ[id] || RUNWAY[id]; if (!d) continue;
+    const el = bollino(id);
+    el.classList.add('si'); el.classList.toggle('alt', !prossimi.includes(id));
+    el.style.transform = aSchermo(d.tx, d.tz);
+  }
+}
+function segnaOk(id) {   // il «✓» sul posto appena prenotato
+  const d = STAZ[id] || RUNWAY[id]; if (!d) return;
+  const el = document.createElement('div'); el.className = 'ok'; el.innerHTML = `<i>${SPUNTA}</i>`;
+  el.style.transform = aSchermo(d.tx, d.tz); strato.appendChild(el); setTimeout(() => el.remove(), 1100);
+}
+
+/* ---------------- barra, consigli, aiuto ---------------- */
+const $ = id => document.getElementById(id);
+function aggiornaConti() {
+  $('c-partiti').textContent = G.partiti; $('c-pass').textContent = G.passeggeri; $('c-monete').textContent = NEG.monete;
+  $('c-giorno').textContent = 'Giornata ' + G.giorno + ' · aerei ' + G.arrivati + '/' + giornata(G.giorno).aerei;
+}
+const elenco = v => { v = [...new Set(v)]; return v.length <= 1 ? (v[0] || '') : v.slice(0, -1).join(', ') + ' o ' + v[v.length - 1]; };
+// di chi parla il messaggio: l'aereo scelto, se no quello che ha più bisogno di te
+function piuUrgente() {
+  if (G.sel) return G.sel;
+  const vivi = G.aerei.filter(x => !x.perso && !x.finito && x.stato !== 'arriva');
+  const serve = vivi.filter(x => (x.stato === 'cerchio' || x.stato === 'fermo') && !x.coda.length && x.prenotabili().length);
+  return (serve.length ? serve : vivi).sort((p, q) => p.paz - q.paz)[0] || G.aerei[0];
+}
+// per l'aereo scelto: cosa toccare adesso, una tappa dopo l'altra
+function prossimaTappa(a) {
+  const chi = a.tipo.nome;
+  if (a.inCielo() && !a.pistaPrenotata()) return chi + ': tocca ' + (PISTE.length > 1 ? 'una pista' : 'la pista') + ' per atterrare (o due volte l’aereo)';
+  const v = a.prenotabili().filter(x => !eSosta(x));
+  if (v.length) return chi + ': ora tocca ' + elenco(v.map(x => PAROLE[tipoDi(x)][0]));
+  if (a.completo()) return a.pistaVoluta ? chi + ': tutto prenotato, parte ' + nome(a.pistaVoluta, 1).replace(/^alla /, 'dalla ') : chi + ': tutto prenotato! Se vuoi, tocca la pista da cui partirà';
+  return '';
+}
+let ultimoConsiglio = null;
+function consiglio() {
+  let t = '';
+  const a = piuUrgente(), chi = a ? a.tipo.nome : '';
+  const prenota = x => {
+    const v = G.sel === x ? x.scelte().map(n => nome(n)) : []; if (!v.length) return '';
+    return x.inViaggio() ? x.tipo.nome + ' va ' + nome(x.meta(), 1) + ' · per cambiare o prenotare tocca ' + elenco(v) : 'Prenota la prossima tappa di ' + x.tipo.nome + ': tocca ' + elenco(v);
+  };
+  if (VETRINA) t = Q.get('vetrina') === 'umori' ? 'Gli umori: contento, aspetta, impaziente, arrabbiato' : Q.get('vetrina') === 'tipi' ? 'I quattro aeroplanini: Pippo, Lilla, Bruno e Gigia' : 'La vetrina dei travestimenti';
+  else if (G.flash > 0) t = G.flashTesto;
+  else if (G.sel && G.sel === a && prossimaTappa(a)) t = prossimaTappa(a);
+  else if (!a) t = G.fine ? '' : G.partiti + G.persi === 0 ? 'Arriva un aeroplanino…' : G.ultimoPerso ? 'Peccato… arriva il prossimo' : 'Buon viaggio! Arriva il prossimo…';
+  else switch (a.stato) {
+    case 'arriva': t = a.coda.length ? chi + ' aspetta che si liberi la pista…' : G.sel === a ? 'Ora tocca ' + elenco(PISTE.map(p => nome(p))) + ' (o tocca due volte l’aereo)' : 'Arriva ' + chi + ' ' + a.trav.detto + ': toccalo, poi tocca la pista'; break;
+    case 'cerchio': t = a.coda.length ? chi + ' aspetta che si liberi la pista…' : G.sel === a ? 'Ora tocca ' + elenco(PISTE.map(p => nome(p))) + ' (o tocca due volte l’aereo)' : 'Tocca ' + chi + ' in cielo · due tocchi: atterra da solo'; break;
+    case 'atterra': t = prenota(a) || (a.toccato ? chi + ' è atterrato: tocca il posto dove deve andare' : chi + ' atterra…'); break;
+    case 'gira': case 'rulla': t = a.tratto && !a.tratto.via && a.fermoDa > 1.5 ? chi + ' aspetta che la via di rullaggio si liberi…' : a.perso ? 'Se ne va arrabbiato… peccato!' : a.finito ? 'Tutto a posto: va verso la pista…' : prenota(a) || chi + ' in rullaggio…'; break;
+    case 'fermo': {
+      const v = (G.sel === a ? a.scelte() : a.prenotabili()).map(n => nome(n)), ora = possibili(a.b), merci = a.tipo.merci;
+      if (a.inAttesaPista) t = chi + ' aspetta che si liberi la pista per decollare…';
+      else if (G.sel === a && v.length) t = 'Ora tocca ' + elenco(v);
+      else if (a.suPista()) t = chi + ' è fermo sulla pista e la blocca: mandalo dove deve andare';
+      else if (a.aspettaPosto) t = nome(a.aspettaPosto, 2) + ': ' + chi + ' aspetta il suo turno…';
+      else if (!v.length) t = '';
+      else if (G.sel === a) t = 'Ora tocca ' + elenco(v);
+      else if (ora[0] === 'scendi') t = merci ? 'Prima si scaricano i pacchi: tocca ' + chi + ', poi il gate' : 'Prima scendono i passeggeri: tocca ' + chi + ', poi il gate';
+      else if (ora[0] === 'sali') t = merci ? 'Ora si caricano i pacchi nuovi: tocca ' + chi + ', poi il gate' : 'Ora salgono i nuovi passeggeri: tocca ' + chi + ', poi il gate';
+      else t = 'Tocca ' + chi + ', poi ' + elenco(v);
+      break; }
+    case 'servizio': t = prenota(a) || ((a.tipo.merci ? { scendi: 'Si scaricano i pacchi…', sali: 'Si caricano i pacchi…' } : { scendi: 'Scendono i passeggeri…', sali: 'Salgono i passeggeri…' })[a.serv && a.serv.k]
+      || { pieno: 'Fa il pieno… glu glu', officina: 'In officina…', lavaggio: 'Al lavaggio: acqua, schiuma e spazzoloni…' }[a.serv && a.serv.k] || ''); break;
+    case 'contento': t = chi + ': tutto a posto!'; break;
+    case 'decolla': t = a.perso ? 'Se ne va arrabbiato… peccato!' : a.inPista ? 'Decolla! Buon viaggio!' : 'Tutto a posto: va verso la pista…'; break;
+  }
+  if (t !== ultimoConsiglio) { const el = $('consiglio'); el.textContent = t; el.classList.toggle('vuoto', !t); ultimoConsiglio = t; }
+}
+$('b-aiuto').addEventListener('click', () => { $('aiuto').hidden = false; G.pausa = true; });
+$('b-chiudi').addEventListener('click', () => { $('aiuto').hidden = true; G.pausa = !$('giorno').hidden; SUONI.sblocca(); });
+$('b-suono').addEventListener('click', () => { SUONI.muto = !SUONI.muto; $('onde').style.display = SUONI.muto ? 'none' : ''; });
+SUONI.caricaTutto();
+
+/* ---------------- le giornate: l'inizio con le novità, la fine con i timbri ---------------- */
+const NOVITA = [['piste', 'una pista in più', 'piste'], ['gate', 'un gate in più: il terminal si allunga', 'gate'], ['pompe', 'una pompa in più', 'pompe'],
+  ['officine', "un'officina in più", 'officine'], ['lavaggi', "l'hangar del lavaggio: gli aerei sporchi, grigi di polvere e con gli schizzi di fango, si lavano lì (come pieno e officina, fra lo scendere e il salire)", 'lavaggi'],
+  ['soste', 'una piazzola di sosta in più', 'piazzole di sosta']];
+function carta(titolo, righe, bottoni, tipo = '') {
+  $('giorno').dataset.tipo = tipo;
+  $('g-titolo').textContent = titolo;
+  $('g-corpo').innerHTML = righe.map(r => `<p>${r}</p>`).join('');
+  const b = $('g-bottoni'); b.innerHTML = '';
+  for (const [testo, fai, secondario] of bottoni) {
+    const el = document.createElement('button'); el.textContent = testo; if (secondario) el.className = 'secondario';
+    el.addEventListener('click', () => { $('giorno').hidden = true; G.pausa = false; SUONI.sblocca(); fai(); }); b.appendChild(el);
+  }
+  $('giorno').hidden = false; G.pausa = true;
+}
+function iniziaGiornata(n) {
+  if (!TEST) cancellaPartita();
+  for (const a of [...G.aerei]) a.sparisci(true);
+  Object.assign(G, { giorno: n, arrivati: 0, partiti: 0, persi: 0, passeggeri: 0, pacchi: 0, prossimo: 1.2, fine: false, sel: null, inizio: G.t, ultimoPerso: false, primoNuovo: null });
+  costruisci(n); adatta(); aggiornaConti();
+  const cfg = giornata(n), prima = GIORNATE[n - 1], righe = [];
+  if (prima && n < GIORNATE.length) {
+    for (const [k, testo] of NOVITA) if (cfg[k] > prima[k]) righe.push('<b>Novità:</b> ' + testo + '.');
+    for (const t of cfg.tipi) if (!prima.tipi.includes(t)) { righe.push(`<b>Arriva ${TIPI[t].nome}</b>, ${TIPI[t].chi}.`); G.primoNuovo = t; }
+  }
+  if (n === 1) righe.push("Gli aeroplanini arrivano uno dopo l'altro: falli atterrare, sbrigali e rimandali in volo contenti.");
+  righe.push(`Oggi arrivano <b>${cfg.aerei} aeroplanini</b>, fino a ${cfg.insieme} insieme.`);
+  const posti = [['piste', cfg.piste], ['gate', cfg.gate], ['pompe', cfg.pompe], ['officine', cfg.officine], ['lavaggi', cfg.lavaggi || 0], ['piazzole di sosta', cfg.soste]].filter(([k, v]) => v > 0)
+    .map(([k, v]) => v + ' ' + (v === 1 ? { piste: 'pista', gate: 'gate', pompe: 'pompa', officine: 'officina', lavaggi: 'lavaggio', 'piazzole di sosta': 'piazzola di sosta' }[k] : k));
+  righe.push('<span class="piccolo">L\'aeroporto: ' + posti.join(' · ') + '.</span>');
+  if (TEST) return;
+  carta('Giornata ' + n, righe, NEG.monete > 0 ? [['Via!', () => {}], ['Negozio', () => apriNegozio(() => iniziaGiornata(n)), true]] : [['Via!', () => {}]]);
+}
+function fineGiornata() {
+  G.fine = true;
+  const cfg = giornata(G.giorno), tot = cfg.aerei, quota = G.partiti / tot;
+  const timbri = quota >= 0.9 ? 3 : quota >= 0.7 ? 2 : quota >= 0.4 ? 1 : 0;
+  if (TEST) { document.title = 'TEST OK ' + JSON.stringify({ giorno: G.giorno, partiti: G.partiti, persi: G.persi, passeggeri: G.passeggeri, pacchi: G.pacchi, secondi: +(G.t - G.inizio).toFixed(1) }); return; }
+  cancellaPartita();   // la giornata è finita: non c'è più niente da riprendere
+  if (timbri) localStorage.setItem(SALVA, String(Math.max(G.giorno + 1, Number(localStorage.getItem(SALVA)) || 1)));
+  const premio = PREMIO_TIMBRO * timbri; NEG.monete += premio; salvaNegozio(); aggiornaConti();
+  G.esito = { timbri, premio, tot };
+  mostraFine();
+}
+function mostraFine() {
+  const { timbri, premio, tot } = G.esito;
+  const righe = [`<span class="timbri">${'★'.repeat(timbri)}<i>${'★'.repeat(3 - timbri)}</i></span>`,
+    `Partiti contenti: <b>${G.partiti} su ${tot}</b>` + (G.persi ? ` · andati via arrabbiati: ${G.persi}` : '') + '.',
+    `Passeggeri: <b>${G.passeggeri}</b>` + (G.pacchi ? ` · pacchi: <b>${G.pacchi}</b>` : '') + '.',
+    `${MONETA} Monete guadagnate: <b>${G.passeggeri + G.pacchi + premio}</b>` + (premio ? ` (di cui ${premio} per i timbri)` : '') + ` · in tasca: <b>${NEG.monete}</b>.`,
+    timbri === 3 ? 'Bravissimo: tutti contenti!' : timbri ? 'Bene! Puoi andare avanti, o rifarla per prendere tutti i timbri.' : 'Troppi aerei arrabbiati: rifacciamola. Usa le piazzole di sosta e prenota le tappe in anticipo.'];
+  const negozio = ['Negozio', () => apriNegozio(mostraFine), true];
+  carta('Fine della giornata ' + G.giorno, righe, timbri
+    ? [['Giornata ' + (G.giorno + 1) + ' →', () => iniziaGiornata(G.giorno + 1)], negozio, ['Rifai la giornata', () => iniziaGiornata(G.giorno), true]]
+    : [['Rifai la giornata', () => iniziaGiornata(G.giorno)], negozio]);
+}
+function sceltaTipo(cfg) {   // il primo aereo della giornata è il personaggio nuovo, per conoscerlo subito
+  if (G.primoNuovo) { const t = G.primoNuovo; G.primoNuovo = null; return TIPI[t]; }
+  return TIPI[unoDi(cfg.tipi)];
+}
+
+/* ---------------- il negozio: fra una giornata e l'altra si spendono le monete ---------------- */
+const MONETA = '<svg class="moneta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M12 7.2v9.6M9.4 9.6h4.1a1.6 1.6 0 0 1 0 3.2h-3a1.6 1.6 0 0 0 0 3.2h4.1" stroke="#9a6608" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+const ICONA_MERCE = { gate: ICONE.scendi, pompa: ICONE.pieno, officina: ICONE.officina, lavaggio: ICONE.lavaggio, sala: '<svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v11.5" stroke="#2b2a28" stroke-width="2" fill="none" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.8" ry="2.2" fill="#2b2a28"/><ellipse cx="16.6" cy="15.1" rx="2.8" ry="2.2" fill="#2b2a28"/></svg>' };
+function apriNegozio(poi) {   // poi: dove si torna con «Fatto»
+  carta('Negozio', [], [['Fatto', poi]], 'negozio');
+  const corpo = $('g-corpo');
+  const disegna = () => {
+    corpo.innerHTML = `<p class="borsa">${MONETA} <b>${NEG.monete}</b> monete in tasca</p>`;
+    for (const m of MERCE) {
+      const l = NEG.livelli[m.k], finito = l >= m.max, prezzo = finito ? 0 : m.prezzi[l + 1];
+      const pallini = m.max > 1 ? '<span class="pallini">' + Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'si' : ''}"></i>`).join('') + '</span>' : '';
+      const riga = document.createElement('div'); riga.className = 'merce';
+      riga.innerHTML = `<span class="ico">${ICONA_MERCE[m.k]}</span><div class="m-testo"><b>${m.nome}</b>${pallini}<small>${m.cosa}${m.max > 1 && !finito ? ` · livello ${l + 1}: ${l + 1 === 2 ? '1,5 volte' : 'il doppio'} più veloce` : ''}</small></div>`;
+      const b = document.createElement('button');
+      b.innerHTML = finito ? (m.max > 1 ? 'Al massimo' : 'Già comprata') : `${MONETA} ${prezzo}`;
+      b.disabled = finito || NEG.monete < prezzo;
+      b.addEventListener('click', () => {
+        if (NEG.monete < prezzo || finito) return;
+        NEG.monete -= prezzo; NEG.livelli[m.k] = l + 1; salvaNegozio(); aggiornaConti();
+        SUONI.sblocca(); SUONI.suona('v:evviva', { rate: 1.15, vol: 0.8 });
+        disegna();
+      });
+      riga.appendChild(b); corpo.appendChild(riga);
+    }
+    corpo.insertAdjacentHTML('beforeend', `<p class="piccolo">Le monete: una per ogni passeggero e ogni pacco, più ${PREMIO_TIMBRO} per ogni timbro a fine giornata. Un miglioramento vale per tutti i gate (o le pompe, o le officine) dell'aeroporto, da subito.</p>`);
+  };
+  disegna();
+}
+
+/* ---------------- pausa e partita salvata ----------------
+   La partita si salva da sola ogni pochi secondi, in pausa e quando la pagina si chiude o va in secondo piano.
+   Riaprendo il gioco si riprende da lì: ogni aereo torna a fare quello che faceva
+   (chi stava rullando si ritrova già arrivato al posto dove andava). */
+const PARTITA = 'aeroportino.partita';
+const nAerei = n => n + (n === 1 ? ' aereo' : ' aerei');
+let traSalva = 4;
+function fotografa() {
+  const aerei = []; let partiti = G.partiti, persi = G.persi;
+  for (const a of G.aerei) {
+    if (a.perso) { persi++; continue; }        // se ne stava già andando arrabbiato
+    if (a.inPista) { partiti++; continue; }    // stava già decollando
+    const pistaMia = PISTE.find(p => OCC[p] === a);
+    const r = { tipo: a.tipo.id, trav: TRAVESTIMENTI.indexOf(a.trav), b: { ...a.b }, pass: a.pass, paz: +a.paz.toFixed(4), finito: a.finito, timbro: a.timbro, coda: a.coda.slice(), pistaVoluta: a.pistaVoluta || null };
+    if (a.serv) r.dove = { k: 'servizio', st: a.serv.st, sk: a.serv.k, t: +(a.serv.t || 0).toFixed(2) };
+    else if (a.finito) r.dove = a.stato === 'contento' && STAZ[a.nodo] ? { k: 'contento', st: a.nodo } : { k: 'pista' };
+    else if (a.meta()) r.dove = { k: 'posto', st: a.meta() };
+    else if (a.stato === 'arriva' || a.stato === 'cerchio' || (a.stato === 'atterra' && !a.toccato))
+      r.dove = { k: 'cielo', ang: a.stato === 'arriva' ? a.angArrivo : a.ang, pista: a.stato === 'atterra' ? pistaMia : null };
+    else if ((a.nodo && a.nodo[0] === 'R') || a.stato === 'atterra') r.dove = { k: 'fermo', nodo: a.nodo && a.nodo[0] === 'R' ? a.nodo : 'R' + RUNWAY[pistaMia || PISTE[0]].k };
+    else if (STAZ[a.nodo]) r.dove = { k: 'fermo', nodo: a.nodo };
+    else r.dove = { k: 'cielo', ang: 0 };
+    aerei.push(r);
+  }
+  return { v: 1, quando: Date.now(), giorno: G.giorno, durata: +(G.t - G.inizio).toFixed(1), arrivati: G.arrivati, partiti, persi,
+    passeggeri: G.passeggeri, pacchi: G.pacchi, prossimo: G.prossimo, primoNuovo: G.primoNuovo, ultimaCombinazione, aerei };
+}
+function salvaPartita() {
+  if (TEST || VETRINA || G.fine || !G.giorno) return;
+  try { localStorage.setItem(PARTITA, JSON.stringify(fotografa())); } catch (e) { /* memoria piena o privata: pazienza */ }
+}
+function leggiPartita() {
+  try { const p = JSON.parse(localStorage.getItem(PARTITA)); return p && p.v === 1 && p.giorno >= 1 && Array.isArray(p.aerei) ? p : null; } catch (e) { return null; }
+}
+function cancellaPartita() { try { localStorage.removeItem(PARTITA); } catch (e) { } }
+function riprendiPartita(p) {
+  for (const a of [...G.aerei]) a.sparisci(true);
+  Object.assign(G, { giorno: p.giorno, arrivati: p.arrivati, partiti: p.partiti, persi: p.persi, passeggeri: p.passeggeri, pacchi: p.pacchi,
+    prossimo: p.prossimo, fine: false, sel: null, inizio: G.t - (p.durata || 0), ultimoPerso: false, primoNuovo: p.primoNuovo || null });
+  if (p.ultimaCombinazione) ultimaCombinazione = p.ultimaCombinazione;
+  costruisci(p.giorno); adatta();
+  for (const r of p.aerei) if (TIPI[r.tipo]) G.aerei.push(new Aereo(TIPI[r.tipo], r));
+  aggiornaConti();
+}
+function quando(ms) {   // «oggi alle 21:40», «ieri alle 18:05», «il 22 dicembre alle 10:15»
+  const d = new Date(ms), stesso = (a, b) => a.toDateString() === b.toDateString();
+  const giorno = stesso(d, new Date()) ? 'oggi' : stesso(d, new Date(Date.now() - 864e5)) ? 'ieri' : 'il ' + d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
+  return giorno + ' alle ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+}
+const inPausa = () => !$('giorno').hidden && $('giorno').dataset.tipo === 'pausa';
+function mostraPausa() {
+  if (G.fine || VETRINA || TEST || !$('giorno').hidden) return;   // a inizio e fine giornata è già tutto fermo
+  $('aiuto').hidden = true;
+  salvaPartita();
+  carta('Pausa', [`Giornata ${G.giorno} · arrivati ${nAerei(G.arrivati)} su ${giornata(G.giorno).aerei} · partiti contenti: <b>${G.partiti}</b>.`,
+    '<span class="piccolo">La partita si salva da sola: puoi anche chiudere la pagina e riprenderla quando vuoi, anche domani.</span>'],
+    [['Riprendi', () => {}], ['Ricomincia la giornata', () => iniziaGiornata(G.giorno), true]], 'pausa');
+}
+$('b-pausa').addEventListener('click', mostraPausa);
+// su iPhone e iPad: se passi a un'altra app o chiudi la pagina, il gioco si ferma e si salva
+document.addEventListener('visibilitychange', () => { if (document.hidden) { salvaPartita(); mostraPausa(); } });
+window.addEventListener('pagehide', salvaPartita);
+// dalla tastiera: P o Esc mettono in pausa e riprendono
+window.addEventListener('keydown', e => {
+  if (e.key !== 'p' && e.key !== 'P' && e.key !== 'Escape') return;
+  if (!$('aiuto').hidden) { $('b-chiudi').click(); return; }
+  if (inPausa()) $('g-bottoni').firstChild.click(); else mostraPausa();
+});
+
+/* ---------------- la vetrina dei travestimenti e dei tipi ----------------
+   index.html?vetrina           tutti i travestimenti in fila
+   index.html?vetrina&solo=3    uno solo, da vicino
+   index.html?vetrina=umori&t=3 i quattro umori di un travestimento
+   index.html?vetrina=tipi      i quattro aeroplanini, Pippo, Lilla, Bruno e Gigia */
+const IN_VETRINA = [];
+// righe e colonne dritte per chi guarda (girate come la camera)
+function inFila(x, z, y) { const c = Math.cos(VERSO_DI_NOI), s = Math.sin(VERSO_DI_NOI); return V(x * c + z * s, y, MIRA.z - x * s + z * c); }
+function vetrina() {
+  AERO.visible = false; for (const n of nuvole) n.visible = false;
+  const terra = new THREE.Mesh(new THREE.CircleGeometry(80, 48), mat(C.erba)); terra.rotation.x = -Math.PI / 2; terra.receiveShadow = true; scena.add(terra);
+  const tn = Number(Q.get('t') || 0), solo = Q.get('solo'), quale = Q.get('vetrina');
+  const lista = quale === 'umori'
+    ? ['contento', 'aspetta', 'impaziente', 'arrabbiato'].map(u => ({ t: TRAVESTIMENTI[tn], umore: u, scritta: u }))
+    : quale === 'tipi' ? Object.values(TIPI).map((tp, i) => ({ tipo: tp, t: TRAVESTIMENTI[[0, 10, 3, 6][i]], umore: 'contento', scritta: tp.nome }))
+    : solo !== null ? [{ t: TRAVESTIMENTI[Number(solo)], umore: 'contento', scritta: TRAVESTIMENTI[Number(solo)].nome }]
+    : TRAVESTIMENTI.map(t => ({ t, umore: 'contento', scritta: t.nome }));
+  const col = Math.min(4, lista.length), righe = Math.ceil(lista.length / col), passoX = quale === 'tipi' ? 7.4 : 5.2, passoZ = 4.6;
+  lista.forEach((x, i) => {
+    const tipo = x.tipo || TIPI.pippo, m = creaAereo(tipo), v = vesti(m.userData.faccia, x.t); mettiUmore(m.userData.faccia, v, x.umore);
+    m.scale.setScalar(tipo.scala); m.rotation.y = VERSO_DI_NOI;
+    m.position.copy(inFila((i % col - (col - 1) / 2) * passoX, (Math.floor(i / col) - (righe - 1) / 2) * passoZ, 0));
+    scena.add(m);
+    const et = document.createElement('div'); et.className = 'fumetto etichetta'; et.textContent = x.scritta; strato.appendChild(et);
+    IN_VETRINA.push({ m, v, et, alt: Math.max(2.7, (m.userData.faccia.Y + m.userData.faccia.R + v.alto + 0.4) * tipo.scala), fase: i * 0.83 });
+  });
+  const w = (col - 1) / 2 * passoX + (quale === 'tipi' ? 3.6 : 2.4), d = (righe - 1) / 2 * passoZ;
+  PUNTI_TERRA.length = 0; PUNTI_CIELO.length = 0;
+  PUNTI_TERRA.push(inFila(-w, -d - 2.6, 0), inFila(w, -d - 2.6, 0), inFila(-w, d + 2.6, 0), inFila(w, d + 2.6, 0));
+  PUNTI_CIELO.push(inFila(-w, -d, 3.9), inFila(w, -d, 3.9));
+  adatta();
+}
+
+/* ---------------- il giro del gioco ---------------- */
+let ultimo = performance.now();
+function giro(ora) {
+  const dtReale = Math.min(0.05, (ora - ultimo) / 1000); ultimo = ora;
+  const dt = G.pausa ? 0 : dtReale * VEL;
+  G.t += dt; G.flash -= dtReale;
+
+  // gli arrivi della giornata: uno ogni tanto, mai più di «insieme» nello stesso momento
+  if (!VETRINA && !G.fine && !G.pausa) {
+    const cfg = giornata(G.giorno);
+    if (G.arrivati < cfg.aerei) {
+      G.prossimo -= dt;
+      if (!G.aerei.length) G.prossimo = Math.min(G.prossimo, 2.5);
+      if (G.prossimo <= 0 && G.aerei.length < cfg.insieme) {
+        G.aerei.push(new Aereo(sceltaTipo(cfg))); G.arrivati++; aggiornaConti();
+        G.prossimo = cfg.ogni * (0.8 + caso() * 0.4);
+      }
+    } else if (!G.aerei.length) fineGiornata();
+  }
+  if (TEST && !Q.has('mano')) autopilota();   // (con «mano» nella prova si gioca a mano: serve a provare i tocchi)
+  if ((traSalva -= dtReale) <= 0) { traSalva = 4; if (!G.pausa) salvaPartita(); }   // si salva da sola ogni 4 secondi di gioco
+  for (const a of [...G.aerei]) a.aggiorna(dt);
+  aggiornaGocce(dt); aggiornaLavaggi(dt); aggiornaTraffico(dt);
+
+  // posti che si accendono quando un aeroplanino è scelto: luce e bollino che pulsa sulla prossima tappa
+  // (in cielo, finché non ha la pista, solo le piste); gli altri posti dove può andare al posto di una tappa hanno un bollino fermo
+  if (G.sel && (G.sel.perso || G.sel.finito || !G.aerei.includes(G.sel))) G.sel = null;
+  let ok = G.sel ? G.sel.scelte() : [], prossimi = [];
+  if (G.sel) {
+    const a = G.sel;
+    if (a.inCielo() && !a.pistaPrenotata()) ok = prossimi = ok.filter(x => RUNWAY[x]);
+    else if (a.daAggiungere()) prossimi = ok.filter(x => { const c = a.cosaFa(x); return c && ((c.i < 0 && !eSosta(x)) || c.partenza); });
+  }
+  for (const nome in BERSAGLI) {
+    const b = BERSAGLI[nome], on = prossimi.includes(nome);
+    b.luce.visible = on; b.freccia.visible = false;
+    if (on) b.luce.material.opacity = 0.28 + 0.2 * Math.sin(G.t * 5);
+  }
+  // le passerelle si allungano quando c'è un aereo al gate
+  for (const { id, p, zampa } of PASSERELLE) {
+    const qui = OCC[id] && OCC[id].nodo === id;
+    p.scale.z += ((qui ? 1.15 : 0.55) - p.scale.z) * Math.min(1, dt * 2);
+    zampa.position.z = -6.3 + p.scale.z * 0.75;
+  }
+  // nuvole
+  for (const n of nuvole) { n.position.x += dt * 0.35; if (n.position.x > 50) n.position.x = -50; }
+
+  renderer.render(scena, camera);
+  aggiornaBollini(ok, prossimi);
+
+  // fumetti sopra gli aerei
+  const w = tela.clientWidth, h = tela.clientHeight;
+  const cima = (G.barraGiu || 0) + 4;
+  for (const a of G.aerei) {
+    tmpP.copy(a.m.position); tmpP.y += a.altFum; tmpP.project(camera);
+    const x = (tmpP.x + 1) / 2 * w; let y = (1 - tmpP.y) / 2 * h;
+    if (!(G.t < a.altPxT)) { a.altPx = a.fum.offsetHeight; a.altPxT = G.t + 0.4; }
+    const sotto = a.fumSotto ? y - a.altPx < cima + 14 : y - a.altPx < cima;   // (un margine, così non salta su e giù)
+    if (sotto) { tmpP.copy(a.m.position); tmpP.y -= 0.3; tmpP.project(camera); y = (1 - tmpP.y) / 2 * h + 8; }
+    if (sotto !== !!a.fumSotto) { a.fumSotto = sotto; a.fum.classList.toggle('sotto', sotto); }
+    a.fum.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,${sotto ? '0' : '-100%'})`;
+    // il timer: la barretta si accorcia e passa dal verde al rosso
+    a.barra.style.transform = `scaleX(${a.paz.toFixed(3)})`; a.barra.style.background = coloreTempo(a.paz);
+    a.barra.parentNode.classList.toggle('poco', a.paz < 0.2);
+  }
+  // la vetrina: le etichette e un po' di vita
+  for (const x of IN_VETRINA) {
+    tmpP.copy(x.m.position); tmpP.y += x.alt; tmpP.project(camera);
+    x.et.style.transform = `translate(${((tmpP.x + 1) / 2 * w).toFixed(1)}px,${((1 - tmpP.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
+    const bl = (G.t + x.fase) % 3.7 < 0.13 ? 0.15 : 1; x.m.userData.occhi[0].scale.y = x.m.userData.occhi[1].scale.y = bl;
+    for (const f of x.v.anime) f(dt, G.t, false);
+  }
+  consiglio();
+  requestAnimationFrame(giro);
+}
+
+/* ---------------- prova automatica ---------------- */
+function autopilota() {
+  if (Q.has('cambi') && G.t > (G.provaCambi || 0)) {
+    G.provaCambi = G.t + 1 + caso() * 2.5;
+    const a = unoDi(G.aerei.filter(x => x.inViaggio() || x.coda.length));
+    if (a) { const v = a.scelte().filter(P => { const c = a.cosaFa(P); return c && (c.i >= 0 || c.partenza); }); if (v.length && a.manda(unoDi(v))) G.cambi = (G.cambi || 0) + 1; }
+  }
+  for (const a of G.aerei) {
+    // prenota tutto appena può, preferendo i posti liberi (mai le piazzole: quelle le usa solo se serve)
+    const v = a.prenotabili().filter(s => !eSosta(s));
+    if (v.length) a.prenota(v.find(s => RUNWAY[s] ? liberaPerAtterrare(s) : !OCC[s]) || v[0]);
+    // non tiene occupato un posto mentre aspetta l'altro: va in una piazzola di sosta
+    if (a.stato === 'fermo' && a.aspettaPosto && STAZ[a.nodo] && !eSosta(a.nodo) && G.t - a.aspettaDa > 2 && a.sostaLibera()) {
+      a.coda.unshift(a.sostaLibera()); a.aspettaPosto = null; a.provaPrenotazione();
+    }
+  }
+}
+if (TEST) window.addEventListener('error', e => { document.title = 'TEST KO ' + e.message; });
+
+/* ---------------- si parte ---------------- */
+G.giorno = Math.max(1, Number(Q.get('giorno')) || Number(localStorage.getItem(SALVA)) || 1);
+const salvata = !VETRINA && !Q.has('giorno') && (!TEST || Q.has('riprendi')) ? leggiPartita() : null;
+if (VETRINA) { costruisci(1); vetrina(); }
+else if (salvata) {
+  riprendiPartita(salvata);
+  if (!TEST) carta('Bentornato!', [`C'è una partita a metà: <b>giornata ${salvata.giorno}</b>, arrivati ${nAerei(salvata.arrivati)} su ${giornata(salvata.giorno).aerei}, partiti contenti ${salvata.partiti}.`,
+    `<span class="piccolo">Salvata ${quando(salvata.quando)}.</span>`], [['Riprendi', () => {}], ['Ricomincia la giornata', () => iniziaGiornata(salvata.giorno), true]], 'pausa');
+}
+else iniziaGiornata(G.giorno);
+requestAnimationFrame(giro);
+window.GIOCO = { G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo };

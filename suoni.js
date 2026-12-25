@@ -1,0 +1,79 @@
+/* Tino Airport · i suoni
+   Solo registrazioni vere, niente suoni costruiti al computer.
+   - effetti (atterraggio, decollo, pieno, officina): suoni veri ritagliati da
+     registrazioni libere di Wikimedia Commons, in suoni/ (autori e licenze in
+     strumenti/effetti.py e nei crediti del PROGETTO)
+   - voci degli aeroplanini: voci vere registrate il 24/12/2026 con lo
+     studio registra.html), pulita da strumenti/voci.py, in voci/. Nomi «v:…»
+   Ogni suono si può far suonare più alto o più basso (rate) per dare a ogni
+   personaggio la sua voce. */
+(function(){
+'use strict';
+let AC=null, CTX=null;
+const BUF={}, attese={};
+function live(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function C(){return CTX||live()}
+const base=(document.currentScript&&document.currentScript.src||location.href).replace(/[^/]*$/,'');
+
+/* nome → file. Scelti il 24/12/2026 fra più versioni
+   (atterraggio B, decollo A, pieno C, officina A; il lavaggio B il 25/12); la ricetta è in strumenti/effetti.py */
+const FILE={
+  atterraggio:'suoni/atterraggio.mp3',
+  decollo:'suoni/decollo.mp3',
+  pieno:'suoni/pieno.mp3',
+  officina:'suoni/officina.mp3',
+  lavaggio:'suoni/lavaggio.mp3'
+};
+const VOCI=['allegra-1','allegra-2','allegra-3','dolce','canticchia','brontolio','impaziente','arrabbiato',
+  'evviva','sbuffo-1','sbuffo-2','sbuffo-3','uiii','oh-oh'];
+for(const v of VOCI)FILE['v:'+v]='voci/'+v+'.mp3';
+
+function carica(nome){
+  if(!FILE[nome])return Promise.resolve(null);
+  if(!attese[nome]){
+    const Off=window.OfflineAudioContext||window.webkitOfflineAudioContext, dec=new Off(1,1,44100);
+    attese[nome]=fetch(base+FILE[nome]).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})
+      .then(ab=>new Promise((ok,ko)=>dec.decodeAudioData(ab,ok,ko))).then(b=>BUF[nome]=b)
+      .catch(()=>{delete attese[nome];return null});   // non è arrivato: si riprova la prossima volta che serve
+  }
+  return attese[nome];
+}
+/* uno alla volta: il piccolo server del Mac, con tante richieste insieme, ogni tanto ne perde qualcuna */
+async function caricaTutto(){for(const n of Object.keys(FILE))await carica(n)}
+
+function uscita(a){
+  if(!a._out){const comp=a.createDynamicsCompressor();comp.threshold.value=-10;comp.ratio.value=3;comp.connect(a.destination);a._out=comp}
+  return a._out;
+}
+/* suona un file: rate 1 = com'è, 1.5 = più acuto e svelto, 0.8 = più grave */
+let muto=false;
+function suonaFile(nome,{rate=1,vol=1,rit=0}={}){
+  if(muto&&!CTX)return 0;
+  const a=C(),b=BUF[nome];if(!b)return 0;
+  const t=a.currentTime+.03+rit,s=a.createBufferSource(),g=a.createGain();
+  s.buffer=b;s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(uscita(a));s.start(t);
+  return b.duration/rate;
+}
+
+/* per le prove: suona un file in silenzio e dice quanto è forte */
+async function prova(nome){
+  await carica(nome);
+  const Off=window.OfflineAudioContext||window.webkitOfflineAudioContext, b=BUF[nome];
+  CTX=new Off(1,Math.ceil(44100*(b.duration+.2)),44100);
+  suonaFile(nome);
+  const buf=await CTX.startRendering();CTX=null;
+  const d=buf.getChannelData(0);let picco=0,nan=false;
+  for(let i=0;i<d.length;i++){if(!isFinite(d[i]))nan=true;const x=Math.abs(d[i]);if(x>picco)picco=x}
+  return{nome,secondi:+b.duration.toFixed(2),picco:+picco.toFixed(3),nan};
+}
+
+/* iPhone e iPad accendono l'audio solo dopo un tocco: al primo tocco si chiama sblocca() */
+function sblocca(){
+  const a=live();
+  if(!a._sbloccato){const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0);a._sbloccato=true}
+}
+
+window.SUONI={FILE,VOCI,carica,caricaTutto,prova,suonaFile,sblocca,
+  get muto(){return muto},set muto(v){muto=!!v},
+  suona:async(nome,o)=>{live();await carica(nome);return suonaFile(nome,o)}};
+})();
