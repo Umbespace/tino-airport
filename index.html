@@ -142,9 +142,7 @@ html[lang=en] [data-l=it],html[lang=it] [data-l=en]{display:none!important}
 .carta .crediti{font-size:12.5px;color:var(--grigio);line-height:1.45;margin:14px 0 16px}
 .carta button{font:600 16px/1 var(--ui);border:0;border-radius:99px;padding:13px 22px;background:var(--ink);color:#fff;cursor:pointer}
 
-#gira{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 60px);transform:translateX(-50%);display:none;
-  background:rgba(255,255,255,.9);padding:8px 14px;border-radius:99px;font-size:14px;color:var(--grigio);white-space:nowrap}
-@media (orientation:portrait) and (max-width:700px){#gira{display:block}.nome small{display:none}}
+@media (orientation:portrait) and (max-width:700px){.nome small{display:none}}
 @media (max-width:560px){.conti{gap:10px;font-size:14px}.nome{font-size:15px}
   #consiglio{max-width:min(62vw,620px);font-size:13px;white-space:normal;line-height:1.2;border-radius:16px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   button.tondo{width:33px;height:33px;font-size:16px}button.tondo svg{width:18px;height:18px}#barra{gap:7px;padding-left:14px}}
@@ -190,7 +188,6 @@ html[lang=en] [data-l=it],html[lang=it] [data-l=en]{display:none!important}
 </header>
 
 <div id="consiglio" class="vuoto"></div>
-<div id="gira"><span data-l="it">Meglio con il telefono in orizzontale</span><span data-l="en">Better with the phone sideways</span></div>
 
 <div id="giorno" class="velo" hidden>
   <div class="carta">
