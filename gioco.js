@@ -87,17 +87,17 @@ const nuvole = [];
 
 /* ---------------- le giornate: gli aerei aumentano piano piano, l'aeroporto cresce ----------------
    piste, gate, pompe, officine, lavaggi, soste: quanti ce ne sono · tipi: chi può arrivare
-   (dal 26/12 gate, pompe e officine restano uno: quelli in più si comprano e basta, per non confondere; da soli arrivano
-   ancora la seconda pista, le piazzole e, con la giornata 5, il primo lavaggio, che è un servizio nuovo)
+   (dal 26/12 gate, pompe, officine e piazzole di sosta restano uno: quelli in più si comprano e basta, per non confondere;
+   da soli arrivano ancora la seconda pista e, con la giornata 5, il primo lavaggio, che è un servizio nuovo)
    aerei: quanti ne arrivano in tutto · insieme: quanti al massimo nello stesso momento · ogni: secondi fra un arrivo e l'altro */
 const GIORNATE = [null,
   { piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 1, tipi: ['pippo'], aerei: 5, insieme: 2, ogni: 22 },
-  { piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 2, tipi: ['pippo', 'lilla'], aerei: 6, insieme: 2, ogni: 19 },
-  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 2, tipi: ['pippo', 'lilla', 'bruno'], aerei: 7, insieme: 3, ogni: 18 },
-  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 8, insieme: 3, ogni: 17 },
-  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 9, insieme: 4, ogni: 16 },
-  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 10, insieme: 4, ogni: 15 },
-  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 11, insieme: 5, ogni: 14 },
+  { piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 1, tipi: ['pippo', 'lilla'], aerei: 6, insieme: 2, ogni: 19 },
+  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 1, tipi: ['pippo', 'lilla', 'bruno'], aerei: 7, insieme: 3, ogni: 18 },
+  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 1, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 8, insieme: 3, ogni: 17 },
+  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 1, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 9, insieme: 4, ogni: 16 },
+  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 1, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 10, insieme: 4, ogni: 15 },
+  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 1, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 11, insieme: 5, ogni: 14 },
 ];
 function giornata(n) {
   if (n < GIORNATE.length) return GIORNATE[n];
@@ -108,7 +108,7 @@ function giornata(n) {
 /* ---------------- le monete e i miglioramenti comprati (restano fra una giornata e l'altra) ---------------- */
 const NEGOZIO = 'aeroportino.negozio';
 const NEG = (() => {
-  const base = { monete: 0, livelli: { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0 }, extra: { gate: 0, pompa: 0, officina: 0, lavaggio: 0 } };
+  const base = { monete: 0, livelli: { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0 }, extra: { gate: 0, pompa: 0, officina: 0, lavaggio: 0, sosta: 0 } };
   try { const n = JSON.parse(localStorage.getItem(NEGOZIO)); if (n && n.livelli) return { v: n.v | 0, monete: Math.max(0, n.monete | 0), livelli: { ...base.livelli, ...n.livelli }, extra: { ...base.extra, ...(n.extra || {}) } }; } catch (e) { }
   return base;
 })();
@@ -119,29 +119,37 @@ function salvaNegozio() { if (TEST) return; try { localStorage.setItem(NEGOZIO, 
 // cosa si compra (regola del 25/12 pomeriggio): per gate, pompe, officine e lavaggi prima il NUMERO, uno in più alla volta, fino al
 // massimo (MAX_POSTI); arrivati al massimo, ogni acquisto ingrandisce gli edifici di quel tipo e li rende più veloci (livelli 2 e 3:
 // VELOCITA ×1,5 e ×2; vedi costruisci). La sala d'attesa con la musica si compra una volta. Il negozio si apre in ogni momento.
-const MAX_POSTI = { gate: 3, pompa: 3, officina: 2, lavaggio: 2 };   // (più posti, più largo l'aeroporto: e sul telefono più piccolo)
-const CFG_DI = { gate: 'gate', pompa: 'pompe', officina: 'officine', lavaggio: 'lavaggi' };
+// (26/12: fino a 3 anche officine, lavaggi e piazzole di sosta; più posti, più largo l'aeroporto: e sul telefono più piccolo)
+const MAX_POSTI = { gate: 3, pompa: 3, officina: 3, lavaggio: 3, sosta: 3 };
+const CFG_DI = { gate: 'gate', pompa: 'pompe', officina: 'officine', lavaggio: 'lavaggi', sosta: 'soste' };
 const MERCE = [
   { k: 'gate', nome: 'Gate', piu: [200, 300], prezzi: [0, 0, 150, 400], max: 3, uno: tr('un gate in più: il terminal si allunga', 'one more gate: the terminal gets longer'),
     cosa: tr('i passeggeri scendono e salgono più in fretta, e il terminal cresce di un piano', 'passengers get off and on faster, and the terminal grows a floor') },
   { k: 'pompa', nome: tr('Pompa', 'Fuel pump'), piu: [150, 250], prezzi: [0, 0, 120, 320], max: 3, uno: tr('una pompa in più', 'one more fuel pump'),
     cosa: tr('riempie il serbatoio più in fretta: distributore doppio col serbatoio, poi la pensilina', 'fills the tank faster: a double pump with a tank, then a canopy') },
-  { k: 'officina', nome: tr('Officina', 'Workshop'), piu: [180], prezzi: [0, 0, 120, 320], max: 3, uno: tr("un'officina in più", 'one more workshop'),
+  { k: 'officina', nome: tr('Officina', 'Workshop'), piu: [180, 280], prezzi: [0, 0, 120, 320], max: 3, uno: tr("un'officina in più", 'one more workshop'),
     cosa: tr("ripara più in fretta: l'hangar si ingrandisce, poi arrivano la gru e i fari", 'repairs faster: the hangar gets bigger, then a crane and floodlights arrive') },
-  { k: 'lavaggio', nome: tr('Lavaggio', 'Wash'), piu: [220], prezzi: [0, 0, 120, 320], max: 3, uno: tr('un lavaggio in più', 'one more wash'),
+  { k: 'lavaggio', nome: tr('Lavaggio', 'Wash'), piu: [220, 320], prezzi: [0, 0, 120, 320], max: 3, uno: tr('un lavaggio in più', 'one more wash'),
     cosa: tr("lava più in fretta: l'hangar si alza, coi serbatoi dell'acqua", 'washes faster: the hangar gets taller, with water tanks') },
+  { k: 'sosta', nome: tr('Piazzola di sosta', 'Parking spot'), piu: [100, 180], prezzi: [0, 0], max: 1, uno: tr('una piazzola di sosta in più', 'one more parking spot'),
+    cosa: tr('chi aspetta il suo turno ha un posto dove fermarsi', 'planes waiting for their turn have somewhere to stop') },
   { k: 'sala', nome: tr("Sala d'attesa con la musica", 'Waiting room with music'), cosa: tr('chi aspetta perde la pazienza più piano', 'waiting planes lose patience more slowly'), prezzi: [0, 250], max: 1 },
 ];
 // quanti posti di un tipo ci sono in una giornata: uno più quelli comprati, fino al massimo (il lavaggio arriva con la giornata 5)
 function quanti(k, n = G.giorno) { const base = giornata(n)[CFG_DI[k]] || 0; return base ? Math.min(MAX_POSTI[k], base + (NEG.extra[k] || 0)) : 0; }
-// 26/12: chi aveva già un aeroporto cresciuto da solo (prima gate, pompe e officine arrivavano con le giornate) se li ritrova
-// come comprati, così non sparisce niente; si fa una volta sola (NEG.v)
-if (!NEG.v) {
+// 26/12: chi aveva già un aeroporto cresciuto da solo (prima gate, pompe, officine e la seconda piazzola arrivavano con le
+// giornate) se li ritrova come comprati, così non sparisce niente; si fa una volta sola (NEG.v: 2 gate, pompe e officine; 3 piazzole)
+if ((NEG.v | 0) < 3) {
   let d = 1;
   try { d = Math.max(Number(localStorage.getItem('aeroportino.giornata')) || 1, (JSON.parse(localStorage.getItem('aeroportino.partita')) || {}).giorno || 1); } catch (e) { }
-  const primaDaSoli = { gate: d >= 7 ? 3 : d >= 4 ? 2 : 1, pompa: d >= 5 ? 2 : 1, officina: d >= 6 ? 2 : 1 };
-  if (!TEST) for (const k in primaDaSoli) NEG.extra[k] = Math.min(MAX_POSTI[k], primaDaSoli[k] + (NEG.extra[k] || 0)) - 1;
-  NEG.v = 2; salvaNegozio();
+  if (!TEST) {
+    if (!NEG.v) {
+      const primaDaSoli = { gate: d >= 7 ? 3 : d >= 4 ? 2 : 1, pompa: d >= 5 ? 2 : 1, officina: d >= 6 ? 2 : 1 }, vecchioMax = { gate: 3, pompa: 3, officina: 2 };
+      for (const k in primaDaSoli) NEG.extra[k] = Math.min(vecchioMax[k], primaDaSoli[k] + (NEG.extra[k] || 0)) - 1;
+    }
+    if (d >= 2) NEG.extra.sosta = Math.max(NEG.extra.sosta || 0, 1);
+  }
+  NEG.v = 3; salvaNegozio();
 }
 function conAcquisti(n) { const c = { ...giornata(n) }; for (const k in CFG_DI) c[CFG_DI[k]] = quanti(k, n); return c; }
 const PREMIO_TIMBRO = 25;   // monete in più per ogni timbro a fine giornata (le altre: una per passeggero o pacco)
@@ -935,7 +943,14 @@ const bagagliDi = (a, n) => a.tipo.merci ? n : Math.max(2, Math.round(n * 0.8));
 // al gate, scendendo: una figura ogni 4 passeggeri circa (per Bruno niente persone) e le valigie (per Bruno i pacchi)
 function passeggeriAlGate(a, s, f) {
   const st = STAZ[s.st]; if (!st || st.tipo !== 'gate') return;
-  if (s.k === 'sali') { if (!a.imb) a.imb = { st: s.st, n: a.tipo.merci ? 0 : figureDi(a), m: bagagliDi(a, figureDi(a)), fatti: 0, valFatte: 0, tra: 0, dur: s.dur }; return; }
+  if (s.k === 'sali') {
+    if (!a.imb) {
+      const k = passoSale(st), n = a.tipo.merci ? 0 : figureDi(a), m = bagagliDi(a, figureDi(a));
+      a.imb = { st: s.st, n, m, fatti: 0, valFatte: 0, tra: 0, gap: INTERVALLO_SALE / k, v: PASSO_SALE * k };
+      if (f > 0.05) { a.imb.fatti = n; a.imb.valFatte = m; }   // partita ripresa a metà imbarco: chi mancava è già a bordo
+    }
+    return;
+  }
   if (s.figK !== s.k) { s.figK = s.k; s.fatti = 0; s.valFatte = 0; s.nFig = a.tipo.merci ? 0 : figureDi(a); s.nVal = bagagliDi(a, figureDi(a)); }
   const fino = 0.65;
   while (s.fatti < s.nFig && f >= fino * s.fatti / s.nFig) {
@@ -945,29 +960,46 @@ function passeggeriAlGate(a, s, f) {
     s.valFatte++; pedone(stradaBagagli(a, st), { v: 2.2, tipo: a.tipo.merci ? 'pacco' : 'valigia', aereo: a, giu: true });
   }
 }
-// l'imbarco: comincia quando chi è appena sceso (e i suoi bagagli) è entrato nel terminal, così le due file non si mescolano
-// (ma al massimo si aspetta un terzo del tempo dell'imbarco: l'aereo potrebbe partire subito dopo);
-// poi dal terminal escono uno alla volta le persone (a sinistra) e le valigie (a destra) e vanno all'aereo, in tempo per la fine.
-// Se l'aereo se ne va prima, chi manca resta nel terminal.
+// l'imbarco (rifatto il 26/12: con gli aerei grandi i passeggeri non facevano in tempo a salire): dal terminal escono subito,
+// uno dopo l'altro, le persone (a sinistra) e le valigie (a destra) e vanno all'aereo a passo svelto; camminano in una fila
+// accanto a quella di chi è appena sceso, così le due file non si mescolano e non serve aspettare. L'aereo parte solo quando
+// l'ultimo è a bordo (imbarcoFinito): con le ali larghe la strada è più lunga, quindi gli aerei grandi ci mettono di più.
+// Ai gate più grandi si cammina più svelti (radice della velocità del livello: 1, 1,22, 1,41).
+const PASSO_SALE = 3.6, INTERVALLO_SALE = 0.28, CORSIA = 0.22;   // chi sale va più svelto di chi scende (2,4): ha un aereo da prendere
+const passoSale = st => Math.sqrt(VELOCITA[st.livello] || 1);
+// la stessa strada spostata di lato di d (gli estremi restano dove sono: la porta del terminal e quella dell'aereo)
+function corsia(w, d) {
+  return w.map((p, i) => {
+    if (i === 0 || i === w.length - 1) return p;
+    const a = w[i - 1], b = w[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [p[0] - (b[1] - a[1]) / l * d, p[1] + (b[0] - a[0]) / l * d];
+  });
+}
+// quanto serve, a vederlo, perché salgano tutti: chi parte per ultimo più la strada (la più lunga fra persone e valigie)
+function tempoImbarco(a, st) {
+  const k = passoSale(st), n = a.tipo.merci ? 0 : figureDi(a), m = bagagliDi(a, figureDi(a));
+  const strada = Math.max(n ? lunghezza(stradaPersone(a, st)) : 0, lunghezza(stradaBagagli(a, st)));
+  return (Math.max(n, m) - 1) * INTERVALLO_SALE / k + strada / (PASSO_SALE * k) + 0.15;
+}
+function imbarcoFinito(a) {
+  const I = a.imb;
+  return !I || (I.fatti >= I.n && I.valFatte >= I.m && !PEDONI.some(p => p.aereo === a && !p.giu && !p.esce));
+}
 function aggiornaImbarchi(dt) {
   for (const a of G.aerei) {
     const I = a.imb; if (!I) continue;
     const st = STAZ[I.st];
-    if (!st || OCC[I.st] !== a || a.perso || (I.fatti >= I.n && I.valFatte >= I.m)) { a.imb = null; continue; }
-    I.t = (I.t || 0) + dt;
-    if (I.t < I.dur * 0.33 && PEDONI.some(p => p.aereo === a && p.giu)) continue;
+    if (!st || OCC[I.st] !== a || a.perso) { a.imb = null; continue; }
+    if (I.fatti >= I.n && I.valFatte >= I.m) continue;   // partiti tutti: si aspetta che arrivino (imbarcoFinito)
     if ((I.tra -= dt) > 0) continue;
-    const resta = Math.max(0.4, I.dur * 0.92 - I.t), mancano = Math.max(I.n - I.fatti, I.m - I.valFatte);
-    I.tra = clamp(resta * 0.45 / mancano, 0.12, 0.6);
+    I.tra += I.gap;
     if (I.fatti < I.n) {
       I.fatti++; FOLLA.partenze = Math.max(0, FOLLA.partenze - 1);
-      const w = stradaPersone(a, st).reverse();
-      pedone(w, { v: clamp(lunghezza(w) / resta, 2.1, 4.5), aereo: a });
+      pedone(corsia(stradaPersone(a, st).reverse(), CORSIA), { v: I.v, aereo: a });
     }
     if (I.valFatte < I.m) {
       I.valFatte++;
-      const w = stradaBagagli(a, st).reverse();
-      pedone(w, { v: clamp(lunghezza(w) / resta, 2.0, 4.5), tipo: a.tipo.merci ? 'pacco' : 'valigia', aereo: a });
+      pedone(corsia(stradaBagagli(a, st).reverse(), -CORSIA), { v: I.v * 0.95, tipo: a.tipo.merci ? 'pacco' : 'valigia', aereo: a });
     }
   }
 }
@@ -1219,7 +1251,8 @@ function trattoDi(nodi, verso) {
 }
 // la pazienza (1 = piena): cala piano mentre lavora o si muove, in fretta quando aspetta te, ancora di più se il posto
 // è occupato; in una piazzola di sosta cala più piano
-const PAZ = { lavoro: 400, premio: 0.08, occupato: 1.6, sosta: 0.6 };
+// (26/12) arrivo: chi arriva a un gate, a una pompa, in officina o al lavaggio già un po' spazientito ritrova un pochino di pazienza
+const PAZ = { lavoro: 400, premio: 0.08, occupato: 1.6, sosta: 0.6, arrivo: 0.1 };
 
 function possibili(b) {   // cosa si può fare adesso, rispettando l'ordine
   if (b.scendi) return ['scendi'];
@@ -1293,7 +1326,7 @@ class Aereo {
     const aTerra = (nodo, rot) => { this.nodo = nodo; m.position.copy(punto(nodo)); m.rotation.y = rot; this.giri = 0; };
     if ((d.k === 'servizio' || d.k === 'posto' || d.k === 'contento' || d.k === 'fermo') && STAZ[d.st || d.nodo] && OCC[d.st || d.nodo]) d.k = 'cielo';   // (non dovrebbe succedere)
     if (d.k === 'servizio' || d.k === 'posto') {
-      aTerra(d.st, VERSO_DI_NOI); OCC[d.st] = this; this.inizia(d.st);
+      aTerra(d.st, VERSO_DI_NOI); OCC[d.st] = this; this.inizia(d.st, true);
       if (d.k === 'servizio' && this.serv && this.serv.k === d.sk) this.serv.t = d.t || 0;
     } else if (d.k === 'contento') {
       aTerra(d.st, VERSO_DI_NOI); OCC[d.st] = this; this.stato = 'contento'; this.tc = 0;
@@ -1347,22 +1380,26 @@ class Aereo {
   }
   // è fermo nella piazzola st? (e allora chi ci deve andare lo lascia uscire per primo)
   inPiazzola(st) { const d = STAZ[st], p = this.m.position; return !!d && p.y < 0.3 && Math.abs(p.x - d.x) < 2.8 && (d.z < ZT ? p.z < ZT - 1.2 : p.z > ZT + 1.2); }
-  // l'ordine di partenza fra chi aspetta: prima chi ha chiesto prima, ma chi occupa la piazzola dove va un altro
-  // eredita il suo turno e passa davanti (una catena così non chiude mai il cerchio: un posto si prenota solo quando è libero)
+  // quante tappe gli mancano prima di decollare (0: ha finito e va verso la pista)
+  restano() { return ORDINE.filter(x => this.b[x]).length; }
+  // l'ordine di partenza fra chi aspetta (26/12): prima chi è più vicino al decollo, cioè chi ha meno tappe da fare; a pari
+  // tappe chi ha chiesto prima. Chi occupa la piazzola dove va un altro eredita il suo turno e passa davanti (una catena
+  // così non chiude mai il cerchio: un posto si prenota solo quando è libero)
   turno(visti = new Set()) {
-    visti.add(this); let c = this.tratto.chiesto, p = 0;
+    // (chi aspetta da più di 8 secondi passa comunque: se no chi ha tante tappe potrebbe restare fermo a lungo)
+    visti.add(this); let r = G.t - this.tratto.chiesto > 8 ? 0 : this.restano(), c = this.tratto.chiesto, p = 0;
     for (const w of G.aerei) if (!visti.has(w) && w.tratto && !w.tratto.via && this.inPiazzola(w.tratto.verso)) {
-      const [cw, pw] = w.turno(visti);
-      if (cw < c) { c = cw; p = pw + 1; } else if (cw === c) p = Math.max(p, pw + 1);
+      const [rw, cw, pw] = w.turno(visti);
+      if (rw < r || (rw === r && cw < c)) { r = rw; c = cw; p = pw + 1; } else if (rw === r && cw === c) p = Math.max(p, pw + 1);
     }
-    return [c, p];
+    return [r, c, p];
   }
   primaDi(o) {   // o parte prima di questo aereo?
     if (o.tratto.via) return true;
     if (o.inPiazzola(this.tratto.verso)) return true;
     if (this.inPiazzola(o.tratto.verso)) return false;
-    const [c1, p1] = this.turno(), [c2, p2] = o.turno();
-    return c2 < c1 || (c2 === c1 && (p2 > p1 || (p2 === p1 && o.id < this.id)));
+    const [r1, c1, p1] = this.turno(), [r2, c2, p2] = o.turno();
+    return r2 < r1 || (r2 === r1 && (c2 < c1 || (c2 === c1 && (p2 > p1 || (p2 === p1 && o.id < this.id)))));
   }
   puoPartire() {
     const t = this.tratto, [a0, a1] = this.intervallo(), M = 3.6;
@@ -1635,8 +1672,9 @@ class Aereo {
 
 
   /* ---- i servizi ---- */
-  inizia(st) {
+  inizia(st, ripresa) {   // ripresa: partita ripresa o aeroporto ricostruito dopo un acquisto (niente pazienza in regalo)
     this.dest = null; this.serv = { st };
+    if (!ripresa && !eSosta(st) && this.paz < 0.6) { this.paz = Math.min(1, this.paz + PAZ.arrivo); this.cambiaUmore(); }   // (non nelle piazzole di sosta)
     if (caso() < 0.4) this.parla('sbuffo-2', { vol: 0.6 });
     this.stato = 'servizio'; this.prossimoServizio();
   }
@@ -1655,7 +1693,8 @@ class Aereo {
   // quanto ci mette: dipende da quanto è grosso l'aereo e dal livello del posto
   durata(k, st) {
     const vel = VELOCITA[STAZ[st].livello];
-    if (k === 'scendi' || k === 'sali') return (1.2 + 0.18 * this.pass) / vel;   // più passeggeri, più tempo
+    if (k === 'sali') return Math.max((1.2 + 0.18 * this.pass) / vel, tempoImbarco(this, STAZ[st]));   // e il tempo per arrivare all'aereo
+    if (k === 'scendi') return (1.2 + 0.18 * this.pass) / vel;   // più passeggeri, più tempo
     if (k === 'pieno') return 2.8 * this.tipo.serbatoio / vel;                     // serbatoio più grande, più tempo
     if (k === 'lavaggio') return (2.0 + 0.7 * this.lung) / vel;                      // aereo più lungo, più da lavare
     return 3.4 / vel;                                                              // officina
@@ -1673,7 +1712,9 @@ class Aereo {
     }
     if (s.k === 'officina') this.u.corpo.rotation.z = Math.sin(this.t * 38) * 0.025;
     if (s.k === 'lavaggio') this.lava(s, dt);
-    if (f >= 1) {
+    // l'imbarco finisce quando sono saliti tutti (al massimo 5 secondi in più, se qualcosa va storto)
+    if (f >= 1 && (s.k !== 'sali' || imbarcoFinito(this) || s.t > s.dur + 5)) {
+      if (s.k === 'sali') this.imb = null;
       this.b[s.k] = false; this.u.corpo.rotation.z = 0;
       this.paz = Math.min(1, this.paz + PAZ.premio);   // ogni lavoro fatto gli ridà un po' di pazienza
       s.ico.classList.remove('incorso'); s.ico.classList.add('fatto'); const ico = s.ico; setTimeout(() => ico.remove(), 350);
@@ -2075,8 +2116,9 @@ function aggiornaConti() {
 // L'INVITO AL NEGOZIO (richiesta del 26/12): appena le monete bastano per l'acquisto più utile, il sacchetto giallo pulsa e
 // in basso compare per qualche secondo una riga; anche le schede di inizio e fine giornata lo dicono. Più avanti le cose
 // costano di più (secondo gate 200, terzo 300, i livelli fino a 400), quindi l'invito arriva in proporzione al punto del gioco.
-// L'ordine segue com'era una volta la crescita da sola: secondo gate, seconda pompa, seconda officina, terzo gate…
-const ORDINE_ACQUISTI = [['gate', 2], ['pompa', 2], ['officina', 2], ['gate', 3], ['lavaggio', 2], ['pompa', 3], ['sala', 1],
+// L'ordine segue com'era una volta la crescita da sola: seconda piazzola, secondo gate, seconda pompa, seconda officina, terzo gate…
+const ORDINE_ACQUISTI = [['sosta', 2], ['gate', 2], ['pompa', 2], ['officina', 2], ['gate', 3], ['lavaggio', 2], ['pompa', 3],
+  ['officina', 3], ['sosta', 3], ['lavaggio', 3], ['sala', 1],
   ['gate', 'L2'], ['pompa', 'L2'], ['officina', 'L2'], ['lavaggio', 'L2'], ['gate', 'L3'], ['pompa', 'L3'], ['officina', 'L3'], ['lavaggio', 'L3']];
 function acquistoConsigliato() {
   for (const [k, che] of ORDINE_ACQUISTI) {
@@ -2099,7 +2141,7 @@ function invitoNegozio() {
   $('b-negozio').classList.toggle('invito', !!c && c.id !== INVITO.visto && !VETRINA);
   if (!c || c.id === INVITO.detto || TEST || VETRINA || G.fine || G.pausa || !$('giorno').hidden) return;
   INVITO.detto = c.id;
-  G.flash = 6; G.flashTesto = tr(`Hai ${NEG.monete} monete: nel negozio (il sacchetto giallo) puoi comprare ${c.testo}!`, `You have ${NEG.monete} coins: in the shop (the yellow bag) you can buy ${c.testo}!`);
+  G.flash = 6; G.flashTesto = tr(`Nel negozio puoi comprare ${c.testo}!`, `In the shop you can buy ${c.testo}!`);   // corto: sul telefono sta in due righe
   SUONI.suona('moneta', { vol: 0.5, rate: 1.2 });
 }
 // la riga per le schede di inizio e fine giornata (vuota se non c'è niente da comprare)
@@ -2199,7 +2241,7 @@ function iniziaGiornata(n) {
   for (const a of [...G.aerei]) a.sparisci(true);
   Object.assign(G, { giorno: n, arrivati: 0, partiti: 0, persi: 0, passeggeri: 0, pacchi: 0, prossimo: 1.2, fine: false, sel: null, inizio: G.t, ultimoPerso: false, primoNuovo: null });
   Object.assign(FOLLA, { arrivi: 0, partenze: 0, verso: 0 });
-  INVITO.visto = null; { const c = invitoPossibile(); INVITO.detto = c && c.id; }   // lo dice la scheda: niente riga in basso in più
+  INVITO.visto = null; G.flash = 0; { const c = invitoPossibile(); INVITO.detto = c && c.id; }   // lo dice la scheda: niente riga in basso in più
   costruisci(n); adatta(); aggiornaConti();
   const cfg = conAcquisti(n), prima = n > 1 ? conAcquisti(n - 1) : null, righe = [];
   if (prima && n < GIORNATE.length) {
@@ -2267,10 +2309,11 @@ function sceltaTipo(cfg) {   // il primo aereo della giornata è il personaggio 
 
 /* ---------------- il negozio: si spendono le monete, in ogni momento ---------------- */
 const MONETA = '<svg class="moneta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M12 7.2v9.6M9.4 9.6h4.1a1.6 1.6 0 0 1 0 3.2h-3a1.6 1.6 0 0 0 0 3.2h4.1" stroke="#9a6608" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
-const ICONA_MERCE = { gate: ICONE.scendi, pompa: ICONE.pieno, officina: ICONE.officina, lavaggio: ICONE.lavaggio, sala: '<svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v11.5" stroke="#2b2a28" stroke-width="2" fill="none" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.8" ry="2.2" fill="#2b2a28"/><ellipse cx="16.6" cy="15.1" rx="2.8" ry="2.2" fill="#2b2a28"/></svg>' };
+const ICONA_MERCE = { gate: ICONE.scendi, pompa: ICONE.pieno, officina: ICONE.officina, lavaggio: ICONE.lavaggio, sosta: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill="none" stroke="#2b2a28" stroke-width="2"/><path d="M10 16.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" stroke="#2b2a28" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>', sala: '<svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v11.5" stroke="#2b2a28" stroke-width="2" fill="none" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.8" ry="2.2" fill="#2b2a28"/><ellipse cx="16.6" cy="15.1" rx="2.8" ry="2.2" fill="#2b2a28"/></svg>' };
 // prima il numero (un posto in più alla volta, fino al massimo), poi ogni acquisto ingrandisce gli edifici e li rende più veloci
 function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cambiato = è cambiato qualcosa da costruire
   const prima = JSON.stringify([NEG.livelli, NEG.extra]);
+  G.flash = 0;   // l'avviso del negozio, se c'era, ha fatto il suo lavoro
   carta(tr('Negozio', 'Shop'), [], [[tr('Fatto', 'Done'), () => {
     const c = invitoPossibile(); if (c) INVITO.visto = INVITO.detto = c.id;   // l'ha visto: il sacchetto smette di pulsare
     invitoNegozio(); poi(prima !== JSON.stringify([NEG.livelli, NEG.extra]));
@@ -2284,7 +2327,7 @@ function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cam
       if (conta && !q) { cosa = tr('arriva con la giornata 5', 'arrives on day 5'); fermo = tr('Più avanti', 'Later'); }
       else if (conta && q < mx) { prezzo = m.piu[Math.min(NEG.extra[m.k] || 0, m.piu.length - 1)]; cosa = tr(`Ora ${q} su ${mx}: `, `Now ${q} of ${mx}: `) + m.uno; fai = () => { NEG.extra[m.k] = (NEG.extra[m.k] || 0) + 1; }; }
       else if (l < m.max) { prezzo = m.prezzi[l + 1]; cosa = m.max > 1 ? tr(`Livello ${l + 1}: `, `Level ${l + 1}: `) + m.cosa + (l + 1 === 2 ? tr(', 1,5 volte più veloce', ', 1.5 times faster') : tr(', il doppio più veloce', ', twice as fast')) : m.cosa; fai = () => { NEG.livelli[m.k] = l + 1; }; }
-      else { cosa = m.cosa; fermo = m.max > 1 ? tr('Al massimo', 'Maxed out') : tr('Già comprata', 'Bought'); }
+      else { cosa = m.cosa; fermo = m.max > 1 || conta ? tr('Al massimo', 'Maxed out') : tr('Già comprata', 'Bought'); }
       const posti = conta ? '<span class="posti">' + Array.from({ length: mx }, (_, i) => `<i class="${i < q ? 'si' : ''}"></i>`).join('') + '</span>' : '';
       const pallini = m.max > 1 ? '<span class="pallini">' + Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'si' : ''}"></i>`).join('') + '</span>' : '';
       const riga = document.createElement('div'); riga.className = 'merce';
@@ -2300,8 +2343,8 @@ function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cam
       });
       riga.appendChild(b); corpo.appendChild(riga);
     }
-    corpo.insertAdjacentHTML('beforeend', '<p class="piccolo">' + tr(`I quadratini sono quanti posti ci sono, i pallini quanto sono grandi e veloci. Prima si compra il numero (fino a ${MAX_POSTI.gate} gate, ${MAX_POSTI.pompa} pompe, ${MAX_POSTI.officina} officine e ${MAX_POSTI.lavaggio} lavaggi), poi ogni acquisto ingrandisce gli edifici di quel tipo e li rende più veloci. Quello che compri arriva subito, anche a metà giornata. Le monete: una per ogni passeggero e ogni pacco, più ${PREMIO_TIMBRO} per ogni timbro a fine giornata.`,
-      `The squares show how many there are, the dots how big and fast they are. First you buy the number (up to ${MAX_POSTI.gate} gates, ${MAX_POSTI.pompa} fuel pumps, ${MAX_POSTI.officina} workshops and ${MAX_POSTI.lavaggio} washes), then every purchase makes the buildings of that kind bigger and faster. What you buy arrives at once, even in the middle of a day. Coins: one for every passenger and every parcel, plus ${PREMIO_TIMBRO} for every stamp at the end of the day.`) + '</p>');
+    corpo.insertAdjacentHTML('beforeend', '<p class="piccolo">' + tr(`I quadratini sono quanti posti ci sono, i pallini quanto sono grandi e veloci. Prima si compra il numero (fino a ${MAX_POSTI.gate} per tipo: gate, pompe, officine, lavaggi e piazzole di sosta), poi ogni acquisto ingrandisce gli edifici di quel tipo e li rende più veloci (le piazzole restano come sono). Quello che compri arriva subito, anche a metà giornata. Le monete: una per ogni passeggero e ogni pacco, più ${PREMIO_TIMBRO} per ogni timbro a fine giornata.`,
+      `The squares show how many there are, the dots how big and fast they are. First you buy the number (up to ${MAX_POSTI.gate} of each: gates, fuel pumps, workshops, washes and parking spots), then every purchase makes the buildings of that kind bigger and faster (parking spots stay as they are). What you buy arrives at once, even in the middle of a day. Coins: one for every passenger and every parcel, plus ${PREMIO_TIMBRO} for every stamp at the end of the day.`) + '</p>');
   };
   disegna();
 }
