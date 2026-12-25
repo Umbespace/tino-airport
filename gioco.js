@@ -134,6 +134,7 @@ const MERCE = [
 function quanti(k, n = G.giorno) { const base = giornata(n)[CFG_DI[k]] || 0; return base ? Math.min(Math.max(base, MAX_POSTI[k]), base + (NEG.extra[k] || 0)) : 0; }
 function conAcquisti(n) { const c = { ...giornata(n) }; for (const k in CFG_DI) c[CFG_DI[k]] = quanti(k, n); return c; }
 const PREMIO_TIMBRO = 25;   // monete in più per ogni timbro a fine giornata (le altre: una per passeggero o pacco)
+const PREMIO_GIORNATA = 50;   // il premio per aver superato una giornata: 50 monete per il numero della giornata (la 1: 50, la 5: 250…)
 
 /* ---------------- l'aeroporto, costruito per la giornata ---------------- */
 const AERO = new THREE.Group(); scena.add(AERO);
@@ -2172,21 +2173,41 @@ function fineGiornata() {
   if (TEST) { document.title = 'TEST OK ' + JSON.stringify({ giorno: G.giorno, partiti: G.partiti, persi: G.persi, passeggeri: G.passeggeri, pacchi: G.pacchi, secondi: +(G.t - G.inizio).toFixed(1) }); return; }
   cancellaPartita();   // la giornata è finita: non c'è più niente da riprendere
   if (timbri) localStorage.setItem(SALVA, String(Math.max(G.giorno + 1, Number(localStorage.getItem(SALVA)) || 1)));
-  const premio = PREMIO_TIMBRO * timbri; NEG.monete += premio; salvaNegozio(); aggiornaConti();
-  G.esito = { timbri, premio, tot };
-  mostraFine();
+  const premio = PREMIO_TIMBRO * timbri, premioG = timbri ? PREMIO_GIORNATA * G.giorno : 0;
+  NEG.monete += premio + premioG; salvaNegozio(); aggiornaConti();
+  G.esito = { timbri, premio, premioG, tot };
+  mostraFine(true);
 }
-function mostraFine() {
-  const { timbri, premio, tot } = G.esito;
+// il premio arriva con il «ka-ching» della cassa e una moneta nel salvadanaio per ogni giornata (al massimo 9),
+// mentre il numero sulla scheda sale da 0 al premio
+function suonaPremio(premioG) {
+  const n = Math.min(G.giorno, 9), passo = 0.16, dur = 0.75 + n * passo;
+  Promise.all([SUONI.carica('cassa'), SUONI.carica('moneta')]).then(() => {
+    SUONI.suona('cassa');   // suona() sveglia anche l'audio, se il telefono l'ha messo a dormire
+    for (let i = 0; i < n; i++) SUONI.suonaFile('moneta', { rit: 0.75 + i * passo, rate: 0.9 + casoV() * 0.25, vol: 0.75 });
+  });
+  const el = document.getElementById('premio-n'); if (!el) return;
+  const t0 = performance.now();
+  const conta = ora => {
+    const f = clamp((ora - t0) / 1000 / dur, 0, 1);
+    el.textContent = '+' + Math.round(premioG * f);
+    if (f < 1) requestAnimationFrame(conta); else el.parentElement.classList.add('fatto');
+  };
+  requestAnimationFrame(conta);
+}
+function mostraFine(nuovo) {   // nuovo: appena finita (col premio che suona); se no si torna dal negozio
+  const { timbri, premio, premioG = 0, tot } = G.esito;
   const righe = [`<span class="timbri">${'★'.repeat(timbri)}<i>${'★'.repeat(3 - timbri)}</i></span>`,
+    ...(premioG ? [`<span class="premio">${MONETA} ` + tr(`Premio della giornata ${G.giorno}: `, `Day ${G.giorno} bonus: `) + `<b id="premio-n">${nuovo ? '+0' : '+' + premioG}</b></span>`] : []),
     tr(`Partiti contenti: <b>${G.partiti} su ${tot}</b>`, `Left happy: <b>${G.partiti} of ${tot}</b>`) + (G.persi ? tr(` · andati via arrabbiati: ${G.persi}`, ` · left angry: ${G.persi}`) : '') + '.',
     tr(`Passeggeri: <b>${G.passeggeri}</b>`, `Passengers: <b>${G.passeggeri}</b>`) + (G.pacchi ? tr(` · pacchi: <b>${G.pacchi}</b>`, ` · parcels: <b>${G.pacchi}</b>`) : '') + '.',
-    `${MONETA} ` + tr('Monete guadagnate: ', 'Coins earned: ') + `<b>${G.passeggeri + G.pacchi + premio}</b>` + (premio ? tr(` (di cui ${premio} per i timbri)`, ` (${premio} of them for the stamps)`) : '') + tr(' · in tasca: ', ' · in your pocket: ') + `<b>${NEG.monete}</b>.`,
+    `${MONETA} ` + tr('Monete guadagnate: ', 'Coins earned: ') + `<b>${G.passeggeri + G.pacchi + premio + premioG}</b>` + (premio ? tr(` (di cui ${premio} per i timbri e ${premioG} di premio)`, ` (${premio} of them for the stamps and ${premioG} bonus)`) : '') + tr(' · in tasca: ', ' · in your pocket: ') + `<b>${NEG.monete}</b>.`,
     timbri === 3 ? tr('Bravissimo: tutti contenti!', 'Well done: everybody happy!') : timbri ? tr('Bene! Puoi andare avanti, o rifarla per prendere tutti i timbri.', 'Good! You can go on, or play it again to get all the stamps.') : tr('Troppi aerei arrabbiati: rifacciamola. Usa le piazzole di sosta e prenota le tappe in anticipo.', 'Too many angry planes: let\'s try again. Use the parking spots and book the stops in advance.')];
-  const negozio = [tr('Negozio', 'Shop'), () => apriNegozio(mostraFine), true];
+  const negozio = [tr('Negozio', 'Shop'), () => apriNegozio(() => mostraFine(false)), true];
   carta(tr('Fine della giornata ', 'End of day ') + G.giorno, righe, timbri
     ? [[tr('Giornata ', 'Day ') + (G.giorno + 1) + ' →', () => iniziaGiornata(G.giorno + 1)], negozio, [tr('Rifai la giornata', 'Play the day again'), () => iniziaGiornata(G.giorno), true]]
     : [[tr('Rifai la giornata', 'Play the day again'), () => iniziaGiornata(G.giorno)], negozio]);
+  if (nuovo === true && premioG) suonaPremio(premioG);
 }
 function sceltaTipo(cfg) {   // il primo aereo della giornata è il personaggio nuovo, per conoscerlo subito
   if (G.primoNuovo) { const t = G.primoNuovo; G.primoNuovo = null; return TIPI[t]; }

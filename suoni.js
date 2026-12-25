@@ -22,7 +22,9 @@ const FILE={
   decollo:'suoni/decollo.mp3',
   pieno:'suoni/pieno.mp3',
   officina:'suoni/officina.mp3',
-  lavaggio:'suoni/lavaggio.mp3'
+  lavaggio:'suoni/lavaggio.mp3',
+  cassa:'suoni/cassa.mp3',     // il premio di fine giornata (25/12 sera): «ka-ching»…
+  moneta:'suoni/moneta.mp3'    // …e una moneta nel salvadanaio per ogni giornata
 };
 const VOCI=['allegra-1','allegra-2','allegra-3','dolce','canticchia','brontolio','impaziente','arrabbiato',
   'evviva','sbuffo-1','sbuffo-2','sbuffo-3','uiii','oh-oh'];
