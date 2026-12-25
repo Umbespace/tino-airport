@@ -24,7 +24,8 @@ const FILE={
   officina:'suoni/officina.mp3',
   lavaggio:'suoni/lavaggio.mp3',
   cassa:'suoni/cassa.mp3',     // il premio di fine giornata (25/12 sera): «ka-ching»…
-  moneta:'suoni/moneta.mp3'    // …e una moneta nel salvadanaio per ogni giornata
+  applauso:'suoni/applauso.mp3', // …e l'applauso (scelta B, 25/12 a tarda sera), più forte nelle giornate più avanti
+  moneta:'suoni/moneta.mp3'    // la moneta dell'invito al negozio
 };
 const VOCI=['allegra-1','allegra-2','allegra-3','dolce','canticchia','brontolio','impaziente','arrabbiato',
   'evviva','sbuffo-1','sbuffo-2','sbuffo-3','uiii','oh-oh'];

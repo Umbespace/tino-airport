@@ -108,8 +108,9 @@ function giornata(n) {
 /* ---------------- le monete e i miglioramenti comprati (restano fra una giornata e l'altra) ---------------- */
 const NEGOZIO = 'aeroportino.negozio';
 const NEG = (() => {
-  const base = { monete: 0, livelli: { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0 }, extra: { gate: 0, pompa: 0, officina: 0, lavaggio: 0, sosta: 0 } };
-  try { const n = JSON.parse(localStorage.getItem(NEGOZIO)); if (n && n.livelli) return { v: n.v | 0, monete: Math.max(0, n.monete | 0), livelli: { ...base.livelli, ...n.livelli }, extra: { ...base.extra, ...(n.extra || {}) } }; } catch (e) { }
+  const base = { monete: 0, livelli: { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0 }, extra: { gate: 0, pompa: 0, officina: 0, lavaggio: 0, sosta: 0 }, belli: {}, trav: [] };
+  try { const n = JSON.parse(localStorage.getItem(NEGOZIO)); if (n && n.livelli) return { v: n.v | 0, monete: Math.max(0, n.monete | 0), livelli: { ...base.livelli, ...n.livelli }, extra: { ...base.extra, ...(n.extra || {}) },
+    belli: { ...(n.belli || {}) }, trav: Array.isArray(n.trav) ? n.trav.filter(x => typeof x === 'string') : [] }; } catch (e) { }
   return base;
 })();
 // nella prova: ?extra=gate:1,officina:1 (posti comprati) e ?livello=3 (tutti gli edifici a quel livello)
@@ -135,6 +136,25 @@ const MERCE = [
     cosa: tr('chi aspetta il suo turno ha un posto dove fermarsi', 'planes waiting for their turn have somewhere to stop') },
   { k: 'sala', nome: tr("Sala d'attesa con la musica", 'Waiting room with music'), cosa: tr('chi aspetta perde la pazienza più piano', 'waiting planes lose patience more slowly'), prezzi: [0, 250], max: 1 },
 ];
+// (25/12, a tarda sera; richiesta: «partiamo dal 2», cioè cosa fare con le monete quando si è comprato tutto) gli ABBELLIMENTI:
+// si comprano una volta, non cambiano il gioco, fanno più bello l'aeroporto (vedi abbellimenti); e i TRAVESTIMENTI DA COLLEZIONE
+// (travestimenti.js, quelli col prezzo): arrivano solo dopo averli comprati, e il primo aereo dopo l'acquisto arriva vestito così
+const BELLI = [
+  { k: 'aiuole', prezzo: 150, plur: true, nome: tr('Aiuole fiorite', 'Flower beds'), cosa: tr("fiori di tutti i colori sul prato dell'aeroporto", 'flowers of every colour on the airport lawn'), uno: tr('le aiuole fiorite', 'the flower beds'), fatto: tr('Già comprate', 'Bought') },
+  { k: 'bandiere', prezzo: 200, plur: true, nome: tr('Bandiere', 'Flags'), cosa: tr('bandiere che sventolano, coi colori degli aeroplanini', 'flags waving in the colours of the little planes'), uno: tr('le bandiere', 'the flags'), fatto: tr('Già comprate', 'Bought') },
+  { k: 'gelateria', prezzo: 250, nome: tr('Gelateria', 'Ice-cream kiosk'), cosa: tr('un chiosco col cono gigante sul tetto, e chi si gusta il gelato', 'a kiosk with a giant cone on the roof, and people enjoying an ice cream'), uno: tr('la gelateria', 'an ice-cream kiosk'), fatto: tr('Già comprata', 'Bought') },
+  { k: 'fontana', prezzo: 300, nome: tr('Fontana', 'Fountain'), cosa: tr("una fontana con gli zampilli d'acqua", 'a fountain with jets of water'), uno: tr('la fontana', 'a fountain'), fatto: tr('Già comprata', 'Bought') },
+  { k: 'lucine', prezzo: 350, plur: true, nome: tr('Lucine', 'Fairy lights'), cosa: tr('lucine colorate sul terminal e sulla torre, che si accendono a turno', 'coloured lights on the terminal and the tower, lighting up in turn'), uno: tr('le lucine', 'the fairy lights'), fatto: tr('Già comprate', 'Bought') },
+];
+const TRAV_NUOVI = TRAVESTIMENTI.filter(t => t.prezzo);
+let TRAV_NUOVO = null;   // il travestimento appena comprato: lo porta il prossimo aereo che arriva
+function nuovoTravestimento() {   // (con tutti e soli i 12 soliti il caso pesca come prima: le prove restano uguali)
+  const t = TRAV_NUOVO && TRAVESTIMENTI.find(x => x.id === TRAV_NUOVO); TRAV_NUOVO = null;
+  return t || scegliTravestimento(caso, x => !x.prezzo || NEG.trav.includes(x.id));
+}
+// nella prova: ?belli=tutti (o aiuole,fontana…) e ?trav=tutti (o pirata,mago…)
+if (TEST && Q.has('belli')) for (const k of Q.get('belli') === 'tutti' ? BELLI.map(b => b.k) : Q.get('belli').split(',')) NEG.belli[k] = true;
+if (TEST && Q.has('trav')) NEG.trav = Q.get('trav') === 'tutti' ? TRAV_NUOVI.map(t => t.id) : Q.get('trav').split(',');
 // quanti posti di un tipo ci sono in una giornata: uno più quelli comprati, fino al massimo (il lavaggio arriva con la giornata 5)
 function quanti(k, n = G.giorno) { const base = giornata(n)[CFG_DI[k]] || 0; return base ? Math.min(MAX_POSTI[k], base + (NEG.extra[k] || 0)) : 0; }
 // 25/12 sera: chi aveva già un aeroporto cresciuto da solo (prima gate, pompe, officine e la seconda piazzola arrivavano con le
@@ -513,7 +533,7 @@ function costruisci(L) {
       finestre.push({ x: x + (casoV() - 0.5) * 0.08, y: 1.2 + 0.85 * k });
     }
     for (let i = finestre.length - 1; i > 0; i--) { const j = Math.floor(casoV() * (i + 1)); [finestre[i], finestre[j]] = [finestre[j], finestre[i]]; }
-    TERM = { t0, t1, h, finestre: finestre.slice(0, NF) };
+    TERM = { t0, t1, h, th, finestre: finestre.slice(0, NF) };
   }
   for (const s of lista) {
     const x = s.x;
@@ -621,6 +641,8 @@ function costruisci(L) {
       for (const [dx, dy, w, h] of [[-0.12, 0, 0.1, 0.5], [0.02, 0.2, 0.3, 0.09], [0.02, 0.02, 0.3, 0.09], [0.15, 0.11, 0.09, 0.2]]) box(w, h, 0.02, C.bianco, { x: x + 2.2 + dx, y: 1.75 + dy, z: cz + 0.04, ombra: false });
     }
   }
+
+  abbellimenti({ X0, mezzo });   // (25/12, a tarda sera) quelli comprati nel negozio
 
   // la manica a vento, a sud dell'ultima pista
   cil(0.04, 0.05, 1.8, 6, C.palo, { x: X0 + 9, y: 0.9, z: pUlt.z + 3.4 });
@@ -1145,6 +1167,159 @@ function meccanico(col) {
   mesh(new THREE.BoxGeometry(0.035, 0.11, 0.035), C.scuro, { padre: braccio, y: 0.03, z: 0.2 });
   g.scale.setScalar(ALTO * 1.1); g.visible = false; AERO.add(g); return { g, braccio };
 }
+/* ---------------- gli abbellimenti (25/12, a tarda sera): si comprano nel negozio e sono solo da vedere ----------------
+   Stanno sul prato a ovest del terminal, fra la recinzione e la torre: a est il prato finisce quasi subito fuori dallo schermo,
+   perché la camera guarda un po' di sbieco. Dietro le bandiere, in mezzo la gelateria, davanti la fontana, e le aiuole negli
+   spazi liberi; su tre file anche dietro e fra gli hangar delle officine. Le lucine stanno sotto il bordo del tetto del terminal
+   e sulla torre, con un alberello di fili e la stella in cima (è Natale). Il caso è fisso (semeCasuale): quando l'aeroporto si
+   ricostruisce, i fiori restano dove sono. Le gocce della fontana sono sue (quelle del lavaggio sono poche e servono a lui). */
+const BELLO = { bandiere: [], fontana: null, lucine: [], cono: null, t: 0 };
+const FIORI = ['#e8505b', '#f2c94c', '#ef7fb1', '#ffffff', '#9b7fd0', '#f08a4b', '#e03e8c', '#5aa9e6'];
+const oB = new THREE.Object3D();
+function abbellimenti({ X0, mezzo }) {
+  BELLO.bandiere.length = 0; BELLO.lucine.length = 0; BELLO.fontana = BELLO.cono = null;
+  const B = NEG.belli; if (VETRINA || !TERM || !BELLI.some(b => B[b.k])) return;
+  const r = semeCasuale(33), { t0, t1, h, th } = TERM, tx = t0 - 1.2;
+  const A = X0 - 0.5, Bn = tx - 1.0, Bs = t0 - 0.6;   // il prato: da ovest (la recinzione è a X0 - 1.2) fino alla torre (a nord) o al piazzale dei gate (a sud)
+  const uno = l => l[Math.floor(r() * l.length)];
+  const terra = [], bordi = [], terraR = [], bordiR = [], foglie = [], fiori = [];
+  const fiore = (x, z, col) => {
+    foglie.push({ x, z, y: 0.07, sx: 0.085, sy: 0.05, sz: 0.085, col: r() < 0.5 ? '#4f9a55' : '#62b063' });
+    if (r() < 0.8) fiori.push({ x, z, y: 0.12 + r() * 0.03, sx: 0.055 + r() * 0.025, col });
+  };
+  const aiuola = (x, z, rx, rz = rx) => {   // tonda o ovale: il bordo di pietra, la terra, i fiori a cerchi di colori
+    bordi.push({ x, z, y: 0.012, sx: rx + 0.07, sz: rz + 0.07, col: '#e9e2d3' }); terra.push({ x, z, y: 0.024, sx: rx, sz: rz, col: '#8b6a4c' });
+    const k0 = Math.floor(r() * FIORI.length);
+    for (let u = -rx + 0.1; u <= rx - 0.1; u += 0.15) for (let v = -rz + 0.1; v <= rz - 0.1; v += 0.15) {
+      const du = u + (r() - 0.5) * 0.06, dv = v + (r() - 0.5) * 0.06, d = Math.hypot(du / (rx - 0.05), dv / (rz - 0.05));
+      if (d <= 1) fiore(x + du, z + dv, FIORI[(k0 + Math.floor(d * 2.6)) % FIORI.length]);
+    }
+  };
+  const aiuolaLunga = (x, z, w, d) => {   // lunga e stretta, a strisce di colori
+    bordiR.push({ x, z, y: 0.012, sx: w + 0.14, sz: d + 0.14, col: '#e9e2d3' }); terraR.push({ x, z, y: 0.024, sx: w, sz: d, col: '#8b6a4c' });
+    const k0 = Math.floor(r() * FIORI.length);
+    for (let u = -w / 2 + 0.08; u <= w / 2 - 0.08; u += 0.15) for (let v = -d / 2 + 0.08; v <= d / 2 - 0.07; v += 0.15)
+      fiore(x + u + (r() - 0.5) * 0.05, z + v + (r() - 0.5) * 0.05, FIORI[(k0 + Math.floor((u + w / 2) / 0.5)) % FIORI.length]);
+  };
+  const omino = (x, z, ry) => {   // chi si gusta il gelato
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.scale.setScalar(ALTO); AERO.add(g);
+    mesh(new THREE.CylinderGeometry(0.075, 0.1, 0.3, 8), uno(VESTITI), { padre: g, y: 0.15 });
+    mesh(new THREE.SphereGeometry(0.08, 10, 8), uno(PELLI), { padre: g, y: 0.38 });
+    mesh(new THREE.ConeGeometry(0.03, 0.09, 8), '#e3b16e', { padre: g, x: 0.1, y: 0.29, z: 0.06 }).rotation.x = Math.PI;
+    mesh(new THREE.SphereGeometry(0.036, 8, 6), uno(['#ef7fb1', '#a8e6c4', '#8b5a3c', '#fff3d6']), { padre: g, x: 0.1, y: 0.35, z: 0.06 });
+  };
+
+  // la fontana, davanti, verso il terminal (o, senza fontana, un'aiuola grande al suo posto)
+  const Rf = clamp((Bs - A) / 2 - 0.4, 0.9, 1.35), fX = Math.max(A + Rf + 0.25, Bs - Rf - 0.55), fZ = -3.2;
+  if (B.fontana) {
+    const PIETRA = '#ebe4d6', ACQUA = '#8fd0e6';
+    cil(Rf, Rf + 0.06, 0.32, 36, PIETRA, { x: fX, y: 0.16, z: fZ });
+    am(new THREE.CircleGeometry(Rf - 0.1, 36), ACQUA, { x: fX, y: 0.325, z: fZ, ombra: false }).rotation.x = -Math.PI / 2;
+    am(new THREE.TorusGeometry(Rf - 0.04, 0.06, 6, 36), PIETRA, { x: fX, y: 0.33, z: fZ }).rotation.x = Math.PI / 2;
+    cil(0.15, 0.22, 0.62, 14, PIETRA, { x: fX, y: 0.6, z: fZ });
+    cil(0.5, 0.26, 0.16, 22, PIETRA, { x: fX, y: 0.9, z: fZ });
+    am(new THREE.CircleGeometry(0.44, 22), ACQUA, { x: fX, y: 0.985, z: fZ, ombra: false }).rotation.x = -Math.PI / 2;
+    cil(0.05, 0.07, 0.18, 8, PIETRA, { x: fX, y: 1.06, z: fZ });
+    const zamp = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 5), new THREE.MeshBasicMaterial({ color: '#e6f7fd' }), 48);
+    zamp.frustumCulled = false; AERO.add(zamp);
+    const cerchi = [0, 0.5].map(ph => {   // i cerchi che si allargano sull'acqua
+      const m = am(new THREE.RingGeometry(0.9, 1, 36), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), { x: fX, y: 0.335, z: fZ, ombra: false });
+      m.rotation.x = -Math.PI / 2; return { m, ph };
+    });
+    BELLO.fontana = { x: fX, z: fZ, R: Rf, zamp, cerchi };
+  } else if (B.aiuole) aiuola(fX, fZ, Rf * 0.8);
+  if (B.aiuole) {
+    for (let x = fX - Rf - 1.0, n = 0; x - 0.72 >= A + 0.05 && n < 2; x -= 1.9, n++) aiuola(x, fZ + (r() - 0.5) * 0.7, 0.62 + r() * 0.12, 0.6 + r() * 0.12);   // a ovest della fontana (al più due)
+    aiuolaLunga((A + 0.15 + Bs - 0.3) / 2, -0.95, Bs - A - 0.45, 0.5);                                         // il bordo verso la via di rullaggio
+  }
+
+  // in mezzo, a nord: la gelateria, col cono gigante che gira sul tetto e due clienti davanti; accanto, verso la torre, un'aiuola
+  const gx = Bn - 2.3, gz = -7.35;
+  if (B.gelateria) {
+    const ROSA = '#f7d4e0', FRAGOLA = '#ef7fb1';
+    box(1.15, 1.28, 0.8, ROSA, { x: gx, y: 0.64, z: gz });
+    box(0.86, 0.42, 0.02, C.sala, { x: gx, y: 0.98, z: gz + 0.405, ombra: false });   // la finestra
+    box(1.0, 0.05, 0.22, C.bianco, { x: gx, y: 0.78, z: gz + 0.48 });                 // il banco
+    for (let i = 0; i < 6; i++) box(1.3 / 6, 0.035, 0.46, i % 2 ? C.bianco : FRAGOLA, { x: gx - 0.65 + (i + 0.5) * 1.3 / 6, y: 1.3, z: gz + 0.55 }).rotation.x = 0.38;   // la tenda a strisce
+    box(1.25, 0.08, 0.9, C.bianco, { x: gx, y: 1.32, z: gz });
+    const cono = new THREE.Group(); cono.position.set(gx, 1.36, gz); AERO.add(cono);
+    mesh(new THREE.ConeGeometry(0.19, 0.55, 14), '#e3b16e', { padre: cono, y: 0.28 }).rotation.x = Math.PI;
+    mesh(new THREE.SphereGeometry(0.21, 14, 10), FRAGOLA, { padre: cono, y: 0.6 });
+    mesh(new THREE.SphereGeometry(0.17, 14, 10), '#a8e6c4', { padre: cono, y: 0.83 });
+    mesh(new THREE.SphereGeometry(0.05, 8, 6), '#d63b3b', { padre: cono, y: 1.01 });
+    BELLO.cono = cono;
+    omino(gx - 0.4, gz + 0.98, 0.5); omino(gx + 0.38, gz + 1.08, -0.7);
+  } else if (B.aiuole) aiuola(gx, gz + 0.2, 0.6, 0.48);
+  if (B.aiuole) {
+    aiuola(Bn - 0.8, gz + 0.1, 0.62, 0.5);
+    for (let x = gx - 0.575 - 0.95, n = 0; x - 0.62 >= A && n < 2; x -= 1.75, n++) aiuola(x, gz + 0.1 + (r() - 0.5) * 0.5, 0.55 + r() * 0.12, 0.48);   // (con due piste c'è più prato; al più due)
+  }
+
+  // dietro, verso la recinzione: le bandiere coi colori degli aeroplanini
+  if (B.bandiere) {
+    const n = clamp(Math.floor((Bn - A - 0.85) / 0.95) + 1, 2, 4), cols = [C.pippo, C.lilla, C.bruno, C.gigia];
+    for (let i = 0; i < n; i++) {
+      const px = Bn - 0.72 - (n - 1 - i) * 0.95, pz = -9.35;
+      cil(0.028, 0.034, 2.1, 6, C.palo, { x: px, y: 1.05, z: pz });
+      am(new THREE.SphereGeometry(0.05, 10, 8), C.oro, { x: px, y: 2.13, z: pz });
+      const geo = new THREE.PlaneGeometry(0.62, 0.4, 10, 2); geo.translate(0.31, 0, 0);
+      am(geo, new THREE.MeshLambertMaterial({ color: cols[i], side: THREE.DoubleSide }), { x: px + 0.03, y: 1.86, z: pz });
+      BELLO.bandiere.push({ geo, base: Float32Array.from(geo.attributes.position.array), ph: i * 1.7 });
+    }
+  }
+
+  // su tre file: un'aiuola lunga dietro ogni hangar delle officine e una tonda negli spazi fra l'uno e l'altro
+  if (B.aiuole && mezzo.length) {
+    const zO = mezzo[0].z - ZS;   // (gli hangar stanno da zO - 5.7 indietro)
+    for (const s of mezzo) aiuolaLunga(s.x, zO - 13.05, 2.3, 0.56);
+    for (let i = 0; i <= mezzo.length; i++) {
+      const x = i === 0 ? mezzo[0].x - PASSO / 2 : i === mezzo.length ? mezzo[i - 1].x + PASSO / 2 : (mezzo[i - 1].x + mezzo[i].x) / 2;
+      aiuola(x, zO - 12.1, 0.5);
+    }
+  }
+
+  // le lucine: sotto il bordo del tetto del terminal festoni che pendono un poco; sulla torre un giro sotto il tetto,
+  // un alberello di fili dalla cima dell'antenna e la stella. Quattro colori che si accendono a turno (aggiornaBelli)
+  if (B.lucine) {
+    const COL = ['#ff5a5a', '#ffd84d', '#6fe07f', '#5ab0ff'], gruppi = COL.map(() => []);
+    let k = 0; const metti = (x, y, z, sx) => gruppi[k++ % 4].push({ x, y, z, sx });
+    const a0 = t0 - 0.22, a1 = t1 + 0.22, nf = Math.max(1, Math.round((a1 - a0) / 1.25)), lf = (a1 - a0) / nf;
+    for (let i = 0; i < nf; i++) for (let j = 0; j < 6; j++) { const u = (j + 0.5) / 6; metti(a0 + (i + u) * lf, h - 0.04 - 0.6 * u * (1 - u), -6.0, 0.056); }
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; metti(tx + Math.cos(a) * 0.96, th + 0.57, -8.3 + Math.sin(a) * 0.96, 0.05); }
+    for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * Math.PI * 2; for (let j = 1; j <= 4; j++) { const u = j / 5; metti(tx + Math.cos(a) * 0.86 * u, th + 1.42 - 0.66 * u, -8.3 + Math.sin(a) * 0.86 * u, 0.042); } }
+    const geo = new THREE.SphereGeometry(1, 8, 6);
+    gruppi.forEach((g, i) => { const m = inSerie(geo, g.map(p => ({ ...p, col: COL[i] })), { ombra: false, luce: true }); if (m) BELLO.lucine.push(m); });
+    const stella = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.075 : 0.17; stella[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
+    am(new THREE.ShapeGeometry(stella), new THREE.MeshBasicMaterial({ color: '#ffd84d', side: THREE.DoubleSide }), { x: tx, y: th + 1.6, z: -8.3, ombra: false });
+  }
+
+  // tutte le aiuole in pochi pezzi in serie
+  const disco = new THREE.CircleGeometry(1, 24); disco.rotateX(-Math.PI / 2);
+  const piano = new THREE.PlaneGeometry(1, 1); piano.rotateX(-Math.PI / 2);
+  inSerie(disco, bordi, { ombra: false }); inSerie(disco, terra, { ombra: false });
+  inSerie(piano, bordiR, { ombra: false }); inSerie(piano, terraR, { ombra: false });
+  inSerie(new THREE.SphereGeometry(1, 7, 5), foglie, { ombra: false }); inSerie(new THREE.SphereGeometry(1, 8, 6), fiori, { ombra: false });
+  aggiornaBelli(0);   // (le gocce al loro posto prima del primo disegno)
+}
+function aggiornaBelli(dt) {
+  const t = (BELLO.t += dt);
+  for (const b of BELLO.bandiere) {   // l'onda corre dall'asta verso il fondo, più ampia in fondo
+    const p = b.geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = b.base[i * 3]; p.setZ(i, Math.sin(t * 5.5 - x * 7 + b.ph) * 0.075 * x / 0.62); }
+    p.needsUpdate = true; b.geo.computeVertexNormals();
+  }
+  const F = BELLO.fontana;
+  if (F) {   // lo zampillo in mezzo ricade nella vaschetta; otto archi dalla vaschetta alla vasca grande
+    let i = 0; const metti = (a, rr, y, s) => { oB.position.set(F.x + Math.cos(a) * rr, y, F.z + Math.sin(a) * rr); oB.scale.setScalar(s); oB.updateMatrix(); F.zamp.setMatrixAt(i++, oB.matrix); };
+    for (let k = 0; k < 16; k++) { const s = (t * 0.9 + k / 16) % 1; metti(k * 2.4, 0.38 * s, 1.15 + 2.48 * s * (1 - s) - 0.16 * s, 0.045); }
+    for (let j = 0; j < 8; j++) for (let d = 0; d < 4; d++) { const s = (t * 0.75 + d / 4 + j * 0.13) % 1; metti(j * Math.PI / 4, 0.48 + (F.R - 0.8) * s, 0.96 + 1.12 * s * (1 - s) - 0.63 * s, 0.04); }
+    F.zamp.instanceMatrix.needsUpdate = true;
+    for (const c of F.cerchi) { const u = (t * 0.45 + c.ph) % 1; c.m.scale.setScalar(0.45 + (F.R - 0.6) * u); c.m.material.opacity = 0.5 * (1 - u); }
+  }
+  BELLO.lucine.forEach((m, g) => { const c = 0.5 + 0.5 * Math.cos(t * 3.4 - g * Math.PI / 2); m.material.color.setScalar(0.32 + 0.68 * c * c); });
+  if (BELLO.cono) BELLO.cono.rotation.y = t * 0.9;
+}
 function aggiornaOfficine(dt) {
   for (const id in OFFICINE) {
     const o = OFFICINE[id], a = OCC[id], lavora = !!(a && a.serv && a.serv.st === id && a.serv.k === 'officina');
@@ -1331,7 +1506,7 @@ class Aereo {
   constructor(tipo, rip = null) {   // rip: l'aereo com'era nella partita salvata
     this.tipo = tipo; this.scala = tipo.scala; this.id = ++NUMERO; this.tratto = null; this.bloccatoDa = null;
     this.m = creaAereo(tipo); this.u = this.m.userData;
-    this.trav = rip ? (TRAVESTIMENTI[rip.trav] || TRAVESTIMENTI[0]) : scegliTravestimento(caso); this.vest = vesti(this.u.faccia, this.trav);   // prima di ingrandirlo
+    this.trav = rip ? (TRAVESTIMENTI[rip.trav] || TRAVESTIMENTI[0]) : nuovoTravestimento(); this.vest = vesti(this.u.faccia, this.trav);   // prima di ingrandirlo
     this.m.scale.setScalar(this.scala); scena.add(this.m);
     this.lung = this.u.lung * this.scala;
     this.altFum = Math.max(2.7, (this.u.faccia.Y + this.u.faccia.R + this.vest.alto + 0.4) * this.scala);
@@ -2196,7 +2371,14 @@ function acquistoConsigliato() {
     const liv = +che[1];
     if (q === MAX_POSTI[k] && l < liv) return { id: k + che, prezzo: m.prezzi[l + 1], testo: PIU_GRANDI[k] };
   }
-  return null;
+  // (25/12, a tarda sera) quando c'è tutto: le cose per bellezza, un abbellimento e un travestimento a turno; la prima che le monete pagano
+  const altri = [];
+  for (let i = 0; i < Math.max(BELLI.length, TRAV_NUOVI.length); i++) {
+    const b = BELLI[i], t = TRAV_NUOVI[i];
+    if (b && !NEG.belli[b.k]) altri.push({ id: 'bello-' + b.k, prezzo: b.prezzo, testo: b.uno });
+    if (t && !NEG.trav.includes(t.id)) altri.push({ id: 'trav-' + t.id, prezzo: t.prezzo, testo: EN ? t.unoEn : t.uno });
+  }
+  return altri.find(c => NEG.monete >= c.prezzo) || altri[0] || null;
 }
 const PIU_GRANDI = EN ? { gate: 'bigger, faster gates', pompa: 'bigger, faster fuel pumps', officina: 'bigger, faster workshops', lavaggio: 'bigger, faster washes' }
   : { gate: 'gate più grandi e più veloci', pompa: 'pompe più grandi e più veloci', officina: 'officine più grandi e più veloci', lavaggio: 'lavaggi più grandi e più veloci' };
@@ -2336,13 +2518,14 @@ function fineGiornata() {
   G.esito = { timbri, premio, premioG, tot };
   mostraFine(true);
 }
-// il premio arriva con il «ka-ching» della cassa e una moneta nel salvadanaio per ogni giornata (al massimo 9),
-// mentre il numero sulla scheda sale da 0 al premio
+// il premio arriva con il «ka-ching» della cassa e poi l'applauso (scelta B, 25/12 a tarda sera; prima c'era
+// una moneta nel salvadanaio per ogni giornata): l'applauso è più forte nelle giornate più avanti; intanto il numero sulla
+// scheda sale da 0 al premio, più lento nelle giornate più avanti
 function suonaPremio(premioG) {
-  const n = Math.min(G.giorno, 9), passo = 0.16, dur = 0.75 + n * passo;
-  Promise.all([SUONI.carica('cassa'), SUONI.carica('moneta')]).then(() => {
+  const n = Math.min(G.giorno, 9), dur = 0.9 + n * 0.16;
+  Promise.all([SUONI.carica('cassa'), SUONI.carica('applauso')]).then(() => {
     SUONI.suona('cassa');   // suona() sveglia anche l'audio, se il telefono l'ha messo a dormire
-    for (let i = 0; i < n; i++) SUONI.suonaFile('moneta', { rit: 0.75 + i * passo, rate: 0.9 + casoV() * 0.25, vol: 0.75 });
+    SUONI.suonaFile('applauso', { rit: 0.6, vol: 0.45 + 0.06 * n });
   });
   const el = document.getElementById('premio-n'); if (!el) return;
   const t0 = performance.now();
@@ -2376,28 +2559,38 @@ function sceltaTipo(cfg) {   // il primo aereo della giornata è il personaggio 
 /* ---------------- il negozio: si spendono le monete, in ogni momento ---------------- */
 const MONETA = '<svg class="moneta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M12 7.2v9.6M9.4 9.6h4.1a1.6 1.6 0 0 1 0 3.2h-3a1.6 1.6 0 0 0 0 3.2h4.1" stroke="#9a6608" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
 const ICONA_MERCE = { gate: ICONE.scendi, pompa: ICONE.pieno, officina: ICONE.officina, lavaggio: ICONE.lavaggio, sosta: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill="none" stroke="#2b2a28" stroke-width="2"/><path d="M10 16.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" stroke="#2b2a28" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>', sala: '<svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v11.5" stroke="#2b2a28" stroke-width="2" fill="none" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.8" ry="2.2" fill="#2b2a28"/><ellipse cx="16.6" cy="15.1" rx="2.8" ry="2.2" fill="#2b2a28"/></svg>' };
+const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="#2b2a28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICONA_BELLI = {
+  aiuole: SVG('<path d="M12 12.5V21M12 18c-2.6 0-4.2-1.4-4.7-3.4 2.6 0 4.2 1.4 4.7 3.4z"/><circle cx="12" cy="7.6" r="1.6" fill="#2b2a28"/><circle cx="12" cy="4.2" r="1.7"/><circle cx="15.3" cy="6.6" r="1.7"/><circle cx="14" cy="10.4" r="1.7"/><circle cx="10" cy="10.4" r="1.7"/><circle cx="8.7" cy="6.6" r="1.7"/>'),
+  bandiere: SVG('<path d="M6 21.5V3"/><path d="M6 4.5c3-1.6 5.5 1.4 8.5 0s4-1 4-1V12s-1-.4-4 1-5.5-1.6-8.5 0z"/>'),
+  gelateria: SVG('<circle cx="12" cy="7.6" r="4.1"/><path d="M8 11.2L12 21.5l4-10.3"/><path d="M9.6 14.2l3.6 2.2M10.7 17.3l2.4-1.6" stroke-width="1.4"/>'),
+  fontana: SVG('<path d="M3.5 16.5h17l-1.5 4h-14z"/><path d="M12 16.5V9M12 9c-2-3.5-5-4-7 0M12 9c2-3.5 5-4 7 0M12 9V4M5 12v1.6M19 12v1.6"/>'),
+  lucine: SVG('<path d="M12 3.2a5.6 5.6 0 0 0-3.3 10.1c.6.5.9 1.1.9 1.8v1.3h4.8v-1.3c0-.7.3-1.3.9-1.8A5.6 5.6 0 0 0 12 3.2z"/><path d="M9.8 19.3h4.4M10.6 21.6h2.8"/><path d="M3.2 9.2h1.6M19.2 9.2h1.6M5.2 3.6l1.1 1.1M18.8 3.6l-1.1 1.1" stroke-width="1.6"/>')
+
+};
+const ICONA_TRAV = {
+  natale: SVG('<path d="M5 17c1-6 4-11 9-11 3 0 5 3 5.5 6"/><circle cx="19.5" cy="14.5" r="1.9" fill="#2b2a28"/><rect x="3.5" y="16.5" width="14" height="4" rx="2"/>'),
+  pirata: SVG('<circle cx="12" cy="13" r="8"/><path d="M4.6 9.6L19 7" stroke-width="1.6"/><ellipse cx="9" cy="11.6" rx="2.6" ry="2.2" fill="#2b2a28"/><circle cx="15.3" cy="11.4" r="1.2" fill="#2b2a28" stroke="none"/><path d="M9 16.5c2 1.5 4.5 1.5 6.5 0" stroke-width="1.8"/>'),
+  cuoco: SVG('<path d="M7 14.5a4 4 0 0 1-.6-7.9 5.5 5.5 0 0 1 11.2 0A4 4 0 0 1 17 14.5z"/><rect x="7" y="14.5" width="10" height="5.5" rx="1"/>'),
+  mago: SVG('<path d="M12.5 2.5L7 18h10.5z"/><path d="M3.5 18.5h17" stroke-width="2.2"/><path d="M12 9.2l.9 1.9 2 .2-1.5 1.3.5 2-1.9-1-1.8 1 .4-2-1.5-1.3 2-.2z" fill="#2b2a28" stroke="none"/>'),
+  vichingo: SVG('<path d="M6 16a6 6 0 0 1 12 0z"/><path d="M5 16h14" stroke-width="2.4"/><path d="M7 12.5C4 12 2.5 9 3 5.5c1 2.5 3 3.5 5 4M17 12.5c3-.5 4.5-3.5 4-7-1 2.5-3 3.5-5 4" stroke-width="1.8"/>'),
+  esploratrice: SVG('<path d="M6.5 14.5a5.5 5.5 0 0 1 11 0"/><path d="M2.5 15.5c3 2 16 2 19 0"/><path d="M12 9V7.5"/><path d="M6.8 13h10.4" stroke-width="1.4"/>')
+};
 // prima il numero (un posto in più alla volta, fino al massimo), poi ogni acquisto ingrandisce gli edifici e li rende più veloci
 function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cambiato = è cambiato qualcosa da costruire
-  const prima = JSON.stringify([NEG.livelli, NEG.extra]);
+  const stato = () => JSON.stringify([NEG.livelli, NEG.extra, NEG.belli]), prima = stato();   // (gli abbellimenti si costruiscono; i travestimenti no)
+  let appena = null;   // il travestimento comprato adesso
   G.flash = 0;   // l'avviso del negozio, se c'era, ha fatto il suo lavoro
   carta(tr('Negozio', 'Shop'), [], [[tr('Fatto', 'Done'), () => {
     const c = invitoPossibile(); if (c) INVITO.visto = INVITO.detto = c.id;   // l'ha visto: il sacchetto smette di pulsare
-    invitoNegozio(); poi(prima !== JSON.stringify([NEG.livelli, NEG.extra]));
+    invitoNegozio(); poi(prima !== stato());
   }]], 'negozio');
   const corpo = $('g-corpo');
   const disegna = () => {
     corpo.innerHTML = `<p class="borsa">${MONETA} <b>${NEG.monete}</b> ${tr('monete in tasca', 'coins in your pocket')}</p>`;
-    for (const m of MERCE) {
-      const l = NEG.livelli[m.k], conta = m.k in MAX_POSTI, q = conta ? quanti(m.k) : 0, mx = conta ? MAX_POSTI[m.k] : 0;
-      let cosa, prezzo = 0, fermo = '', fai = null;
-      if (conta && !q) { cosa = tr('arriva con la giornata 5', 'arrives on day 5'); fermo = tr('Più avanti', 'Later'); }
-      else if (conta && q < mx) { prezzo = m.piu[Math.min(NEG.extra[m.k] || 0, m.piu.length - 1)]; cosa = tr(`Ora ${q} su ${mx}: `, `Now ${q} of ${mx}: `) + m.uno; fai = () => { NEG.extra[m.k] = (NEG.extra[m.k] || 0) + 1; }; }
-      else if (l < m.max) { prezzo = m.prezzi[l + 1]; cosa = m.max > 1 ? tr(`Livello ${l + 1}: `, `Level ${l + 1}: `) + m.cosa + (l + 1 === 2 ? tr(', 1,5 volte più veloce', ', 1.5 times faster') : tr(', il doppio più veloce', ', twice as fast')) : m.cosa; fai = () => { NEG.livelli[m.k] = l + 1; }; }
-      else { cosa = m.cosa; fermo = m.max > 1 || conta ? tr('Al massimo', 'Maxed out') : tr('Già comprata', 'Bought'); }
-      const posti = conta ? '<span class="posti">' + Array.from({ length: mx }, (_, i) => `<i class="${i < q ? 'si' : ''}"></i>`).join('') + '</span>' : '';
-      const pallini = m.max > 1 ? '<span class="pallini">' + Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'si' : ''}"></i>`).join('') + '</span>' : '';
-      const riga = document.createElement('div'); riga.className = 'merce';
-      riga.innerHTML = `<span class="ico">${ICONA_MERCE[m.k]}</span><div class="m-testo"><b>${m.nome}</b>${posti}${pallini}<small>${cosa}</small></div>`;
+    const riga = (ico, titolo, cosa, prezzo, fermo, fai) => {
+      const r = document.createElement('div'); r.className = 'merce';
+      r.innerHTML = `<span class="ico">${ico}</span><div class="m-testo">${titolo}<small>${cosa}</small></div>`;
       const b = document.createElement('button');
       b.innerHTML = fermo || `${MONETA} ${prezzo}`;
       b.disabled = !!fermo || NEG.monete < prezzo;
@@ -2407,10 +2600,28 @@ function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cam
         SUONI.sblocca(); SUONI.suona('v:evviva', { rate: 1.15, vol: 0.8 });
         disegna();
       });
-      riga.appendChild(b); corpo.appendChild(riga);
+      r.appendChild(b); corpo.appendChild(r);
+    };
+    for (const m of MERCE) {
+      const l = NEG.livelli[m.k], conta = m.k in MAX_POSTI, q = conta ? quanti(m.k) : 0, mx = conta ? MAX_POSTI[m.k] : 0;
+      let cosa, prezzo = 0, fermo = '', fai = null;
+      if (conta && !q) { cosa = tr('arriva con la giornata 5', 'arrives on day 5'); fermo = tr('Più avanti', 'Later'); }
+      else if (conta && q < mx) { prezzo = m.piu[Math.min(NEG.extra[m.k] || 0, m.piu.length - 1)]; cosa = tr(`Ora ${q} su ${mx}: `, `Now ${q} of ${mx}: `) + m.uno; fai = () => { NEG.extra[m.k] = (NEG.extra[m.k] || 0) + 1; }; }
+      else if (l < m.max) { prezzo = m.prezzi[l + 1]; cosa = m.max > 1 ? tr(`Livello ${l + 1}: `, `Level ${l + 1}: `) + m.cosa + (l + 1 === 2 ? tr(', 1,5 volte più veloce', ', 1.5 times faster') : tr(', il doppio più veloce', ', twice as fast')) : m.cosa; fai = () => { NEG.livelli[m.k] = l + 1; }; }
+      else { cosa = m.cosa; fermo = m.max > 1 || conta ? tr('Al massimo', 'Maxed out') : tr('Già comprata', 'Bought'); }
+      const posti = conta ? '<span class="posti">' + Array.from({ length: mx }, (_, i) => `<i class="${i < q ? 'si' : ''}"></i>`).join('') + '</span>' : '';
+      const pallini = m.max > 1 ? '<span class="pallini">' + Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'si' : ''}"></i>`).join('') + '</span>' : '';
+      riga(ICONA_MERCE[m.k], `<b>${m.nome}</b>${posti}${pallini}`, cosa, prezzo, fermo, fai);
     }
     corpo.insertAdjacentHTML('beforeend', '<p class="piccolo">' + tr(`I quadratini sono quanti posti ci sono, i pallini quanto sono grandi e veloci. Prima si compra il numero (fino a ${MAX_POSTI.gate} per tipo: gate, pompe, officine, lavaggi e piazzole di sosta), poi ogni acquisto ingrandisce gli edifici di quel tipo e li rende più veloci (le piazzole restano come sono). Quello che compri arriva subito, anche a metà giornata. Le monete: una per ogni passeggero e ogni pacco, più ${PREMIO_TIMBRO} per ogni timbro a fine giornata.`,
       `The squares show how many there are, the dots how big and fast they are. First you buy the number (up to ${MAX_POSTI.gate} of each: gates, fuel pumps, workshops, washes and parking spots), then every purchase makes the buildings of that kind bigger and faster (parking spots stay as they are). What you buy arrives at once, even in the middle of a day. Coins: one for every passenger and every parcel, plus ${PREMIO_TIMBRO} for every stamp at the end of the day.`) + '</p>');
+    // (25/12, a tarda sera) per le monete che avanzano: gli abbellimenti e i travestimenti da collezione
+    corpo.insertAdjacentHTML('beforeend', `<h3 class="sezione">${tr('Abbellimenti', 'Decorations')}</h3><p class="piccolo">${tr('Solo per bellezza: non cambiano la partita. Si comprano una volta e restano.', "Just for looks: they don't change the game. You buy them once and they stay.")}</p>`);
+    for (const b of BELLI) riga(ICONA_BELLI[b.k], `<b>${b.nome}</b>`, b.cosa, b.prezzo, NEG.belli[b.k] ? b.fatto : '', () => { NEG.belli[b.k] = true; });
+    corpo.insertAdjacentHTML('beforeend', `<h3 class="sezione">${tr('Travestimenti nuovi', 'New costumes')}</h3><p class="piccolo">${tr("Gli aeroplanini arrivano travestiti a caso: quelli che compri si aggiungono agli altri, e il primo aereo dopo l'acquisto arriva vestito così.", 'The little planes arrive in random costumes: the ones you buy join the others, and the first plane after you buy one arrives wearing it.')}</p>`);
+    for (const t of TRAV_NUOVI) riga(ICONA_TRAV[t.id], `<b>${EN ? t.nomeEn : t.nome}</b>`,
+      (EN ? t.dettoEn : t.detto) + (appena === t.id ? tr(' · <b>il prossimo aereo arriva vestito così</b>', ' · <b>the next plane arrives wearing it</b>') : ''),
+      t.prezzo, NEG.trav.includes(t.id) ? tr('Già tuo', 'Owned') : '', () => { NEG.trav.push(t.id); TRAV_NUOVO = appena = t.id; });
   };
   disegna();
 }
@@ -2450,6 +2661,7 @@ function apriImpostazioni() {
 function ricominciaDaCapo() {
   for (const k of [SALVA, NEGOZIO, PARTITA]) try { localStorage.removeItem(k); } catch (e) { }
   NEG.monete = 0; Object.assign(NEG.livelli, { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0 }); for (const k in NEG.extra) NEG.extra[k] = 0;
+  for (const k in NEG.belli) delete NEG.belli[k]; NEG.trav.length = 0; TRAV_NUOVO = null;
   $('giorno').hidden = true; G.pausa = false;
   iniziaGiornata(1);
 }
@@ -2580,7 +2792,7 @@ function giro(ora) {
   if ((traSalva -= dtReale) <= 0) { traSalva = 4; if (!G.pausa) salvaPartita(); }   // si salva da sola ogni 4 secondi di gioco
   for (const a of [...G.aerei]) a.aggiorna(dt);
   aggiornaGocce(dt); aggiornaLavaggi(dt); aggiornaTraffico(dt);
-  if (!VETRINA) { aggiornaImbarchi(dt); aggiornaPedoni(dt); aggiornaFolla(dt); aggiornaParcheggio(dt); aggiornaOfficine(dt); }
+  if (!VETRINA) { aggiornaImbarchi(dt); aggiornaPedoni(dt); aggiornaFolla(dt); aggiornaParcheggio(dt); aggiornaOfficine(dt); aggiornaBelli(dt); }
 
   // posti che si accendono quando un aeroplanino è scelto: luce e bollino che pulsa sulla prossima tappa
   // (in cielo, finché non ha la pista, solo le piste); gli altri posti dove può andare al posto di una tappa hanno un bollino fermo
