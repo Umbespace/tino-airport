@@ -87,7 +87,7 @@ const nuvole = [];
 
 /* ---------------- le giornate: gli aerei aumentano piano piano, l'aeroporto cresce ----------------
    piste, gate, pompe, officine, lavaggi, soste: quanti ce ne sono · tipi: chi può arrivare
-   (dal 26/12 gate, pompe, officine e piazzole di sosta restano uno: quelli in più si comprano e basta, per non confondere;
+   (dal 25/12 sera gate, pompe, officine e piazzole di sosta restano uno: quelli in più si comprano e basta, per non confondere;
    da soli arrivano ancora la seconda pista e, con la giornata 5, il primo lavaggio, che è un servizio nuovo)
    aerei: quanti ne arrivano in tutto · insieme: quanti al massimo nello stesso momento · ogni: secondi fra un arrivo e l'altro */
 const GIORNATE = [null,
@@ -119,7 +119,7 @@ function salvaNegozio() { if (TEST) return; try { localStorage.setItem(NEGOZIO, 
 // cosa si compra (regola del 25/12 pomeriggio): per gate, pompe, officine e lavaggi prima il NUMERO, uno in più alla volta, fino al
 // massimo (MAX_POSTI); arrivati al massimo, ogni acquisto ingrandisce gli edifici di quel tipo e li rende più veloci (livelli 2 e 3:
 // VELOCITA ×1,5 e ×2; vedi costruisci). La sala d'attesa con la musica si compra una volta. Il negozio si apre in ogni momento.
-// (26/12: fino a 3 anche officine, lavaggi e piazzole di sosta; più posti, più largo l'aeroporto: e sul telefono più piccolo)
+// (25/12 sera: fino a 3 anche officine, lavaggi e piazzole di sosta; più posti, più largo l'aeroporto: e sul telefono più piccolo)
 const MAX_POSTI = { gate: 3, pompa: 3, officina: 3, lavaggio: 3, sosta: 3 };
 const CFG_DI = { gate: 'gate', pompa: 'pompe', officina: 'officine', lavaggio: 'lavaggi', sosta: 'soste' };
 const MERCE = [
@@ -137,7 +137,7 @@ const MERCE = [
 ];
 // quanti posti di un tipo ci sono in una giornata: uno più quelli comprati, fino al massimo (il lavaggio arriva con la giornata 5)
 function quanti(k, n = G.giorno) { const base = giornata(n)[CFG_DI[k]] || 0; return base ? Math.min(MAX_POSTI[k], base + (NEG.extra[k] || 0)) : 0; }
-// 26/12: chi aveva già un aeroporto cresciuto da solo (prima gate, pompe, officine e la seconda piazzola arrivavano con le
+// 25/12 sera: chi aveva già un aeroporto cresciuto da solo (prima gate, pompe, officine e la seconda piazzola arrivavano con le
 // giornate) se li ritrova come comprati, così non sparisce niente; si fa una volta sola (NEG.v: 2 gate, pompe e officine; 3 piazzole)
 if ((NEG.v | 0) < 3) {
   let d = 1;
@@ -165,6 +165,10 @@ const PASSO = 7.2, ZS = -2.3, ZT = 3, ZS2 = 8.3, PZ = 13.5, PZ2 = 19.1;   // fra
 const BISOGNI = { gate: ['scendi', 'sali'], pompa: ['pieno'], officina: ['officina'], lavaggio: ['lavaggio'], sosta: [] };
 const SPAZZOLE = {};   // le spazzole di ogni lavaggio, che girano mentre lava
 // dove si va (riempiti da costruisci): i punti a terra e le strade, i posti, chi li occupa
+// (25/12 sera) le tre file, col telefono in verticale: officine, pompe, piazzole e piste scendono di DZ3 e fra le officine e le
+// pompe passa una seconda via di rullaggio, in ZT + DZ3. VIE: le vie di rullaggio dell'aeroporto di adesso (la z di ognuna)
+const DZ3 = 17.8;
+let TRE = false, VIE = [ZT];
 const NODI = {}, ARCHI = [], STAZ = {}, OCC = {}, BERSAGLI = {}, RUNWAY = {}, PISTE = [], PASSERELLE = [];
 const PUNTI_TERRA = [], PUNTI_CIELO = [], ALTI = [];   // ALTI: le cime degli edifici, che devono restare sotto la barra
 const CENTRO = V(0, 5.0, -6), W_CERCHIO = 3.0 / 5.4;
@@ -368,6 +372,17 @@ function bersaglio(nome, x, z, luceGeo, hitGeo, hitPos) {
 }
 function tocco(nome, geo, pos) { const hit = new THREE.Mesh(geo, INVISIBILE); hit.position.copy(pos); hit.userData.bersaglio = nome; AERO.add(hit); PICK.push(hit); }
 
+// (25/12 sera) l'aeroporto su tre file: a nord i gate e i lavaggi, in mezzo le officine, a sud le pompe e le piazzole.
+// Si sceglie quando, sullo schermo di adesso (il telefono in verticale), fa vedere l'aeroporto almeno il 15% più grande;
+// solo se la fila nord ha almeno 4 posti, cioè quando l'aeroporto comincia a diventare largo
+function treFile(cfg) {
+  if (VETRINA || !cfg.officine) return false;
+  const n = cfg.gate + cfg.officine + (cfg.lavaggi || 0), s = cfg.pompe + cfg.soste; if (n < 4) return false;
+  const w = window.innerWidth, h = window.innerHeight, piste = cfg.piste > 1 ? 23.8 : 15.8, fondo = (cfg.piste > 1 ? PZ2 : PZ) + 15;
+  const larga = k => (Math.max(1, k) - 0.5) * PASSO + piste + 4;   // le piazzole, le piste che sporgono, un po' di margine
+  const scala = (L, F) => Math.min(w / L, h * 0.7 / (0.72 * F + 4));
+  return scala(larga(Math.max(cfg.gate + (cfg.lavaggi || 0), cfg.officine, s)), fondo + DZ3) > 1.15 * scala(larga(Math.max(n, s)), fondo);
+}
 function costruisci(L) {
   // via quello di prima
   AERO.clear();
@@ -377,21 +392,26 @@ function costruisci(L) {
   sgomberaPedoni(); for (const k in OFFICINE) delete OFFICINE[k]; TERM = null; PARCHEGGIO = null; FOLLA.verso = 0;
   for (let i = PICK.length - 1; i >= 0; i--) if (PICK[i].userData.bersaglio) PICK.splice(i, 1);
   const cfg = conAcquisti(L);
+  TRE = treFile(cfg); const D = TRE ? DZ3 : 0, ZB = ZT + D; VIE = TRE ? [ZT, ZB] : [ZT];
+  V_TAXI = TRE ? 3.95 : 3.3;   // su tre file i giri da una fila all'altra sono più lunghi: si rulla un po' più svelti
+  sole.position.set(-14, 30, 16 + D / 2); sole.target.position.set(0, 0, -3 + D / 2);   // il sole segue il centro dell'aeroporto
 
   // le piazzole su due file, ai due lati della via di rullaggio:
   // a nord, davanti al terminal, i gate e le officine; a sud, verso le piste, le pompe e le piazzole di sosta (sfalsate di mezzo passo)
-  const nord = [], sud = [];
-  for (const [tipo, n, fila, z] of [['gate', cfg.gate, nord, ZS], ['officina', cfg.officine, nord, ZS], ['lavaggio', cfg.lavaggi || 0, nord, ZS], ['pompa', cfg.pompe, sud, ZS2], ['sosta', cfg.soste, sud, ZS2]])
-    for (let i = 1; i <= n; i++) fila.push({ tipo, n: i, id: tipo + i, quanti: n, z });
-  const sfasa = (nord.length - sud.length) % 2 === 0 ? PASSO / 2 : 0;
-  nord.forEach((s, i) => { s.x = (i - (nord.length - 1) / 2) * PASSO; });
+  // (25/12 sera) su tre file le officine scendono in mezzo, con la porta verso la seconda via; pompe e piazzole stanno a sud di quella.
+  // zv: la via di rullaggio da cui si entra nella piazzola
+  const nord = [], mezzo = [], sud = [];
+  for (const [tipo, n, fila, z] of [['gate', cfg.gate, nord, ZS], ['officina', cfg.officine, TRE ? mezzo : nord, ZS + D], ['lavaggio', cfg.lavaggi || 0, nord, ZS], ['pompa', cfg.pompe, sud, ZS2 + D], ['sosta', cfg.soste, sud, ZS2 + D]])
+    for (let i = 1; i <= n; i++) fila.push({ tipo, n: i, id: tipo + i, quanti: n, z, zv: z === ZS ? ZT : ZB });
+  const dirimpetto = TRE ? mezzo : nord, sfasa = (dirimpetto.length - sud.length) % 2 === 0 ? PASSO / 2 : 0;   // la fila dall'altra parte della via
+  for (const f of [nord, mezzo]) f.forEach((s, i) => { s.x = (i - (f.length - 1) / 2) * PASSO; });
   sud.forEach((s, i) => { s.x = (i - (sud.length - 1) / 2) * PASSO + sfasa; });
-  const lista = [...nord, ...sud];
+  const lista = [...nord, ...mezzo, ...sud];
   const xa = Math.min(...lista.map(s => s.x)), xb = Math.max(...lista.map(s => s.x));
 
   // le piste: la seconda più a sud e più lunga, con i raccordi che girano attorno alla prima
-  const piste = [{ k: 1, z: PZ, xh: xa - 6.5, xe: xb + 5.5 }];
-  if (cfg.piste > 1) piste.push({ k: 2, z: PZ2, xh: xa - 10.5, xe: xb + 9.5 });
+  const piste = [{ k: 1, z: PZ + D, xh: xa - 6.5, xe: xb + 5.5 }];
+  if (cfg.piste > 1) piste.push({ k: 2, z: PZ2 + D, xh: xa - 10.5, xe: xb + 9.5 });
   for (const p of piste) {
     p.id = 'pista' + p.k; p.x0 = p.xh - 1.9; p.x1 = p.xe + 1.9; p.via = null; RUNWAY[p.id] = p; PISTE.push(p.id); OCC[p.id] = null;
     const lun = p.x1 - p.x0, cx = (p.x0 + p.x1) / 2;
@@ -409,30 +429,35 @@ function costruisci(L) {
     taxi(p.xh, ZT, p.xh, p.z - 1.6); taxi(p.xe, ZT, p.xe, p.z - 1.6);
     NODI['T' + p.k] = [p.xh, ZT]; NODI['H' + p.k] = [p.xh, p.z - 2.5];   // raccordo e attesa per decollare
     NODI['U' + p.k] = [p.xe, ZT]; NODI['R' + p.k] = [p.xe, p.z];         // uscita: fine della pista
-    ARCHI.push(['T' + p.k, 'H' + p.k], ['U' + p.k, 'R' + p.k]);
+    if (TRE) {   // (25/12 sera) i raccordi attraversano la seconda via: verso sud si scende solo a ovest, verso nord si sale solo a est
+      NODI['W' + p.k] = [p.xh, ZB]; NODI['E' + p.k] = [p.xe, ZB];   // (il terzo elemento: si percorre solo in quel verso)
+      ARCHI.push(['T' + p.k, 'W' + p.k, 1], ['W' + p.k, 'H' + p.k], ['R' + p.k, 'E' + p.k], ['E' + p.k, 'U' + p.k, 1]);
+    } else ARCHI.push(['T' + p.k, 'H' + p.k], ['U' + p.k, 'R' + p.k]);
     bersaglio(p.id, cx, p.z, new THREE.PlaneGeometry(lun - 1.5, 3.3), new THREE.BoxGeometry(lun, 1, 4.4), V(cx, 0.5, p.z));
   }
   const pUlt = piste[piste.length - 1], X0 = Math.min(...piste.map(p => p.x0)), X1 = Math.max(...piste.map(p => p.x1));
 
   // la via lunga e il piazzale
-  taxi(pUlt.xh, ZT, pUlt.xe, ZT);
-  for (const [f, z, dz] of [[nord, ZS, -0.2], [sud, ZS2, 0.2]]) if (f.length) {
+  for (const zv of VIE) taxi(pUlt.xh, zv, pUlt.xe, zv);
+  for (const [f, z, dz] of [[nord, ZS, -0.2], [mezzo, ZS + D, -0.2], [sud, ZS2 + D, 0.2]]) if (f.length) {
     const x0 = Math.min(...f.map(s => s.x)), x1 = Math.max(...f.map(s => s.x));
     box(x1 - x0 + 6.8, 0.03, 4.2, C.piazzale, { x: (x0 + x1) / 2, y: 0.015, z: z + dz, ombra: false });
   }
   for (const s of lista) {
-    const v = Math.sign(s.z - ZT);   // -1 a nord, +1 a sud
-    NODI['J' + s.id] = [s.x, ZT]; NODI[s.id] = [s.x, s.z]; ARCHI.push(['J' + s.id, s.id]);
-    STAZ[s.id] = { tipo: s.tipo, n: s.n, quanti: s.quanti, nodo: s.id, x: s.x, z: s.z, bisogni: BISOGNI[s.tipo], livello: NEG.livelli[s.tipo] || 1, tx: s.x - 1.95, tz: s.z + 0.55 };   // (tx, tz: dove punta il segnalino, sul bordo della piazzola: l'aereo fermo non lo copre)
+    const v = Math.sign(s.z - s.zv);   // -1 a nord della sua via, +1 a sud
+    NODI['J' + s.id] = [s.x, s.zv]; NODI[s.id] = [s.x, s.z]; ARCHI.push(['J' + s.id, s.id]);
+    STAZ[s.id] = { tipo: s.tipo, n: s.n, quanti: s.quanti, nodo: s.id, x: s.x, z: s.z, zv: s.zv, bisogni: BISOGNI[s.tipo], livello: NEG.livelli[s.tipo] || 1, tx: s.x - 1.95, tz: s.z + 0.55 };   // (tx, tz: dove punta il segnalino, sul bordo della piazzola: l'aereo fermo non lo copre)
     OCC[s.id] = null;
-    taxi(s.x, ZT, s.x, s.z - v * 1.7);
+    taxi(s.x, s.zv, s.x, s.z - v * 1.7);
     const r = am(new THREE.RingGeometry(1.55, 1.7, 48), s.tipo === 'sosta' ? C.sosta : C.giallo, { x: s.x, y: 0.05, z: s.z, ombra: false }); r.rotation.x = -Math.PI / 2;
     box(0.08, 0.012, 3.2, C.giallo, { x: s.x, y: 0.047, z: s.z - v * 1.6, ombra: false });
     bersaglio(s.id, s.x, s.z, new THREE.CircleGeometry(1.85, 40), new THREE.CylinderGeometry(2.4, 2.4, 3, 16), V(s.x, 1.5, s.z));
   }
   // la via lunga: tutti i raccordi in fila
-  const fila = Object.keys(NODI).filter(n => NODI[n][1] === ZT).sort((a, b) => NODI[a][0] - NODI[b][0]);
-  for (let i = 0; i < fila.length - 1; i++) ARCHI.push([fila[i], fila[i + 1]]);
+  for (const zv of VIE) {
+    const fila = Object.keys(NODI).filter(n => NODI[n][1] === zv).sort((a, b) => NODI[a][0] - NODI[b][0]);
+    for (let i = 0; i < fila.length - 1; i++) ARCHI.push([fila[i], fila[i + 1]]);
+  }
 
   // gli edifici, dietro le piazzole
   const gates = lista.filter(s => s.tipo === 'gate');
@@ -514,24 +539,24 @@ function costruisci(L) {
       if (s.quanti > 1) cartello(s.n, px, lp >= 3 ? 2.4 : 1.55, pz, 0.86);   // il numero sopra il distributore (al livello 3 sulla pensilina)
       tocco(s.id, new THREE.BoxGeometry(lp >= 2 ? 2.4 : 1.4, lp >= 3 ? 2.1 : 1.6, 1.6), V(px + (lp >= 2 ? 0.5 : 0), 0.8, pz));
     } else if (s.tipo === 'officina') {   // un hangar ad arco aperto verso il piazzale
-      const lo = NEG.livelli.officina || 1, R = [2.2, 2.5, 2.8][lo - 1], LN = [3.8, 4.2, 4.6][lo - 1], zc = -5.7 - LN / 2;   // la porta resta dov'è, cresce all'indietro
+      const oz = s.z - ZS, lo = NEG.livelli.officina || 1, R = [2.2, 2.5, 2.8][lo - 1], LN = [3.8, 4.2, 4.6][lo - 1], zc = oz - 5.7 - LN / 2;   // la porta resta dov'è, cresce all'indietro
       const g = new THREE.CylinderGeometry(R, R, LN, 28, 1, true, Math.PI / 2, Math.PI); g.rotateX(Math.PI / 2);
       const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: C.officina, side: THREE.DoubleSide }));
       m.position.set(x, 0, zc); m.castShadow = true; m.receiveShadow = true; AERO.add(m);
       am(new THREE.CircleGeometry(R, 24, 0, Math.PI), new THREE.MeshLambertMaterial({ color: C.officinaScuro, side: THREE.DoubleSide }), { x, y: 0, z: zc - LN / 2 + 0.05 });
       box(R * 2 - 0.1, 0.02, LN, C.pavimento, { x, y: 0.035, z: zc, ombra: false });
-      const arco = am(new THREE.TorusGeometry(R, 0.09, 8, 28, Math.PI), C.officinaScuro, { x, y: 0, z: -5.72 });
+      const arco = am(new THREE.TorusGeometry(R, 0.09, 8, 28, Math.PI), C.officinaScuro, { x, y: 0, z: oz - 5.72 });
       if (lo >= 2) for (const dx of [-0.85, 0.85]) {   // i lucernari sul tetto
         const lu = box(0.55, 0.04, LN - 0.8, C.vetro, { x: x + dx, y: Math.sqrt(R * R - dx * dx) + 0.03, z: zc, ombra: false }); lu.rotation.z = -Math.asin(dx / R);
       }
       if (lo >= 3) {   // la gru gialla sopra la porta, col gancio, e due fari ai lati
-        box(R * 2 - 0.6, 0.16, 0.22, C.giallo, { x, y: R * 0.8, z: -5.95 });
-        cil(0.02, 0.02, 0.5, 6, C.scuro, { x: x + 0.5, y: R * 0.8 - 0.33, z: -5.95 });
-        box(0.18, 0.12, 0.12, C.scuro, { x: x + 0.5, y: R * 0.8 - 0.62, z: -5.95 });
-        for (const sx of [-1, 1]) { cil(0.04, 0.05, 2.9, 6, C.palo, { x: x + sx * (R + 0.35), y: 1.45, z: -5.9 }); box(0.34, 0.16, 0.22, C.luce, { x: x + sx * (R + 0.22), y: 2.95, z: -5.84 }); }
+        box(R * 2 - 0.6, 0.16, 0.22, C.giallo, { x, y: R * 0.8, z: oz - 5.95 });
+        cil(0.02, 0.02, 0.5, 6, C.scuro, { x: x + 0.5, y: R * 0.8 - 0.33, z: oz - 5.95 });
+        box(0.18, 0.12, 0.12, C.scuro, { x: x + 0.5, y: R * 0.8 - 0.62, z: oz - 5.95 });
+        for (const sx of [-1, 1]) { cil(0.04, 0.05, 2.9, 6, C.palo, { x: x + sx * (R + 0.35), y: 1.45, z: oz - 5.9 }); box(0.34, 0.16, 0.22, C.luce, { x: x + sx * (R + 0.22), y: 2.95, z: oz - 5.84 }); }
       }
-      if (s.quanti > 1) cartello(s.n, x + 1.15, R + 0.45, -5.6, 0.98);   // il numero accanto all'insegna
-      const ins = new THREE.Group(); ins.position.set(x, R + 0.45, -5.62); AERO.add(ins);   // insegna con la chiave inglese
+      if (s.quanti > 1) cartello(s.n, x + 1.15, R + 0.45, oz - 5.6, 0.98);   // il numero accanto all'insegna
+      const ins = new THREE.Group(); ins.position.set(x, R + 0.45, oz - 5.62); AERO.add(ins);   // insegna con la chiave inglese
       const disco = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 24), mat(C.bianco)); disco.rotation.x = Math.PI / 2; ins.add(disco);
       const manico = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.04), mat(C.scuro)); manico.position.set(-0.05, -0.06, 0.04); manico.rotation.z = 0.7; ins.add(manico);
       const testa = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.035, 6, 14, Math.PI * 1.5), mat(C.scuro)); testa.position.set(0.11, 0.13, 0.04); testa.rotation.z = -0.4; ins.add(testa);
@@ -613,10 +638,10 @@ function costruisci(L) {
   for (const p of piste) for (let k = 0; k <= 6; k++) { const x = p.x0 + (p.x1 - p.x0) * k / 6; PUNTI_TERRA.push(V(x, 0, p.z - 1.7), V(x, 0, p.z + 1.7)); }
   PUNTI_TERRA.push(V(xhMin - 0.6, 0, ZT - 0.6), V(xeMax + 0.6, 0, ZT - 0.6), V(xn0 - 5.4, 0, -9.4), V(xn1 + 3.6, 3.6, -9.7), V(xn1 + 3.6, 0, -5.4),
     V(X0 + 9.5, 1.9, pUlt.z + 3.6), ...ALTI);
-  for (const p of piste) PUNTI_CIELO.push(V(p.x0 - 1.9, 4.3, 2), V(p.x0 - 1.1, 2.6, p.z));
+  for (const p of piste) PUNTI_CIELO.push(V(p.x0 - 1.9, 4.3, 2 + D), V(p.x0 - 1.1, 2.6, p.z));
   PUNTI_CIELO.push(...puntiGiro());
   const ombra = Math.max(36, (X1 - X0) / 2 + 8);
-  Object.assign(sole.shadow.camera, { left: -ombra, right: ombra, top: 34, bottom: -34 }); sole.shadow.camera.updateProjectionMatrix();
+  Object.assign(sole.shadow.camera, { left: -ombra, right: ombra, top: 34 + D / 2, bottom: -34 - D / 2 }); sole.shadow.camera.updateProjectionMatrix();
 }
 // un punto a caso appena fuori dal bordo dello schermo, all'altezza del cielo: da lì arrivano gli aerei
 // (e lì se ne vanno gli arrabbiati); il bordo si sceglie in proporzione alla sua lunghezza, così i lati lunghi capitano più spesso
@@ -632,7 +657,7 @@ function strada(da, a) {
   while (true) {
     let u = null; for (const n in NODI) if (!fatti.has(n) && (u === null || dist[n] < dist[u])) u = n;
     if (u === null || dist[u] === Infinity || u === a) break; fatti.add(u);
-    for (const [p, q] of ARCHI) { const w = p === u ? q : q === u ? p : null; if (!w) continue;
+    for (const [p, q, uno] of ARCHI) { const w = p === u ? q : q === u && !uno ? p : null; if (!w) continue;
       const d = dist[u] + Math.hypot(NODI[u][0] - NODI[w][0], NODI[u][1] - NODI[w][1]);
       if (d < dist[w]) { dist[w] = d; prima[w] = u; } }
   }
@@ -960,7 +985,7 @@ function passeggeriAlGate(a, s, f) {
     s.valFatte++; pedone(stradaBagagli(a, st), { v: 2.2, tipo: a.tipo.merci ? 'pacco' : 'valigia', aereo: a, giu: true });
   }
 }
-// l'imbarco (rifatto il 26/12: con gli aerei grandi i passeggeri non facevano in tempo a salire): dal terminal escono subito,
+// l'imbarco (rifatto il 25/12 sera: con gli aerei grandi i passeggeri non facevano in tempo a salire): dal terminal escono subito,
 // uno dopo l'altro, le persone (a sinistra) e le valigie (a destra) e vanno all'aereo a passo svelto; camminano in una fila
 // accanto a quella di chi è appena sceso, così le due file non si mescolano e non serve aspettare. L'aereo parte solo quando
 // l'ultimo è a bordo (imbarcoFinito): con le ali larghe la strada è più lunga, quindi gli aerei grandi ci mettono di più.
@@ -1128,7 +1153,7 @@ function aggiornaOfficine(dt) {
     o.cassetta.visible = o.att > 0.55;
     o.m.forEach((m, i) => {
       m.g.visible = o.att > 0.02; if (!m.g.visible) return;
-      const casa = [o.x + (i ? 0.7 : -0.7), -6.3], lav = i ? [o.x + 1.05, o.z + 1.6] : [o.x - 1.35, o.z + 0.95];
+      const casa = [o.x + (i ? 0.7 : -0.7), o.z - 4.0], lav = i ? [o.x + 1.05, o.z + 1.6] : [o.x - 1.35, o.z + 0.95];
       m.g.position.set(casa[0] + (lav[0] - casa[0]) * s, cammina ? Math.abs(Math.sin(o.t * 11 + i)) * 0.05 : 0, casa[1] + (lav[1] - casa[1]) * s);
       const verso = lavora ? 1 : -1;
       m.g.rotation.y = cammina ? Math.atan2((lav[0] - casa[0]) * verso, (lav[1] - casa[1]) * verso) : (i ? -Math.PI / 2 : Math.PI / 2);
@@ -1233,7 +1258,7 @@ const G = { aerei: [], sel: null, partiti: 0, persi: 0, passeggeri: 0, pacchi: 0
 const tmpP = V(0, 0, 0), tmpD = V(0, 0, 0), tmpE = V(0, 0, 0), tmpF = V(0, 0, 0);
 // gate, pompa e officina si potranno ingrandire fino al livello 3: più livello, più svelti
 const VELOCITA = [0, 1, 1.5, 2];
-const V_TAXI = 3.3;   // velocità in rullaggio
+let V_TAXI = 3.3;   // velocità in rullaggio (su tre file un po' di più: costruisci)
 let NUMERO = 0;       // ogni aereo ha il suo numero: a parità, passa chi è arrivato prima
 // la pista: OCC[pista] = chi atterra (dall'avvicinamento fino a quando la lascia), RUNWAY[pista].via = chi sta decollando
 const liberaPerAtterrare = p => !OCC[p] && !RUNWAY[p].via;
@@ -1243,15 +1268,29 @@ function tempoAlTocco(o) {   // fra quanto tocca terra chi sta atterrando
 }
 // si può decollare se nessuno sta decollando e chi atterra è ancora lontano
 const liberaPerDecollare = p => !RUNWAY[p].via && (!OCC[p] || tempoAlTocco(OCC[p]) > 8);
-/* la via di rullaggio è una sola, come un binario: prima di partire si guarda il tratto che serve */
+/* la via di rullaggio è come un binario: prima di partire si guarda il tratto che serve.
+   (25/12 sera) Su tre file le vie sono due, e il tratto è fatto di pezzi: uno per ogni via che si percorre (z, da xa a xb).
+   Chi attraversa soltanto una via, scendendo o salendo per un raccordo, non la prenota: lì ci si mette in fila */
 function trattoDi(nodi, verso) {
-  const sulla = nodi.filter(n => NODI[n][1] === ZT); if (!sulla.length) return null;
-  const xa = NODI[sulla[0]][0], xb = NODI[sulla[sulla.length - 1]][0];
-  return { xa, xb, dir: Math.sign(xb - xa), via: false, chiesto: G.t, verso, sFine: Infinity };
+  const pezzi = pezziDi(nodi); if (!pezzi.length) return null;
+  return { pezzi, via: false, chiesto: G.t, verso, sFine: Infinity };
+}
+// i pezzi di via di un percorso; inizio = { x, z }: è già su quella via (cambia strada a metà), il primo pezzo parte da lì
+function pezziDi(nodi, inizio) {
+  const pezzi = [];
+  nodi.forEach((n, i) => {
+    const [x, z] = NODI[n]; if (!VIE.includes(z)) return;
+    const q = pezzi[pezzi.length - 1];
+    if (q && q.z === z && q.i === i - 1) { q.xb = x; q.nb = n; q.i = i; } else pezzi.push({ z, xa: x, xb: x, na: n, nb: n, i });
+  });
+  const primo = inizio && pezzi.length && pezzi[0].z === inizio.z ? pezzi[0] : null;
+  if (primo) primo.xa = inizio.x;
+  return pezzi.filter(q => q === primo || Math.abs(q.xb - q.xa) > 0.05)
+    .map(q => ({ z: q.z, xa: q.xa, xb: q.xb, na: q.na, nb: q.nb, dir: Math.abs(q.xb - q.xa) < 0.05 ? 0 : Math.sign(q.xb - q.xa), sIn: 0, sFine: Infinity, primo: q === primo }));
 }
 // la pazienza (1 = piena): cala piano mentre lavora o si muove, in fretta quando aspetta te, ancora di più se il posto
 // è occupato; in una piazzola di sosta cala più piano
-// (26/12) arrivo: chi arriva a un gate, a una pompa, in officina o al lavaggio già un po' spazientito ritrova un pochino di pazienza
+// (25/12 sera) arrivo: chi arriva a un gate, a una pompa, in officina o al lavaggio già un po' spazientito ritrova un pochino di pazienza
 const PAZ = { lavoro: 400, premio: 0.08, occupato: 1.6, sosta: 0.6, arrivo: 0.1 };
 
 function possibili(b) {   // cosa si può fare adesso, rispettando l'ordine
@@ -1371,18 +1410,40 @@ class Aereo {
   /* ---- il tratto di via di rullaggio: si parte solo se nessuno viene incontro ---- */
   chiediTratto(nodi, verso) {
     const t = this.tratto = trattoDi(nodi, verso); if (!t) return;
-    const n = nodi.filter(x => NODI[x][1] === ZT).pop();
-    t.sFine = this.p.vicino(punto(n)) + this.lung / 2 + 0.6;   // oltre questo punto ha lasciato la via
+    this.segna(t, this.p);
   }
-  intervallo() {   // il pezzo di via che gli serve ancora
-    const t = this.tratto, x = t.via ? clamp(this.m.position.x, Math.min(t.xa, t.xb), Math.max(t.xa, t.xb)) : t.xa;
-    return [Math.min(x, t.xb), Math.max(x, t.xb)];
+  // dove comincia e dove finisce ogni pezzo lungo il percorso: oltre sFine l'ha lasciato
+  segna(t, perc) {
+    for (const q of t.pezzi) { q.sIn = q.primo ? 0 : perc.vicino(punto(q.na)); q.sFine = perc.vicino(punto(q.nb)) + this.lung / 2 + 0.6; }
+    t.sFine = t.pezzi[t.pezzi.length - 1].sFine;
+  }
+  intervallo(q) {   // la parte del pezzo di via q che gli serve ancora (null se l'ha già lasciato)
+    const t = this.tratto, lo = Math.min(q.xa, q.xb), hi = Math.max(q.xa, q.xb);
+    if (!t.via) return [lo, hi];
+    const s = this.p.s; if (s > q.sFine) return null;
+    const x = s >= q.sIn ? clamp(this.m.position.x, lo, hi) : q.xa;
+    return [Math.min(x, q.xb), Math.max(x, q.xb)];
+  }
+  // questo aereo (col tratto t) e o si verrebbero incontro su un pezzo di via? (nello stesso verso si va in fila)
+  incontra(o, t = this.tratto) {
+    const M = 3.6;
+    for (const q of t.pezzi) {
+      const A = t === this.tratto ? this.intervallo(q) : [Math.min(q.xa, q.xb), Math.max(q.xa, q.xb)]; if (!A) continue;
+      for (const r of o.tratto.pezzi) {
+        if (r.z !== q.z || (r.dir === q.dir && q.dir)) continue;
+        const B = o.intervallo(r); if (B && A[0] < B[1] + M && B[0] < A[1] + M) return true;
+      }
+    }
+    return false;
   }
   // è fermo nella piazzola st? (e allora chi ci deve andare lo lascia uscire per primo)
-  inPiazzola(st) { const d = STAZ[st], p = this.m.position; return !!d && p.y < 0.3 && Math.abs(p.x - d.x) < 2.8 && (d.z < ZT ? p.z < ZT - 1.2 : p.z > ZT + 1.2); }
+  inPiazzola(st) {
+    const d = STAZ[st], p = this.m.position;
+    return !!d && p.y < 0.3 && Math.abs(p.x - d.x) < 2.8 && Math.abs(p.z - d.z) < 4.2 && (d.z < d.zv ? p.z < d.zv - 1.2 : p.z > d.zv + 1.2);
+  }
   // quante tappe gli mancano prima di decollare (0: ha finito e va verso la pista)
   restano() { return ORDINE.filter(x => this.b[x]).length; }
-  // l'ordine di partenza fra chi aspetta (26/12): prima chi è più vicino al decollo, cioè chi ha meno tappe da fare; a pari
+  // l'ordine di partenza fra chi aspetta (25/12 sera): prima chi è più vicino al decollo, cioè chi ha meno tappe da fare; a pari
   // tappe chi ha chiesto prima. Chi occupa la piazzola dove va un altro eredita il suo turno e passa davanti (una catena
   // così non chiude mai il cerchio: un posto si prenota solo quando è libero)
   turno(visti = new Set()) {
@@ -1402,17 +1463,14 @@ class Aereo {
     return r2 < r1 || (r2 === r1 && (c2 < c1 || (c2 === c1 && (p2 > p1 || (p2 === p1 && o.id < this.id)))));
   }
   puoPartire() {
-    const t = this.tratto, [a0, a1] = this.intervallo(), M = 3.6;
+    const t = this.tratto, q0 = t.pezzi[0];
     for (const o of G.aerei) {
       if (o === this || o.m.position.y > 0.3) continue;
       const ot = o.tratto, op = o.m.position;
       // qualcuno viene incontro sul tratto che serve (e tocca a lui): si aspetta
-      if (ot && (ot.dir !== t.dir || !t.dir)) {
-        const [b0, b1] = o.intervallo();
-        if (a0 < b1 + M && b0 < a1 + M && this.primaDi(o)) { this.motivo = 'incontro'; return false; }
-      }
+      if (ot && this.incontra(o) && this.primaDi(o)) { this.motivo = 'incontro'; return false; }
       // qualcuno sta passando proprio dove si entra nella via
-      if (ot && ot.via && Math.abs(op.z - ZT) < 1.2 && Math.abs(op.x - t.xa) < (this.lung + o.lung) / 2 + 2.5) { this.motivo = 'incrocio'; return false; }
+      if (ot && ot.via && Math.abs(op.z - q0.z) < 1.2 && Math.abs(op.x - q0.xa) < (this.lung + o.lung) / 2 + 2.5) { this.motivo = 'incrocio'; return false; }
       // la piazzola dove va è ancora sgombra?
       if (o.inPiazzola(t.verso)) { this.motivo = 'piazzola'; return false; }
     }
@@ -1557,10 +1615,10 @@ class Aereo {
     const avanti = r[k].n, dietro = r[k - 1].n || r[k - 1].dietro;
     let R2 = strada(avanti, P), inversione = false;
     if (R2.length > 1 && R2[1] === dietro) { R2 = strada(dietro, P); inversione = true; }   // il posto è alle sue spalle
-    const zt = R2.filter(n => NODI[n][1] === ZT), suVia = Math.abs(m.position.z - ZT) < 0.6;
-    if (!zt.length && !suVia) return;
-    const xa = suVia ? m.position.x : NODI[zt[0]][0], xb = zt.length ? NODI[zt[zt.length - 1]][0] : xa;
-    const t = { xa, xb, dir: Math.abs(xb - xa) < 0.05 ? 0 : Math.sign(xb - xa), via: true, chiesto: -1, verso: P, sFine: Infinity };
+    const zv = VIE.find(z => Math.abs(m.position.z - z) < 0.6);   // la via su cui si trova adesso, se è su una via
+    const pezzi = pezziDi(R2, zv === undefined ? null : { x: m.position.x, z: zv });
+    if (!pezzi.length) return;
+    const t = { pezzi, via: true, chiesto: -1, verso: P, sFine: Infinity };
     if (!this.viaLibera(t, P)) return;   // la via non è libera: prosegue e riprova fra un attimo
     const wps = [{ p: m.position.clone(), v: inversione ? 0.8 : clamp(this.p.vel(this.p.s), 0.8, V_TAXI) },
       ...R2.map((n, i) => ({ p: punto(n), v: i === R2.length - 1 ? 0.3 : V_TAXI, r: 1.2 }))];
@@ -1570,7 +1628,7 @@ class Aereo {
     this.dest = P; this.cambio = null;
     this.rotta = [{ n: null, s: 0, dietro: inversione ? avanti : dietro }, ...R2.map(n => ({ n, s: perc.vicino(punto(n)) }))];
     this.parti(perc, 'rulla', () => this.arrivato(P));   // se deve fare inversione, prima si gira sul posto
-    if (zt.length) t.sFine = perc.vicino(punto(zt[zt.length - 1])) + this.lung / 2 + 0.6;
+    this.segna(t, perc);
     this.tratto = t;
   }
   riparti(n) {   // riparte dal nodo n verso la meta nuova
@@ -1581,16 +1639,14 @@ class Aereo {
   }
   // la via fino al posto nuovo è libera? (chi viene incontro sul tratto, chi passa proprio dove entra, chi sta ancora uscendo da lì)
   viaLibera(t, P) {
-    const lo = Math.min(t.xa, t.xb), hi = Math.max(t.xa, t.xb), M = 3.6, entra = Math.abs(this.m.position.z - ZT) > 0.6;
+    const q0 = t.pezzi[0], entra = Math.abs(this.m.position.z - q0.z) > 0.6;
     for (const o of G.aerei) {
       if (o === this || o.m.position.y > 0.3) continue;
       if (o.inPiazzola(P)) return false;
       const op = o.m.position;
-      if (entra && o.tratto && o.tratto.via && Math.abs(op.z - ZT) < 1.2 && Math.abs(op.x - t.xa) < (this.lung + o.lung) / 2 + 2.5) return false;
+      if (entra && o.tratto && o.tratto.via && Math.abs(op.z - q0.z) < 1.2 && Math.abs(op.x - q0.xa) < (this.lung + o.lung) / 2 + 2.5) return false;
       const ot = o.tratto; if (!ot || !ot.via) continue;   // chi aspetta di partire aspetta lui
-      if (ot.dir === t.dir && t.dir) continue;              // nello stesso verso si va in fila
-      const [b0, b1] = o.intervallo();
-      if (lo < b1 + M && b0 < hi + M) return false;
+      if (this.incontra(o, t)) return false;
     }
     return true;
   }
@@ -1650,9 +1706,11 @@ class Aereo {
     const P = RUNWAY[pid]; OCC[pid] = this;
     if (this.ang === undefined) this.ang = this.angArrivo;   // atterra mentre stava ancora arrivando
     const h = this.m.rotation.y, P0 = this.m.position.clone(), d0 = V(Math.sin(h), 0, Math.cos(h));   // prosegue nella direzione in cui vola
+    // (25/12 sera) su tre file le piste sono più a sud: l'avvicinamento scende con loro e va un po' più svelto (la strada è più lunga)
+    const dz = TRE ? DZ3 : 0, vv = TRE ? 7.5 : 6.0;
     const wps = [
       { p: P0, v: 3.6 }, { p: P0.clone().addScaledVector(d0, 4), v: 4.8, r: 4 },
-      { p: V(P.x0 + 3, 5.8, -7), v: 6.0, r: 4 }, { p: V(P.x0 - 1.6, 4.6, 2), v: 6.0, r: 4 }, { p: V(P.x0 - 0.6, 3, P.z), v: 5.6, r: 3 },
+      { p: V(P.x0 + 3, 5.8, -7 + dz), v: vv, r: 4 }, { p: V(P.x0 - 1.6, 4.6, 2 + dz), v: vv, r: 4 }, { p: V(P.x0 - 0.6, 3, P.z), v: 5.6, r: 3 },
       { p: V(P.x0 + 8, 0, P.z), v: 5.4, r: 3, ev: 'tocca' }, { p: V(P.xe - 5, 0, P.z), v: 2.6 }, { p: V(P.xe, 0, P.z), v: 0.3 }
     ];
     // a fine pista si ferma: se il posto prenotato è libero ci va, se no va ad aspettare in una piazzola di sosta
@@ -1984,11 +2042,19 @@ const puntiGiro = () => [V(CENTRO.x - RAGGIO - 1, CENTRO.y + 1, CENTRO.z), V(CEN
 // più largo e meno profondo, così ci sta più grande (richiesta del 25/12 mattina: in orizzontale si leggeva peggio che in verticale)
 // (misurato sul telefono in orizzontale: il campo è del 26–28% più grande; il giro resta sopra il tetto del terminal al livello 3)
 const INQ = { normale: { dir: [0.22, 1, 1], rx: 6.2, rz: 4.6, cy: 5.0, cz: -6.2 },
-              basso: { dir: [0.12, 0.7, 1], rx: 7.5, rz: 2.6, cy: 4.8, cz: -4.6 } };
+              basso: { dir: [0.12, 0.7, 1], rx: 7.5, rz: 2.6, cy: 4.8, cz: -4.6 },
+              // (25/12 sera) le tre file, col telefono in verticale: un po' più dall'alto e meno di sbieco, così l'aeroporto prende meno largo
+              alto: { dir: [0.12, 1.25, 1], rx: 6.2, rz: 4.6, cy: 5.0, cz: -6.2 } };
+let rifaiFile = null;
 function adatta() {
   const w = window.innerWidth, h = window.innerHeight, asp = w / h;
+  // (25/12 sera) il telefono girato: se adesso va meglio l'altra disposizione (due o tre file) si ricostruisce l'aeroporto, aerei compresi
+  if (!VETRINA && G.giorno && !G.fine && Object.keys(STAZ).length && treFile(conAcquisti(G.giorno)) !== TRE) {
+    clearTimeout(rifaiFile);
+    rifaiFile = setTimeout(() => { if (!G.fine && treFile(conAcquisti(G.giorno)) !== TRE) ricostruisci(); }, 400);
+  }
   renderer.setSize(w, h, false);
-  const q = h <= 500 && asp > 1.55 ? INQ.basso : INQ.normale;   // come i comandi compatti (index.html, max-height:500px)
+  const q = TRE ? INQ.alto : h <= 500 && asp > 1.55 ? INQ.basso : INQ.normale;   // come i comandi compatti (index.html, max-height:500px)
   DIR_CAM.set(...q.dir).normalize();
   if (!VETRINA) {   // il giro d'attesa di questo schermo (costruisci lo rimette normale a ogni giornata, poi si passa sempre di qui)
     RAGGIO = q.rx; RAGGIO_Z = q.rz; CENTRO.y = q.cy; CENTRO.z = q.cz;
@@ -2113,7 +2179,7 @@ function aggiornaConti() {
   $('c-giorno').textContent = tr('Giornata ', 'Day ') + G.giorno + tr(' · aerei ', ' · planes ') + G.arrivati + '/' + giornata(G.giorno).aerei;
   invitoNegozio();
 }
-// L'INVITO AL NEGOZIO (richiesta del 26/12): appena le monete bastano per l'acquisto più utile, il sacchetto giallo pulsa e
+// L'INVITO AL NEGOZIO (richiesta del 25/12 sera): appena le monete bastano per l'acquisto più utile, il sacchetto giallo pulsa e
 // in basso compare per qualche secondo una riga; anche le schede di inizio e fine giornata lo dicono. Più avanti le cose
 // costano di più (secondo gate 200, terzo 300, i livelli fino a 400), quindi l'invito arriva in proporzione al punto del gioco.
 // L'ordine segue com'era una volta la crescita da sola: seconda piazzola, secondo gate, seconda pompa, seconda officina, terzo gate…
@@ -2599,5 +2665,5 @@ else if (salvata) {
 }
 else iniziaGiornata(G.giorno);
 requestAnimationFrame(giro);
-window.GIOCO = { aggiornaConti, quanti, INVITO, PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
+window.GIOCO = { treFile: () => TRE, NODI, ARCHI, aggiornaConti, quanti, INVITO, PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
   persone: () => ({ folla: { ...FOLLA }, pedoni: PEDONI.length, auto: PARCHEGGIO ? PARCHEGGIO.mobili.filter(m => m.attiva).length : -1, finestre: TERM ? TERM.finestre.length : -1, officine: Object.values(OFFICINE).map(o => +o.att.toFixed(2)) }) };
