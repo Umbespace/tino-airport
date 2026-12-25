@@ -168,18 +168,18 @@ function cappello(f, tipo, col) {
 
 /* ---------------- i personaggi travestiti ---------------- */
 export const TRAVESTIMENTI = [
-  { nome: 'Il conte', detto: 'col cilindro e il monocolo', pezzi: { cappello: 'cilindro', occhi: 'monocolo', baffi: 'manubrio', pelo: '#3a2c24' } },
-  { nome: "L'aviatore", detto: 'con la cuffia da aviatore', pezzi: { cappello: 'cuffia', sciarpa: '#e0606f' } },
-  { nome: 'Il nonno', detto: 'con la barba bianca', pezzi: { cappello: 'bombetta', occhi: 'tondi', barba: 'piena', sopracciglia: true, pelo: '#f3f0ea' } },
-  { nome: 'In incognito', detto: 'travestito con naso e baffi finti', pezzi: { occhi: 'tondi', naso: true, baffi: 'baffoni', sopracciglia: true, pelo: '#2b2a28' } },
-  { nome: 'Il cowboy', detto: 'col cappello da cowboy', pezzi: { cappello: 'cowboy', baffi: 'baffoni', pelo: '#8a5a3c' } },
-  { nome: 'Il festaiolo', detto: 'pronto per la festa', pezzi: { cappello: 'cono', colore: '#ef7fb1', occhi: 'tondi', montatura: '#3d7cc9', lentiggini: true } },
-  { nome: 'Il capitano', detto: 'col berretto da capitano', pezzi: { cappello: 'capitano', barba: 'piena', pelo: '#f3f0ea' } },
-  { nome: 'Il re', detto: 'con la corona', pezzi: { cappello: 'corona', baffi: 'manubrio', pelo: '#c97a3c' } },
-  { nome: 'Il bimbo', detto: 'col cappellino a elica', pezzi: { cappello: 'elica', lentiggini: true } },
-  { nome: 'Il pittore', detto: 'col basco', pezzi: { cappello: 'basco', colore: '#c8414f', baffi: 'baffetti', barba: 'pizzetto', pelo: '#2b2a28' } },
-  { nome: 'La diva', detto: 'con gli occhiali da sole e il fiocco', pezzi: { cappello: 'fiocco', occhi: 'sole', montatura: '#ffffff', rossetto: true } },
-  { nome: 'Lo sportivo', detto: 'col cappellino al contrario', pezzi: { cappello: 'contrario', colore: '#3d7cc9', occhi: 'sole' } },
+  { nome: 'Il conte', detto: 'col cilindro e il monocolo', nomeEn: "The count", dettoEn: "with a top hat and a monocle", pezzi: { cappello: 'cilindro', occhi: 'monocolo', baffi: 'manubrio', pelo: '#3a2c24' } },
+  { nome: "L'aviatore", detto: 'con la cuffia da aviatore', nomeEn: "The aviator", dettoEn: "with an aviator cap", pezzi: { cappello: 'cuffia', sciarpa: '#e0606f' } },
+  { nome: 'Il nonno', detto: 'con la barba bianca', nomeEn: "Grandpa", dettoEn: "with a white beard", pezzi: { cappello: 'bombetta', occhi: 'tondi', barba: 'piena', sopracciglia: true, pelo: '#f3f0ea' } },
+  { nome: 'In incognito', detto: 'travestito con naso e baffi finti', nomeEn: "Incognito", dettoEn: "disguised with a fake nose and moustache", pezzi: { occhi: 'tondi', naso: true, baffi: 'baffoni', sopracciglia: true, pelo: '#2b2a28' } },
+  { nome: 'Il cowboy', detto: 'col cappello da cowboy', nomeEn: "The cowboy", dettoEn: "with a cowboy hat", pezzi: { cappello: 'cowboy', baffi: 'baffoni', pelo: '#8a5a3c' } },
+  { nome: 'Il festaiolo', detto: 'pronto per la festa', nomeEn: "The party animal", dettoEn: "ready to party", pezzi: { cappello: 'cono', colore: '#ef7fb1', occhi: 'tondi', montatura: '#3d7cc9', lentiggini: true } },
+  { nome: 'Il capitano', detto: 'col berretto da capitano', nomeEn: "The captain", dettoEn: "with a captain's cap", pezzi: { cappello: 'capitano', barba: 'piena', pelo: '#f3f0ea' } },
+  { nome: 'Il re', detto: 'con la corona', nomeEn: "The king", dettoEn: "with a crown", pezzi: { cappello: 'corona', baffi: 'manubrio', pelo: '#c97a3c' } },
+  { nome: 'Il bimbo', detto: 'col cappellino a elica', nomeEn: "The kid", dettoEn: "with a propeller beanie", pezzi: { cappello: 'elica', lentiggini: true } },
+  { nome: 'Il pittore', detto: 'col basco', nomeEn: "The painter", dettoEn: "with a beret", pezzi: { cappello: 'basco', colore: '#c8414f', baffi: 'baffetti', barba: 'pizzetto', pelo: '#2b2a28' } },
+  { nome: 'La diva', detto: 'con gli occhiali da sole e il fiocco', nomeEn: "The diva", dettoEn: "with sunglasses and a bow", pezzi: { cappello: 'fiocco', occhi: 'sole', montatura: '#ffffff', rossetto: true } },
+  { nome: 'Lo sportivo', detto: 'col cappellino al contrario', nomeEn: "The sporty one", dettoEn: "with a backwards cap", pezzi: { cappello: 'contrario', colore: '#3d7cc9', occhi: 'sole' } },
 ];
 let ultimo = -1;
 export function scegliTravestimento(caso) {   // a caso, mai lo stesso due volte di fila

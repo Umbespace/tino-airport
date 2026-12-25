@@ -11,6 +11,15 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="icona.png">
 <link rel="apple-touch-icon" href="icona.png">
+<script>
+// la lingua, prima di tutto: quella scelta nelle impostazioni; se no quella del telefono (italiano, altrimenti inglese); per provare ?lang=en
+(function () {
+  var q = new URLSearchParams(location.search).get('lang'), l = null;
+  try { l = localStorage.getItem('aeroportino.lingua'); } catch (e) {}
+  l = q || l || ((navigator.language || '').toLowerCase().indexOf('it') === 0 ? 'it' : 'en');
+  document.documentElement.lang = l === 'en' ? 'en' : 'it';
+})();
+</script>
 <style>
 :root{--ink:#2b2a28;--grigio:#77716a;--ui:"Avenir Next",-apple-system,system-ui,"Helvetica Neue",sans-serif}
 *{box-sizing:border-box}
@@ -34,10 +43,13 @@ button.tondo{width:38px;height:38px;flex:none;border-radius:50%;border:0;backgro
   display:grid;place-items:center;cursor:pointer;padding:0}
 button.tondo svg{width:20px;height:20px}
 button.tondo:active{transform:scale(.94)}
+button.tondo.chiaro{background:#f2b632;color:var(--ink)}
+/* le due lingue: si vede solo quella scelta */
+html[lang=en] [data-l=it],html[lang=it] [data-l=en]{display:none!important}
 
 /* consiglio in basso */
 #consiglio{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));
-  background:rgba(43,42,40,.86);color:#fff;padding:11px 20px;border-radius:99px;font-size:16px;font-weight:600;
+  background:rgba(43,42,40,.86);color:#fff;padding:9px 17px;border-radius:99px;font-size:14px;font-weight:600;
   white-space:nowrap;max-width:min(46vw,620px);overflow:hidden;text-overflow:ellipsis;transition:opacity .25s}
 #consiglio.vuoto{opacity:0}
 
@@ -113,6 +125,14 @@ button.tondo:active{transform:scale(.94)}
 .merce .pallini{margin-left:8px;white-space:nowrap}
 .merce .pallini i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e2dacb;margin-right:3px;vertical-align:1px}
 .merce .pallini i.si{background:#f2b632}
+.merce .posti{margin-left:8px;white-space:nowrap}
+.merce .posti i{display:inline-block;width:10px;height:10px;border-radius:3px;border:1.5px solid #cfc6b5;margin-right:3px;vertical-align:0}
+.merce .posti i.si{background:var(--ink);border-color:var(--ink)}
+.scelta{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #ebe4d6;font-size:16px;font-weight:600}
+.segmenti{display:flex;background:#e9e3d7;border-radius:99px;padding:3px}
+.carta .segmenti button{background:transparent;color:var(--ink);padding:9px 15px;font-size:15px}
+.carta .segmenti button.si{background:var(--ink);color:#fff}
+.azioni{display:flex;gap:10px;flex-wrap:wrap;padding:14px 0 4px;border-top:1px solid #ebe4d6}
 .merce button{flex:none;padding:10px 14px;font-size:15px;white-space:nowrap}
 .merce button svg.moneta{width:16px;height:16px;vertical-align:-3px}
 .carta{background:#fbf8f2;border-radius:24px;max-width:520px;width:100%;max-height:88vh;overflow:auto;padding:24px 26px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
@@ -126,14 +146,16 @@ button.tondo:active{transform:scale(.94)}
   background:rgba(255,255,255,.9);padding:8px 14px;border-radius:99px;font-size:14px;color:var(--grigio);white-space:nowrap}
 @media (orientation:portrait) and (max-width:700px){#gira{display:block}.nome small{display:none}}
 @media (max-width:560px){.conti{gap:10px;font-size:14px}.nome{font-size:15px}
-  #consiglio{max-width:min(62vw,620px);white-space:normal;line-height:1.2;border-radius:16px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
+  #consiglio{max-width:min(62vw,620px);font-size:13px;white-space:normal;line-height:1.2;border-radius:16px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  button.tondo{width:33px;height:33px;font-size:16px}button.tondo svg{width:18px;height:18px}#barra{gap:7px;padding-left:14px}}
+@media (max-width:470px){.nome{display:none}.conti{margin-left:0}#barra{justify-content:space-between}}
 /* schermi bassi (telefono in orizzontale): comandi più piccoli, più spazio all'aeroporto */
 @media (max-height:500px){
   #barra{top:max(6px,env(safe-area-inset-top));padding:4px 5px 4px 14px;border-radius:20px}
   .nome{font-size:15px}.nome small{font-size:12px}.conti{font-size:14px;gap:12px}
   button.tondo{width:30px;height:30px;font-size:15px}button.tondo svg{width:17px;height:17px}
   /* il consiglio stretto, così non copre la pista; i messaggi lunghi vanno su due righe invece di essere tagliati */
-  #consiglio{bottom:max(8px,env(safe-area-inset-bottom));padding:7px 15px;font-size:14px;max-width:min(36vw,620px);white-space:normal;line-height:1.2;border-radius:16px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  #consiglio{bottom:max(8px,env(safe-area-inset-bottom));padding:6px 13px;font-size:12.5px;max-width:min(36vw,620px);white-space:normal;line-height:1.2;border-radius:16px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .fumetto{gap:1px;padding:2px 3px;border-radius:10px}
   .fumetto::after{bottom:-4px;margin-left:-4px;border-width:4px}
   .fumetto.sotto::after{top:-4px;border-width:4px}
@@ -157,17 +179,18 @@ button.tondo:active{transform:scale(.94)}
 <header id="barra">
   <div class="nome">Tino Airport<small id="c-giorno">Giornata 1</small></div>
   <div class="conti">
-    <span title="Aerei partiti contenti"><svg viewBox="0 0 24 24"><path d="M2.5 13.5 21 7.5c1-.3 1.6.9.8 1.5L15 14l-1.5 6.5-2.2.8.2-5.5-4.5 1.6-1.4 2.6-1.8.4.6-3.8-3-1.2z" fill="#2b2a28"/></svg><b id="c-partiti">0</b></span>
-    <span title="Passeggeri"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.4" fill="#2b2a28"/><rect x="7" y="11.5" width="10" height="9.5" rx="4.5" fill="#2b2a28"/></svg><b id="c-pass">0</b></span>
-    <span title="Monete"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M12 7.2v9.6M9.4 9.6h4.1a1.6 1.6 0 0 1 0 3.2h-3a1.6 1.6 0 0 0 0 3.2h4.1" stroke="#9a6608" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><b id="c-monete">0</b></span>
+    <span id="t-partiti" title="Aerei partiti contenti"><svg viewBox="0 0 24 24"><path d="M2.5 13.5 21 7.5c1-.3 1.6.9.8 1.5L15 14l-1.5 6.5-2.2.8.2-5.5-4.5 1.6-1.4 2.6-1.8.4.6-3.8-3-1.2z" fill="#2b2a28"/></svg><b id="c-partiti">0</b></span>
+    <span id="t-pass" title="Passeggeri"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.4" fill="#2b2a28"/><rect x="7" y="11.5" width="10" height="9.5" rx="4.5" fill="#2b2a28"/></svg><b id="c-pass">0</b></span>
+    <span id="t-monete" title="Monete"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M12 7.2v9.6M9.4 9.6h4.1a1.6 1.6 0 0 1 0 3.2h-3a1.6 1.6 0 0 0 0 3.2h4.1" stroke="#9a6608" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><b id="c-monete">0</b></span>
   </div>
+  <button class="tondo chiaro" id="b-negozio" aria-label="Negozio"><svg viewBox="0 0 24 24"><path d="M5.2 8.6h13.6l-1.1 11.2a1.6 1.6 0 0 1-1.6 1.4H7.9a1.6 1.6 0 0 1-1.6-1.4z" fill="#2b2a28"/><path d="M9 10.6V7a3 3 0 0 1 6 0v3.6" stroke="#2b2a28" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
   <button class="tondo" id="b-pausa" aria-label="Pausa"><svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.8" height="14" rx="1.4" fill="#fff"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.4" fill="#fff"/></svg></button>
-  <button class="tondo" id="b-suono" aria-label="Suono"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path id="onde" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+  <button class="tondo" id="b-impostazioni" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><g fill="#fff"><rect x="10.3" y="2.4" width="3.4" height="4.6" rx="1" transform="rotate(0 12 12)"/><rect x="10.3" y="2.4" width="3.4" height="4.6" rx="1" transform="rotate(45 12 12)"/><rect x="10.3" y="2.4" width="3.4" height="4.6" rx="1" transform="rotate(90 12 12)"/><rect x="10.3" y="2.4" width="3.4" height="4.6" rx="1" transform="rotate(135 12 12)"/><rect x="10.3" y="2.4" width="3.4" height="4.6" rx="1" transform="rotate(180 12 12)"/><rect x="10.3" y="2.4" width="3.4" height="4.6" rx="1" transform="rotate(225 12 12)"/><rect x="10.3" y="2.4" width="3.4" height="4.6" rx="1" transform="rotate(270 12 12)"/><rect x="10.3" y="2.4" width="3.4" height="4.6" rx="1" transform="rotate(315 12 12)"/><circle cx="12" cy="12" r="6.6"/></g><circle cx="12" cy="12" r="2.7" fill="#2b2a28"/></svg></button>
   <button class="tondo" id="b-aiuto" aria-label="Come si gioca">?</button>
 </header>
 
 <div id="consiglio" class="vuoto"></div>
-<div id="gira">Meglio con il telefono in orizzontale</div>
+<div id="gira"><span data-l="it">Meglio con il telefono in orizzontale</span><span data-l="en">Better with the phone sideways</span></div>
 
 <div id="giorno" class="velo" hidden>
   <div class="carta">
@@ -179,6 +202,7 @@ button.tondo:active{transform:scale(.94)}
 
 <div id="aiuto" hidden>
   <div class="carta">
+   <div data-l="it">
     <h2>Come si gioca</h2>
     <ul>
       <li><b>Tocca l'aeroplanino</b> (o il suo fumetto), poi <b>tocca i posti</b> dove deve andare, <b>uno dopo l'altro</b>: la pista, il gate, la pompa, il lavaggio, di nuovo il gate… L'aereo resta scelto finché non hai prenotato tutto, così non devi toccarlo ogni volta.</li>
@@ -194,11 +218,38 @@ button.tondo:active{transform:scale(.94)}
       <li>Se il posto che scegli è <b>occupato</b>, il tuo aereo aspetta il suo turno (e intanto si spazientisce), poi ci va. Se però quando tocca a lui c'è un altro posto uguale libero (un altro gate, l'altra pista…), ci va da solo.</li>
       <li>A terra gli aerei non si scontrano mai: chi è dietro si ferma e aspetta, e prima di partire ognuno guarda che nessuno gli venga incontro sulla via di rullaggio.</li>
       <li>Dalla giornata 5 c'è l'<b>hangar del lavaggio</b>: gli aerei sporchi (grigi di polvere, con gli schizzi di fango) vanno lavati, come il pieno e l'officina, fra lo scendere e il salire dei passeggeri. Il portale con le spazzole passa sopra l'aereo, e quando esce l'aereo è di nuovo bianco e luccica.</li>
-      <li>Ogni passeggero e ogni pacco vale una <b>moneta</b>, e ogni timbro a fine giornata 25. Con le monete, nel <b>negozio</b> (all'inizio e alla fine di ogni giornata), migliori gate, pompa, officina e lavaggio fino al livello 3 (più veloci, e l'edificio cresce: il terminal si alza di un piano, la pompa diventa doppia col serbatoio e poi ha la pensilina, gli hangar si ingrandiscono), o compri la sala d'attesa con la musica: chi aspetta perde la pazienza più piano.</li>
+      <li>Ogni passeggero e ogni pacco vale una <b>moneta</b>, e ogni timbro a fine giornata 25. Il <b>negozio</b> (il sacchetto giallo in alto) si apre quando vuoi, anche a metà giornata: prima compri <b>il numero</b>, un gate, una pompa, un'officina o un lavaggio in più (fino a 3 gate, 3 pompe, 2 officine e 2 lavaggi); quando ne hai il massimo, ogni acquisto <b>ingrandisce</b> gli edifici di quel tipo e li rende più veloci, fino al livello 3 (il terminal si alza di un piano, la pompa diventa doppia col serbatoio e poi ha la pensilina, gli hangar si ingrandiscono). C'è anche la sala d'attesa con la musica: chi aspetta perde la pazienza più piano.</li>
+      <li>I <b>passeggeri</b> si vedono: scendono dall'aereo e vanno nel terminal, che si riempie (si vedono alle finestre), poi escono dal lato e vanno al parcheggio, dove le automobili vanno e vengono; chi parte arriva in macchina, aspetta nel terminal e sale sull'aereo al gate. In officina i meccanici escono a lavorare sull'aereo.</li>
       <li>Il tasto <b>pausa</b> in alto ferma tutto (dalla tastiera: P o Esc). La partita <b>si salva da sola</b>: se chiudi la pagina o passi a un'altra app, la ritrovi com'era, anche il giorno dopo.</li>
+      <li>Nelle <b>impostazioni</b> (la rotella in alto) scegli la lingua (italiano o inglese), accendi o spegni suoni e voci, ricominci la giornata o <b>ricominci da capo</b>, dalla giornata 1 senza monete.</li>
       <li>Ogni <b>giornata</b> arrivano più aerei, e l'aeroporto cresce: prima una pista in più, poi più gate (il terminal si allunga), pompe e officine. Gate e officine stanno davanti al terminal; pompe e piazzole di sosta dall'altra parte della via, verso le piste. Arrivano anche aerei nuovi: Lilla, Bruno (il cargo, porta pacchi) e Gigia (la grande). Alla fine i timbri: più aerei contenti, più timbri.</li>
     </ul>
     <p class="crediti">Suoni: motore a elica «Musée défense aérienne - Cessna Crane piston engine», Cantons-de-l'Est, CC BY-SA 4.0 (anche atterraggio e decollo ricavati restano CC BY-SA 4.0) · «Propeller plane and birds singing», ezwa, pubblico dominio · «Water bubbles chortling», stephan, pubblico dominio · «WWS Pneumaticdrill», Work With Sounds / Technical Museum of Slovenia, CC BY 4.0 · «Wasstraat - Car Wash», Dirk-Jan Hanegraaff, CC BY 3.0 · tutti da Wikimedia Commons. Grafica 3D con three.js (licenza MIT).</p>
+   </div>
+   <div data-l="en">
+    <h2>How to play</h2>
+    <ul>
+      <li><b>Tap the little plane</b> (or its bubble), then <b>tap the places</b> where it must go, <b>one after another</b>: the runway, the gate, the fuel pump, the wash, the gate again… The plane stays selected until you have booked everything, so you don't have to tap it every time.</li>
+      <li>When a plane is selected, a <b>bouncing yellow marker</b> appears on the places it can go (on the parking spots it is blue, with a "P"). Tap the marker, or the place, and the stop is booked, <b>even if another plane is there</b>: yours waits for its turn. When you book, a <b>"✓"</b> appears there for a moment.</li>
+      <li>Tapping a plane always means <b>choosing that plane</b>; tapping a place or a marker means <b>booking</b>. To drop the choice, tap an empty spot or the plane again.</li>
+      <li>In the sky it first needs <b>a runway</b> to land; then you can already book its gate, fuel pump and the rest. With <b>two taps on the plane</b> it picks a free runway by itself.</li>
+      <li>In the <b>bubble</b> the icons are lined up in the order of its stops. When there is more than one place of a kind, the small number on each icon says <b>which one</b> it will go to (for example it gets off at gate 2, refuels at pump 1): it is the same number as on the <b>signs</b> of the buildings, above each gate on the terminal, on the fuel pump, above the hangar door and next to the start of each runway. When everything is booked, if you like, tap the runway it should <b>take off</b> from: a plane taking off appears at the end of the bubble.</li>
+      <li>On the ground, always in this order: first <b>the gate</b> so the passengers get off; then, if the bubble asks for them, <b>the fuel pump</b>, <b>the workshop</b> for a check-up and the wash; last, <b>the gate</b> again, where the new passengers board. The pale icons in the bubble are the ones to book later.</li>
+      <li>The <b>coloured bar on the wing</b>, next to the body, is its patience: it gets shorter little by little, faster when it is waiting for you, and turns from green to red. Every job done gives a little back. If it runs out, the plane leaves angry.</li>
+      <li>When the bubble is empty, it goes to take off by itself.</li>
+      <li>A plane with nowhere to go (or that finds its place busy) waits in a <b>parking spot</b>, the one with the blue "P": there its patience drops more slowly. A plane standing at the end of the runway blocks it: send it away soon.</li>
+      <li><b>Changed your mind?</b> Tap the plane again, even while it moves, then another place of the same kind (the other gate, the other pump, a parking spot…): the stop changes, and if it was already on its way it changes route at once (turning round if needed) or as soon as the way is clear. In the sky, while it circles, you can change its runway.</li>
+      <li>If the place you choose is <b>busy</b>, your plane waits for its turn (getting impatient meanwhile), then goes. But if, when its turn comes, another place of the same kind is free (another gate, the other runway…), it goes there by itself.</li>
+      <li>On the ground the planes never crash: the one behind stops and waits, and before leaving each plane checks that nobody is coming the other way on the taxiway.</li>
+      <li>From day 5 there is the <b>wash hangar</b>: dirty planes (grey with dust, splashed with mud) must be washed, like fuel and workshop, between the passengers getting off and boarding. The gantry with the brushes passes over the plane, and when it comes out the plane is white and shiny again.</li>
+      <li>Every passenger and every parcel is worth a <b>coin</b>, and every stamp at the end of the day 25. The <b>shop</b> (the yellow bag at the top) opens whenever you like, even in the middle of a day: first you buy <b>the number</b>, one more gate, fuel pump, workshop or wash (up to 3 gates, 3 pumps, 2 workshops and 2 washes); once you have the most, every purchase makes the buildings of that kind <b>bigger</b> and faster, up to level 3 (the terminal grows a floor, the pump becomes double with a tank and then gets a canopy, the hangars get bigger). There is also the waiting room with music: waiting planes lose patience more slowly.</li>
+      <li>You can <b>see the passengers</b>: they get off the plane and walk into the terminal, which fills up (you see them at the windows), then they leave by the side door and go to the car park, where cars come and go; people who are leaving arrive by car, wait in the terminal and board the plane at the gate. At the workshop the mechanics come out to work on the plane.</li>
+      <li>The <b>pause</b> button at the top stops everything (on a keyboard: P or Esc). The game <b>saves itself</b>: if you close the page or switch to another app, you find it as it was, even the next day.</li>
+      <li>In the <b>settings</b> (the cog at the top) you choose the language (Italian or English), turn sounds and voices on or off, restart the day or <b>start over</b>, from day 1 with no coins.</li>
+      <li>Every <b>day</b> more planes arrive, and the airport grows: first one more runway, then more gates (the terminal gets longer), fuel pumps and workshops. Gates and workshops are in front of the terminal; fuel pumps and parking spots across the taxiway, towards the runways. New planes arrive too: Lilla, Bruno (the cargo plane, he carries parcels) and Gigia (the big one). At the end, the stamps: the more happy planes, the more stamps.</li>
+    </ul>
+    <p class="crediti">Sounds: propeller engine "Musée défense aérienne - Cessna Crane piston engine", Cantons-de-l'Est, CC BY-SA 4.0 (the landing and take-off made from it are CC BY-SA 4.0 too) · "Propeller plane and birds singing", ezwa, public domain · "Water bubbles chortling", stephan, public domain · "WWS Pneumaticdrill", Work With Sounds / Technical Museum of Slovenia, CC BY 4.0 · "Wasstraat - Car Wash", Dirk-Jan Hanegraaff, CC BY 3.0 · all from Wikimedia Commons. 3D graphics with three.js (MIT licence).</p>
+   </div>
     <button id="b-chiudi">Gioca</button>
   </div>
 </div>
