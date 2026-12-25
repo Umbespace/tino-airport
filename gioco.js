@@ -130,7 +130,8 @@ const SPAZZOLE = {};   // le spazzole di ogni lavaggio, che girano mentre lava
 // dove si va (riempiti da costruisci): i punti a terra e le strade, i posti, chi li occupa
 const NODI = {}, ARCHI = [], STAZ = {}, OCC = {}, BERSAGLI = {}, RUNWAY = {}, PISTE = [], PASSERELLE = [];
 const PUNTI_TERRA = [], PUNTI_CIELO = [], ALTI = [];   // ALTI: le cime degli edifici, che devono restare sotto la barra
-const CENTRO = V(0, 5.0, -6), RAGGIO = 6.2, RAGGIO_Z = 4.6, W_CERCHIO = 3.0 / 5.4;   // il giro dove aspettano in cielo: un ovale, più largo che profondo
+const CENTRO = V(0, 5.0, -6), W_CERCHIO = 3.0 / 5.4;
+let RAGGIO = 6.2, RAGGIO_Z = 4.6;   // il giro dove aspettano in cielo: un ovale, più largo che profondo
 const nelCerchio = (a, y = CENTRO.y) => V(CENTRO.x + RAGGIO * Math.cos(a), y, CENTRO.z + RAGGIO_Z * Math.sin(a));
 const lungoCerchio = a => V(-RAGGIO * Math.sin(a), 0, RAGGIO_Z * Math.cos(a));   // la direzione in cui si vola nel giro (lunga quanto la velocità per W_CERCHIO = 1)
 const ENTRATA = V(36, 8.5, -14);                                  // da dove arrivano
@@ -409,8 +410,8 @@ function costruisci(L) {
       box(Math.min(3.2, w * 0.36), 0.6, 1.5, C.vetro, { x: cx + w * 0.12, y: h + 0.48, z: -7.7 });
       [C.pippo, C.lilla, C.bruno, C.gigia].forEach((col, i) => {
         const fx = t0 + 0.55 + i * 0.7;
-        cil(0.035, 0.035, 1.3, 6, C.palo, { x: fx, y: h + 0.82, z: -6.55 });
-        box(0.5, 0.32, 0.02, col, { x: fx + 0.26, y: h + 1.3, z: -6.55, ombra: false });
+        cil(0.035, 0.035, 0.95, 6, C.palo, { x: fx, y: h + 0.65, z: -6.55 });   // aste basse: il giro d'attesa ci passa sopra
+        box(0.5, 0.3, 0.02, col, { x: fx + 0.26, y: h + 0.96, z: -6.55, ombra: false });
       });
     }
     if (NEG.livelli.sala) {   // la sala d'attesa con la musica: una nota dorata sul tetto
@@ -555,8 +556,7 @@ function costruisci(L) {
   PUNTI_TERRA.push(V(xhMin - 0.6, 0, ZT - 0.6), V(xeMax + 0.6, 0, ZT - 0.6), V(xn0 - 5.4, 0, -9.4), V(xn1 + 3.6, 3.6, -9.7), V(xn1 + 3.6, 0, -5.4),
     V(X0 + 9.5, 1.9, pUlt.z + 3.6), ...ALTI);
   for (const p of piste) PUNTI_CIELO.push(V(p.x0 - 1.9, 4.3, 2), V(p.x0 - 1.1, 2.6, p.z));
-  PUNTI_CIELO.push(V(CENTRO.x - RAGGIO - 1, CENTRO.y + 1, CENTRO.z), V(CENTRO.x + RAGGIO + 1, CENTRO.y + 1, CENTRO.z),
-    V(CENTRO.x, CENTRO.y + 1.4, CENTRO.z - RAGGIO_Z), V(CENTRO.x, CENTRO.y + 1, CENTRO.z + RAGGIO_Z));   // in cima allo schermo il fumetto va sotto l'aereo
+  PUNTI_CIELO.push(...puntiGiro());
   const ombra = Math.max(36, (X1 - X0) / 2 + 8);
   Object.assign(sole.shadow.camera, { left: -ombra, right: ombra, top: 34, bottom: -34 }); sole.shadow.camera.updateProjectionMatrix();
 }
@@ -713,6 +713,13 @@ function creaAereo(tipo) {
       for (let k = 0, n = 1 + Math.floor(rf() * 2); k < n; k++) schizzo(th + (rf() - 0.5) * 0.4, z + (rf() - 0.5) * 0.3, r * (0.3 + rf() * 0.3), col);
     }
   }
+  // la pazienza: una barretta colorata sull'ala, accanto alla carlinga, che si accorcia verso la fusoliera e passa dal verde al rosso
+  // (richiesta del 25/12 mattina: prima stava in fondo al fumetto). Gigia ha le ali a freccia: la barretta segue l'ala.
+  const SU_ALA = { pippo: [0, 0.72, 0.05, 0, R + 0.1, 0.7], lilla: [0, Y + R - 0.04, 0.3, 0, R + 0.1, 1.05],
+                   bruno: [0, Y + R - 0.05, 0.2, 0, R + 0.12, 1.05], gigia: [R + 0.88, 0.6, -0.15, 0.32, -0.84, 1.62] }[tipo.id];
+  const pazienza = new THREE.Mesh(new THREE.BoxGeometry(SU_ALA[5], 0.035, 0.24).translate(SU_ALA[5] / 2, 0, 0), new THREE.MeshBasicMaterial({ color: 0x45b86a }));
+  { const su = new THREE.Group(); su.position.set(SU_ALA[0], SU_ALA[1] + 0.06, SU_ALA[2]); su.rotation.y = SU_ALA[3]; corpo.add(su);
+    pazienza.position.x = SU_ALA[4]; su.add(pazienza); pazienza.visible = false; }
   const pinna = PINNA;
   // area per il tocco (più grande dell'aereo, così si prende facilmente col dito)
   const lung = Lf + 2 * R + 0.5, rTocco = Math.max(1.7, lung / 2 + 0.2);
@@ -721,8 +728,8 @@ function creaAereo(tipo) {
   const r1 = Math.max(1.25, lung / 2 - 0.3);
   const anello = new THREE.Mesh(new THREE.RingGeometry(r1, r1 + 0.3, 48), new THREE.MeshBasicMaterial({ color: C.oro, transparent: true, opacity: 0.85, depthWrite: false }));
   anello.rotation.x = -Math.PI / 2; anello.position.y = 0.09; anello.visible = false; g.add(anello);
-  g.traverse(o => { if (o.isMesh && o !== colpo && o !== anello) o.castShadow = true; });
-  g.userData = { corpo, eliche, occhi, bocca, colpo, anello, lung, fango, pinna, pelle: PELLE, ali: ALI, faccia: { corpo, centro, R, Y, NASO, sulla, boccaG, bocca, guance } };
+  g.traverse(o => { if (o.isMesh && o !== colpo && o !== anello && o !== pazienza) o.castShadow = true; });
+  g.userData = { pazienza, corpo, eliche, occhi, bocca, colpo, anello, lung, fango, pinna, pelle: PELLE, ali: ALI, faccia: { corpo, centro, R, Y, NASO, sulla, boccaG, bocca, guance } };
   return g;
 }
 
@@ -830,10 +837,9 @@ function creaFumetto(a) {   // le icone delle tappe le mette (e le riordina) agg
   const n = document.createElement('span'); n.className = 'nota'; n.textContent = '♪'; d.appendChild(n);
   const g = document.createElement('span'); g.className = 'grr';   // il segno della rabbia, quando se ne va
   g.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#e2493b" stroke-width="2.8" stroke-linecap="round"><path d="M3 9.5Q9.5 9.5 9.5 3M14.5 3Q14.5 9.5 21 9.5M3 14.5Q9.5 14.5 9.5 21M14.5 21Q14.5 14.5 21 14.5"/></svg>'; d.appendChild(g);
-  const t = document.createElement('span'); t.className = 'tempo'; t.innerHTML = '<i></i>'; d.appendChild(t);   // il timer della pazienza
   strato.appendChild(d); return d;
 }
-const coloreTempo = p => `hsl(${Math.round(4 + 136 * clamp((p - 0.12) / 0.6, 0, 1))} 64% 50%)`;   // dal verde al rosso
+const tintaTempo = p => (4 + 136 * clamp((p - 0.12) / 0.6, 0, 1)) / 360;   // la barretta della pazienza: dal verde al rosso
 
 /* ---------------- lo stato del gioco ---------------- */
 const SALVA = 'aeroportino.giornata';
@@ -914,7 +920,7 @@ class Aereo {
     this.timbro = tipo.voce * (0.96 + caso() * 0.08); this.zitto = 0; this.canzone = 0.6;   // ogni aereo ha la voce un filo diversa
     this.pistaVoluta = rip && RUNWAY[rip.pistaVoluta] ? rip.pistaVoluta : null;   // la pista da cui vuoi che parta (se l'hai scelta)
     if (rip) { this.paz = rip.paz; this.finito = !!rip.finito; if (rip.timbro) this.timbro = rip.timbro; }
-    this.fum = creaFumetto(this); this.barra = this.fum.querySelector('.tempo i');
+    this.fum = creaFumetto(this);
     if (this.finito) this.fum.classList.add('felice');
     this.sporca(this.b.lavaggio ? 1 : 0);
     this.aggiornaFumetto(); this.cambiaUmore();
@@ -1576,20 +1582,39 @@ function estremi(punti) {
     e.x0 = Math.min(e.x0, q.x); e.x1 = Math.max(e.x1, q.x); e.y0 = Math.min(e.y0, q.y); e.y1 = Math.max(e.y1, q.y); }
   return e;
 }
+// i quattro punti del giro d'attesa che devono stare nell'inquadratura (in cima allo schermo il fumetto va sotto l'aereo)
+const puntiGiro = () => [V(CENTRO.x - RAGGIO - 1, CENTRO.y + 1, CENTRO.z), V(CENTRO.x + RAGGIO + 1, CENTRO.y + 1, CENTRO.z),
+  V(CENTRO.x, CENTRO.y + 1.4, CENTRO.z - RAGGIO_Z), V(CENTRO.x, CENTRO.y + 1, CENTRO.z + RAGGIO_Z)];
+// lo schermo basso e largo (il telefono in orizzontale): l'aeroporto visto un po' più di fronte e un po' più basso, e il giro d'attesa
+// più largo e meno profondo, così ci sta più grande (richiesta del 25/12 mattina: in orizzontale si leggeva peggio che in verticale)
+// (misurato sul telefono in orizzontale: il campo è del 26–28% più grande; il giro resta sopra il tetto del terminal al livello 3)
+const INQ = { normale: { dir: [0.22, 1, 1], rx: 6.2, rz: 4.6, cy: 5.0, cz: -6.2 },
+              basso: { dir: [0.12, 0.7, 1], rx: 7.5, rz: 2.6, cy: 4.8, cz: -4.6 } };
 function adatta() {
   const w = window.innerWidth, h = window.innerHeight, asp = w / h;
   renderer.setSize(w, h, false);
+  const q = h <= 500 && asp > 1.55 ? INQ.basso : INQ.normale;   // come i comandi compatti (index.html, max-height:500px)
+  DIR_CAM.set(...q.dir).normalize();
+  if (!VETRINA) {   // il giro d'attesa di questo schermo (costruisci lo rimette normale a ogni giornata, poi si passa sempre di qui)
+    RAGGIO = q.rx; RAGGIO_Z = q.rz; CENTRO.y = q.cy; CENTRO.z = q.cz;
+    if (PUNTI_CIELO.length >= 4) PUNTI_CIELO.splice(PUNTI_CIELO.length - 4, 4, ...puntiGiro());
+  }
   camera.position.copy(MIRA).addScaledVector(DIR_CAM, 150); camera.lookAt(MIRA); camera.updateMatrixWorld();
   const T = estremi(PUNTI_TERRA), A = estremi(PUNTI_CIELO), TT = PUNTI_TERRA.map(p => p.clone().applyMatrix4(camera.matrixWorldInverse));
   // quanto spazio prendono la barra in alto (tutta la larghezza) e il consiglio in basso a sinistra (a destra il prato scende fin quasi al bordo)
   const su = (document.getElementById('barra').getBoundingClientRect().bottom + 6) / h;
-  const cr = document.getElementById('consiglio').getBoundingClientRect(), giu = (h - cr.bottom + Math.max(cr.height, 36) + 6) / h;
+  const kc = document.getElementById('consiglio'), cr = kc.getBoundingClientRect(), sk = getComputedStyle(kc);
+  // quanto può diventare alto: sui telefoni i messaggi lunghi vanno su due righe
+  const altK = sk.whiteSpace === 'nowrap' ? 36 : parseFloat(sk.fontSize) * 1.2 * 2 + parseFloat(sk.paddingTop) + parseFloat(sk.paddingBottom);
+  const giu = (h - cr.bottom + Math.max(cr.height, altK) + 6) / h;
+  // il consiglio copre solo l'angolo in basso a sinistra: fin dove arriva quando il messaggio è lungo (la sua larghezza massima)
+  const finoA = (cr.left + (parseFloat(getComputedStyle(kc).maxWidth) || 0.46 * w) + 8) / w;
   G.barraGiu = su * h;
   const x0 = Math.min(T.x0, A.x0), x1 = Math.max(T.x1, A.x1), cx = (x0 + x1) / 2;
   // per un'altezza H, dove può stare il bordo basso b dell'inquadratura?
   const intervallo = H => {
     const W = H * asp; let basso = A.y0 - 0.015 * H;
-    for (const q of TT) basso = Math.min(basso, q.y - ((q.x - cx) / W + 0.5 < 0.5 ? giu : 0.015) * H);
+    for (const q of TT) basso = Math.min(basso, q.y - ((q.x - cx) / W + 0.5 < finoA ? giu : 0.015) * H);
     return [Math.max(T.y1, A.y1) - (1 - su) * H, basso];
   };
   let H = Math.max((x1 - x0) * 1.015 / asp, (T.y1 - T.y0) / (1 - su - 0.015));
@@ -2003,9 +2028,10 @@ function giro(ora) {
     if (sotto) { tmpP.copy(a.m.position); tmpP.y -= 0.3; tmpP.project(camera); y = (1 - tmpP.y) / 2 * h + 8; }
     if (sotto !== !!a.fumSotto) { a.fumSotto = sotto; a.fum.classList.toggle('sotto', sotto); }
     a.fum.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,${sotto ? '0' : '-100%'})`;
-    // il timer: la barretta si accorcia e passa dal verde al rosso
-    a.barra.style.transform = `scaleX(${a.paz.toFixed(3)})`; a.barra.style.background = coloreTempo(a.paz);
-    a.barra.parentNode.classList.toggle('poco', a.paz < 0.2);
+    // il timer sull'ala: la barretta si accorcia e passa dal verde al rosso; quando è quasi finita lampeggia
+    const pz = a.m.userData.pazienza;
+    pz.visible = !a.finito && !a.perso && (a.paz >= 0.2 || Math.floor(ora / 250) % 2 === 0);
+    if (pz.visible) { pz.scale.x = Math.max(0.03, a.paz); pz.material.color.setHSL(tintaTempo(a.paz), 0.7, 0.45, THREE.SRGBColorSpace); }
   }
   // la vetrina: le etichette e un po' di vita
   for (const x of IN_VETRINA) {
@@ -2048,4 +2074,4 @@ else if (salvata) {
 }
 else iniziaGiornata(G.giorno);
 requestAnimationFrame(giro);
-window.GIOCO = { G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo };
+window.GIOCO = { PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo };

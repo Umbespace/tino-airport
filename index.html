@@ -43,7 +43,7 @@ button.tondo:active{transform:scale(.94)}
 
 /* fumetti sopra gli aeroplanini */
 /* piccoli, così non rubano la scena alle faccine (richiesta del 25/12 sera) */
-.fumetto{position:absolute;left:0;top:0;display:flex;gap:2px;padding:3px 4px 8px;background:#fff;border-radius:12px;
+.fumetto{position:absolute;left:0;top:0;display:flex;gap:2px;padding:3px 4px;background:#fff;border-radius:12px;
   box-shadow:0 2px 8px rgba(0,0,0,.14);will-change:transform;transition:opacity .3s}
 .fumetto::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-top-color:#fff;border-bottom:0}
 .fumetto.sotto::after{top:-5px;bottom:auto;border:5px solid transparent;border-bottom-color:#fff;border-top:0}
@@ -125,14 +125,16 @@ button.tondo:active{transform:scale(.94)}
 #gira{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 60px);transform:translateX(-50%);display:none;
   background:rgba(255,255,255,.9);padding:8px 14px;border-radius:99px;font-size:14px;color:var(--grigio);white-space:nowrap}
 @media (orientation:portrait) and (max-width:700px){#gira{display:block}.nome small{display:none}}
-@media (max-width:560px){.conti{gap:10px;font-size:14px}.nome{font-size:15px}}
+@media (max-width:560px){.conti{gap:10px;font-size:14px}.nome{font-size:15px}
+  #consiglio{max-width:min(62vw,620px);white-space:normal;line-height:1.2;border-radius:16px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
 /* schermi bassi (telefono in orizzontale): comandi più piccoli, più spazio all'aeroporto */
 @media (max-height:500px){
   #barra{top:max(6px,env(safe-area-inset-top));padding:4px 5px 4px 14px;border-radius:20px}
   .nome{font-size:15px}.nome small{font-size:12px}.conti{font-size:14px;gap:12px}
   button.tondo{width:30px;height:30px;font-size:15px}button.tondo svg{width:17px;height:17px}
-  #consiglio{bottom:max(8px,env(safe-area-inset-bottom));padding:7px 15px;font-size:14px}
-  .fumetto{gap:1px;padding:2px 3px 6px;border-radius:10px}
+  /* il consiglio stretto, così non copre la pista; i messaggi lunghi vanno su due righe invece di essere tagliati */
+  #consiglio{bottom:max(8px,env(safe-area-inset-bottom));padding:7px 15px;font-size:14px;max-width:min(36vw,620px);white-space:normal;line-height:1.2;border-radius:16px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  .fumetto{gap:1px;padding:2px 3px;border-radius:10px}
   .fumetto::after{bottom:-4px;margin-left:-4px;border-width:4px}
   .fumetto.sotto::after{top:-4px;border-width:4px}
   .tempo{left:5px;right:5px;bottom:2px;height:2.5px}
@@ -185,7 +187,7 @@ button.tondo:active{transform:scale(.94)}
       <li>In cielo gli serve per prima cosa <b>la pista</b> per atterrare; poi puoi già prenotargli gate, pompa e il resto. Con <b>due tocchi sull'aereo</b> sceglie da solo una pista libera.</li>
       <li>Nel <b>fumetto</b> le icone sono in fila nell'ordine in cui farà le tappe. Quando di un posto ce n'è più d'uno, il numerino su ogni icona dice <b>in quale</b> andrà (per esempio scende al gate 2, fa il pieno alla pompa 1): è lo stesso numero dei <b>cartelli</b> sugli edifici, sopra ogni gate sul terminal, sul distributore, sopra la porta dell'hangar e accanto all'inizio di ogni pista. Quando è tutto prenotato, se vuoi tocca la pista da cui deve <b>partire</b>: in fondo al fumetto compare l'aereo che decolla.</li>
       <li>A terra, sempre in quest'ordine: prima <b>il gate</b> per far scendere i passeggeri; poi, se il fumetto li chiede, <b>la pompa</b> per il pieno, <b>l'officina</b> per il controllo e il lavaggio; per ultimo di nuovo <b>il gate</b>, dove salgono i nuovi passeggeri. Le icone chiare nel fumetto sono quelle da prenotare più avanti.</li>
-      <li>La <b>barretta</b> in fondo al fumetto è la sua pazienza: si accorcia piano piano, più in fretta quando aspetta te, e passa dal verde al rosso. Ogni lavoro fatto gliene ridà un po'. Se finisce, se ne va arrabbiato.</li>
+      <li>La <b>barretta colorata sull'ala</b>, accanto alla carlinga, è la sua pazienza: si accorcia piano piano, più in fretta quando aspetta te, e passa dal verde al rosso. Ogni lavoro fatto gliene ridà un po'. Se finisce, se ne va arrabbiato.</li>
       <li>Quando il fumetto è vuoto, va da solo a decollare.</li>
       <li>Chi non ha dove andare (o trova il posto occupato) aspetta in una <b>piazzola di sosta</b>, quella con la «P» blu: lì la pazienza cala più piano. Un aereo fermo a fine pista la blocca: mandalo via presto.</li>
       <li><b>Hai cambiato idea?</b> Tocca di nuovo l'aereo, anche mentre si muove, poi un altro posto dello stesso tipo (l'altro gate, l'altra pompa, una piazzola…): la tappa cambia, e se ci stava già andando cambia strada subito (se serve fa inversione) o appena la via è libera. In cielo, finché gira in tondo, puoi cambiargli la pista.</li>
