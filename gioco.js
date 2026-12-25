@@ -87,15 +87,17 @@ const nuvole = [];
 
 /* ---------------- le giornate: gli aerei aumentano piano piano, l'aeroporto cresce ----------------
    piste, gate, pompe, officine, lavaggi, soste: quanti ce ne sono · tipi: chi può arrivare
+   (dal 26/12 gate, pompe e officine restano uno: quelli in più si comprano e basta, per non confondere; da soli arrivano
+   ancora la seconda pista, le piazzole e, con la giornata 5, il primo lavaggio, che è un servizio nuovo)
    aerei: quanti ne arrivano in tutto · insieme: quanti al massimo nello stesso momento · ogni: secondi fra un arrivo e l'altro */
 const GIORNATE = [null,
   { piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 1, tipi: ['pippo'], aerei: 5, insieme: 2, ogni: 22 },
   { piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 2, tipi: ['pippo', 'lilla'], aerei: 6, insieme: 2, ogni: 19 },
   { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 2, tipi: ['pippo', 'lilla', 'bruno'], aerei: 7, insieme: 3, ogni: 18 },
-  { piste: 2, gate: 2, pompe: 1, officine: 1, lavaggi: 0, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 8, insieme: 3, ogni: 17 },
-  { piste: 2, gate: 2, pompe: 2, officine: 1, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 9, insieme: 4, ogni: 16 },
-  { piste: 2, gate: 2, pompe: 2, officine: 2, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 10, insieme: 4, ogni: 15 },
-  { piste: 2, gate: 3, pompe: 2, officine: 2, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 11, insieme: 5, ogni: 14 },
+  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 0, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 8, insieme: 3, ogni: 17 },
+  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 9, insieme: 4, ogni: 16 },
+  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 10, insieme: 4, ogni: 15 },
+  { piste: 2, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 2, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 11, insieme: 5, ogni: 14 },
 ];
 function giornata(n) {
   if (n < GIORNATE.length) return GIORNATE[n];
@@ -107,7 +109,7 @@ function giornata(n) {
 const NEGOZIO = 'aeroportino.negozio';
 const NEG = (() => {
   const base = { monete: 0, livelli: { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0 }, extra: { gate: 0, pompa: 0, officina: 0, lavaggio: 0 } };
-  try { const n = JSON.parse(localStorage.getItem(NEGOZIO)); if (n && n.livelli) return { monete: Math.max(0, n.monete | 0), livelli: { ...base.livelli, ...n.livelli }, extra: { ...base.extra, ...(n.extra || {}) } }; } catch (e) { }
+  try { const n = JSON.parse(localStorage.getItem(NEGOZIO)); if (n && n.livelli) return { v: n.v | 0, monete: Math.max(0, n.monete | 0), livelli: { ...base.livelli, ...n.livelli }, extra: { ...base.extra, ...(n.extra || {}) } }; } catch (e) { }
   return base;
 })();
 // nella prova: ?extra=gate:1,officina:1 (posti comprati) e ?livello=3 (tutti gli edifici a quel livello)
@@ -130,8 +132,17 @@ const MERCE = [
     cosa: tr("lava più in fretta: l'hangar si alza, coi serbatoi dell'acqua", 'washes faster: the hangar gets taller, with water tanks') },
   { k: 'sala', nome: tr("Sala d'attesa con la musica", 'Waiting room with music'), cosa: tr('chi aspetta perde la pazienza più piano', 'waiting planes lose patience more slowly'), prezzi: [0, 250], max: 1 },
 ];
-// quanti posti di un tipo ci sono in una giornata: quelli della giornata più quelli comprati, fino al massimo (il lavaggio arriva con la giornata 5)
-function quanti(k, n = G.giorno) { const base = giornata(n)[CFG_DI[k]] || 0; return base ? Math.min(Math.max(base, MAX_POSTI[k]), base + (NEG.extra[k] || 0)) : 0; }
+// quanti posti di un tipo ci sono in una giornata: uno più quelli comprati, fino al massimo (il lavaggio arriva con la giornata 5)
+function quanti(k, n = G.giorno) { const base = giornata(n)[CFG_DI[k]] || 0; return base ? Math.min(MAX_POSTI[k], base + (NEG.extra[k] || 0)) : 0; }
+// 26/12: chi aveva già un aeroporto cresciuto da solo (prima gate, pompe e officine arrivavano con le giornate) se li ritrova
+// come comprati, così non sparisce niente; si fa una volta sola (NEG.v)
+if (!NEG.v) {
+  let d = 1;
+  try { d = Math.max(Number(localStorage.getItem('aeroportino.giornata')) || 1, (JSON.parse(localStorage.getItem('aeroportino.partita')) || {}).giorno || 1); } catch (e) { }
+  const primaDaSoli = { gate: d >= 7 ? 3 : d >= 4 ? 2 : 1, pompa: d >= 5 ? 2 : 1, officina: d >= 6 ? 2 : 1 };
+  if (!TEST) for (const k in primaDaSoli) NEG.extra[k] = Math.min(MAX_POSTI[k], primaDaSoli[k] + (NEG.extra[k] || 0)) - 1;
+  NEG.v = 2; salvaNegozio();
+}
 function conAcquisti(n) { const c = { ...giornata(n) }; for (const k in CFG_DI) c[CFG_DI[k]] = quanti(k, n); return c; }
 const PREMIO_TIMBRO = 25;   // monete in più per ogni timbro a fine giornata (le altre: una per passeggero o pacco)
 const PREMIO_GIORNATA = 50;   // il premio per aver superato una giornata: 50 monete per il numero della giornata (la 1: 50, la 5: 250…)
@@ -2059,6 +2070,43 @@ const $ = id => document.getElementById(id);
 function aggiornaConti() {
   $('c-partiti').textContent = G.partiti; $('c-pass').textContent = G.passeggeri; $('c-monete').textContent = NEG.monete;
   $('c-giorno').textContent = tr('Giornata ', 'Day ') + G.giorno + tr(' · aerei ', ' · planes ') + G.arrivati + '/' + giornata(G.giorno).aerei;
+  invitoNegozio();
+}
+// L'INVITO AL NEGOZIO (richiesta del 26/12): appena le monete bastano per l'acquisto più utile, il sacchetto giallo pulsa e
+// in basso compare per qualche secondo una riga; anche le schede di inizio e fine giornata lo dicono. Più avanti le cose
+// costano di più (secondo gate 200, terzo 300, i livelli fino a 400), quindi l'invito arriva in proporzione al punto del gioco.
+// L'ordine segue com'era una volta la crescita da sola: secondo gate, seconda pompa, seconda officina, terzo gate…
+const ORDINE_ACQUISTI = [['gate', 2], ['pompa', 2], ['officina', 2], ['gate', 3], ['lavaggio', 2], ['pompa', 3], ['sala', 1],
+  ['gate', 'L2'], ['pompa', 'L2'], ['officina', 'L2'], ['lavaggio', 'L2'], ['gate', 'L3'], ['pompa', 'L3'], ['officina', 'L3'], ['lavaggio', 'L3']];
+function acquistoConsigliato() {
+  for (const [k, che] of ORDINE_ACQUISTI) {
+    const m = MERCE.find(x => x.k === k), l = NEG.livelli[k];
+    if (k === 'sala') { if (!l) return { id: 'sala', prezzo: m.prezzi[1], testo: tr("la sala d'attesa con la musica", 'the waiting room with music') }; continue; }
+    const q = quanti(k);
+    if (!q) continue;   // il lavaggio, prima della giornata 5
+    if (typeof che === 'number') { if (q < che) return { id: k + che, prezzo: m.piu[Math.min(NEG.extra[k] || 0, m.piu.length - 1)], testo: m.uno.split(':')[0] }; continue; }
+    const liv = +che[1];
+    if (q === MAX_POSTI[k] && l < liv) return { id: k + che, prezzo: m.prezzi[l + 1], testo: PIU_GRANDI[k] };
+  }
+  return null;
+}
+const PIU_GRANDI = EN ? { gate: 'bigger, faster gates', pompa: 'bigger, faster fuel pumps', officina: 'bigger, faster workshops', lavaggio: 'bigger, faster washes' }
+  : { gate: 'gate più grandi e più veloci', pompa: 'pompe più grandi e più veloci', officina: 'officine più grandi e più veloci', lavaggio: 'lavaggi più grandi e più veloci' };
+const INVITO = { visto: null, detto: null };   // (ogni giornata nuova lo ricorda una volta: iniziaGiornata azzera «visto»)   // visto: l'acquisto già mostrato aprendo il negozio · detto: già scritto in basso
+function invitoPossibile() { const c = acquistoConsigliato(); return c && NEG.monete >= c.prezzo ? c : null; }
+function invitoNegozio() {
+  const c = invitoPossibile();
+  $('b-negozio').classList.toggle('invito', !!c && c.id !== INVITO.visto && !VETRINA);
+  if (!c || c.id === INVITO.detto || TEST || VETRINA || G.fine || G.pausa || !$('giorno').hidden) return;
+  INVITO.detto = c.id;
+  G.flash = 6; G.flashTesto = tr(`Hai ${NEG.monete} monete: nel negozio (il sacchetto giallo) puoi comprare ${c.testo}!`, `You have ${NEG.monete} coins: in the shop (the yellow bag) you can buy ${c.testo}!`);
+  SUONI.suona('moneta', { vol: 0.5, rate: 1.2 });
+}
+// la riga per le schede di inizio e fine giornata (vuota se non c'è niente da comprare)
+function rigaInvito() {
+  const c = invitoPossibile(); if (!c || c.id === INVITO.visto) return '';
+  INVITO.detto = c.id;
+  return `<span class="invito">${MONETA}<span>` + tr(`<b>Puoi fare acquisti:</b> nel negozio c'è ${c.testo} per ${c.prezzo} monete.`, `<b>You can go shopping:</b> the shop has ${c.testo} for ${c.prezzo} coins.`) + '</span></span>';
 }
 const elenco = v => { v = [...new Set(v)]; return v.length <= 1 ? (v[0] || '') : v.slice(0, -1).join(', ') + tr(' o ', ' or ') + v[v.length - 1]; };
 // di chi parla il messaggio: l'aereo scelto, se no quello che ha più bisogno di te
@@ -2141,7 +2189,7 @@ function carta(titolo, righe, bottoni, tipo = '') {
   $('g-corpo').innerHTML = righe.map(r => `<p>${r}</p>`).join('');
   const b = $('g-bottoni'); b.innerHTML = '';
   for (const [testo, fai, secondario] of bottoni) {
-    const el = document.createElement('button'); el.textContent = testo; if (secondario) el.className = 'secondario';
+    const el = document.createElement('button'); el.textContent = testo; if (secondario) el.className = secondario === true ? 'secondario' : 'secondario ' + secondario;
     el.addEventListener('click', () => { $('giorno').hidden = true; G.pausa = false; SUONI.sblocca(); fai(); }); b.appendChild(el);
   }
   $('giorno').hidden = false; G.pausa = true;
@@ -2151,6 +2199,7 @@ function iniziaGiornata(n) {
   for (const a of [...G.aerei]) a.sparisci(true);
   Object.assign(G, { giorno: n, arrivati: 0, partiti: 0, persi: 0, passeggeri: 0, pacchi: 0, prossimo: 1.2, fine: false, sel: null, inizio: G.t, ultimoPerso: false, primoNuovo: null });
   Object.assign(FOLLA, { arrivi: 0, partenze: 0, verso: 0 });
+  INVITO.visto = null; { const c = invitoPossibile(); INVITO.detto = c && c.id; }   // lo dice la scheda: niente riga in basso in più
   costruisci(n); adatta(); aggiornaConti();
   const cfg = conAcquisti(n), prima = n > 1 ? conAcquisti(n - 1) : null, righe = [];
   if (prima && n < GIORNATE.length) {
@@ -2164,7 +2213,8 @@ function iniziaGiornata(n) {
   const posti = Object.keys(PAR).map(k => [k, cfg[k] || 0]).filter(([k, v]) => v > 0).map(([k, v]) => v + ' ' + PAR[k][v === 1 ? 0 : 1]);
   righe.push('<span class="piccolo">' + tr("L'aeroporto: ", 'The airport: ') + posti.join(' · ') + '.</span>');
   if (TEST) return;
-  carta(tr('Giornata ', 'Day ') + n, righe, NEG.monete > 0 ? [[tr('Via!', 'Go!'), () => {}], [tr('Negozio', 'Shop'), () => apriNegozio(() => iniziaGiornata(n)), true]] : [[tr('Via!', 'Go!'), () => {}]]);
+  const invito = rigaInvito(); if (invito) righe.push(invito);
+  carta(tr('Giornata ', 'Day ') + n, righe, NEG.monete > 0 ? [[tr('Via!', 'Go!'), () => {}], [tr('Negozio', 'Shop'), () => apriNegozio(() => iniziaGiornata(n)), invito ? 'invito' : true]] : [[tr('Via!', 'Go!'), () => {}]]);
 }
 function fineGiornata() {
   G.fine = true;
@@ -2203,7 +2253,8 @@ function mostraFine(nuovo) {   // nuovo: appena finita (col premio che suona); s
     tr(`Passeggeri: <b>${G.passeggeri}</b>`, `Passengers: <b>${G.passeggeri}</b>`) + (G.pacchi ? tr(` · pacchi: <b>${G.pacchi}</b>`, ` · parcels: <b>${G.pacchi}</b>`) : '') + '.',
     `${MONETA} ` + tr('Monete guadagnate: ', 'Coins earned: ') + `<b>${G.passeggeri + G.pacchi + premio + premioG}</b>` + (premio ? tr(` (di cui ${premio} per i timbri e ${premioG} di premio)`, ` (${premio} of them for the stamps and ${premioG} bonus)`) : '') + tr(' · in tasca: ', ' · in your pocket: ') + `<b>${NEG.monete}</b>.`,
     timbri === 3 ? tr('Bravissimo: tutti contenti!', 'Well done: everybody happy!') : timbri ? tr('Bene! Puoi andare avanti, o rifarla per prendere tutti i timbri.', 'Good! You can go on, or play it again to get all the stamps.') : tr('Troppi aerei arrabbiati: rifacciamola. Usa le piazzole di sosta e prenota le tappe in anticipo.', 'Too many angry planes: let\'s try again. Use the parking spots and book the stops in advance.')];
-  const negozio = [tr('Negozio', 'Shop'), () => apriNegozio(() => mostraFine(false)), true];
+  const invito = rigaInvito(); if (invito) righe.splice(righe.length - 1, 0, invito);
+  const negozio = [tr('Negozio', 'Shop'), () => apriNegozio(() => mostraFine(false)), invito ? 'invito' : true];
   carta(tr('Fine della giornata ', 'End of day ') + G.giorno, righe, timbri
     ? [[tr('Giornata ', 'Day ') + (G.giorno + 1) + ' →', () => iniziaGiornata(G.giorno + 1)], negozio, [tr('Rifai la giornata', 'Play the day again'), () => iniziaGiornata(G.giorno), true]]
     : [[tr('Rifai la giornata', 'Play the day again'), () => iniziaGiornata(G.giorno)], negozio]);
@@ -2220,7 +2271,10 @@ const ICONA_MERCE = { gate: ICONE.scendi, pompa: ICONE.pieno, officina: ICONE.of
 // prima il numero (un posto in più alla volta, fino al massimo), poi ogni acquisto ingrandisce gli edifici e li rende più veloci
 function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cambiato = è cambiato qualcosa da costruire
   const prima = JSON.stringify([NEG.livelli, NEG.extra]);
-  carta(tr('Negozio', 'Shop'), [], [[tr('Fatto', 'Done'), () => poi(prima !== JSON.stringify([NEG.livelli, NEG.extra]))]], 'negozio');
+  carta(tr('Negozio', 'Shop'), [], [[tr('Fatto', 'Done'), () => {
+    const c = invitoPossibile(); if (c) INVITO.visto = INVITO.detto = c.id;   // l'ha visto: il sacchetto smette di pulsare
+    invitoNegozio(); poi(prima !== JSON.stringify([NEG.livelli, NEG.extra]));
+  }]], 'negozio');
   const corpo = $('g-corpo');
   const disegna = () => {
     corpo.innerHTML = `<p class="borsa">${MONETA} <b>${NEG.monete}</b> ${tr('monete in tasca', 'coins in your pocket')}</p>`;
@@ -2502,5 +2556,5 @@ else if (salvata) {
 }
 else iniziaGiornata(G.giorno);
 requestAnimationFrame(giro);
-window.GIOCO = { PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
+window.GIOCO = { aggiornaConti, quanti, INVITO, PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
   persone: () => ({ folla: { ...FOLLA }, pedoni: PEDONI.length, auto: PARCHEGGIO ? PARCHEGGIO.mobili.filter(m => m.attiva).length : -1, finestre: TERM ? TERM.finestre.length : -1, officine: Object.values(OFFICINE).map(o => +o.att.toFixed(2)) }) };
