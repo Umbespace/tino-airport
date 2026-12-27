@@ -3520,9 +3520,9 @@ function apriImpostazioni() {
   const disegna = () => {
     corpo.innerHTML = '';
     scelta('Lingua · Language', [['Italiano', !EN, lingua('it')], ['English', EN, lingua('en')]]);
-    scelta(tr('Suoni e voci', 'Sounds and voices'), [[tr('Accesi', 'On'), !SUONI.muto, () => { SUONI.muto = false; try { localStorage.setItem(MUTO, '0'); } catch (e) { } disegna(); }],
+    scelta(tr('Effetti e voci', 'Effects and voices'), [[tr('Accesi', 'On'), !SUONI.muto, () => { SUONI.muto = false; try { localStorage.setItem(MUTO, '0'); } catch (e) { } disegna(); }],
       [tr('Spenti', 'Off'), SUONI.muto, () => { SUONI.muto = true; try { localStorage.setItem(MUTO, '1'); } catch (e) { } disegna(); }]]);
-    if (brano()) scelta(tr('Musica', 'Music'), [[tr('Accesa', 'On'), !SUONI.mutaBanda, () => { SUONI.mutaBanda = false; try { localStorage.setItem(SENZA_MUSICA, '0'); } catch (e) { } suonaBanda(); disegna(); }],
+    if (brano()) scelta(tr('Musica di sottofondo', 'Background music'), [[tr('Accesa', 'On'), !SUONI.mutaBanda, () => { SUONI.mutaBanda = false; try { localStorage.setItem(SENZA_MUSICA, '0'); } catch (e) { } suonaBanda(); disegna(); }],
       [tr('Spenta', 'Off'), SUONI.mutaBanda, () => { SUONI.mutaBanda = true; try { localStorage.setItem(SENZA_MUSICA, '1'); } catch (e) { } disegna(); }]]);
     if (luoghiMiei().length > 1) scelta(tr('Aeroporto', 'Airport'), luoghiMiei().map(l => [LUOGHI[l].nome, l === LUOGO, () => cambiaLuogo(l)]));
     const az = document.createElement('div'); az.className = 'azioni'; corpo.appendChild(az);
