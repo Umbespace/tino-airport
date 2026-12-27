@@ -25,7 +25,10 @@ const FILE={
   lavaggio:'suoni/lavaggio.mp3',
   cassa:'suoni/cassa.mp3',     // il premio di fine giornata (25/12 sera): «ka-ching»…
   applauso:'suoni/applauso.mp3', // …e l'applauso (scelta B, 25/12 a tarda sera), più forte nelle giornate più avanti
-  moneta:'suoni/moneta.mp3'    // la moneta dell'invito al negozio
+  moneta:'suoni/moneta.mp3',   // la moneta dell'invito al negozio
+  // gli imprevisti (27/12)
+  avviso:'suoni/avviso.mp3',temporale:'suoni/temporale.mp3',tuono:'suoni/tuono.mp3',vento:'suoni/vento.mp3',
+  corno:'suoni/corno.mp3',gabbiani:'suoni/gabbiani.mp3',trattore:'suoni/trattore.mp3'
 };
 const VOCI=['allegra-1','allegra-2','allegra-3','dolce','canticchia','brontolio','impaziente','arrabbiato',
   'evviva','sbuffo-1','sbuffo-2','sbuffo-3','uiii','oh-oh'];
@@ -50,11 +53,14 @@ function uscita(a){
 }
 /* suona un file: rate 1 = com'è, 1.5 = più acuto e svelto, 0.8 = più grave */
 let muto=false;
-function suonaFile(nome,{rate=1,vol=1,rit=0}={}){
+const LUNGHI=[];   // i suoni che durano (temporale, vento): si possono far smettere, per esempio in pausa
+function smetti(){const t=AC?AC.currentTime:0;for(const{s,g}of LUNGHI.splice(0)){try{g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,.12);s.stop(t+.7)}catch(e){}}}
+function suonaFile(nome,{rate=1,vol=1,rit=0,lungo=false}={}){
   if(muto&&!CTX)return 0;
   const a=C(),b=BUF[nome];if(!b)return 0;
   const t=a.currentTime+.03+rit,s=a.createBufferSource(),g=a.createGain();
   s.buffer=b;s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(uscita(a));s.start(t);
+  if(lungo)LUNGHI.push({s,g});
   return b.duration/rate;
 }
 
@@ -76,7 +82,7 @@ function sblocca(){
   if(!a._sbloccato){const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0);a._sbloccato=true}
 }
 
-window.SUONI={FILE,VOCI,carica,caricaTutto,prova,suonaFile,sblocca,
-  get muto(){return muto},set muto(v){muto=!!v},
+window.SUONI={FILE,VOCI,carica,caricaTutto,prova,suonaFile,smetti,sblocca,
+  get muto(){return muto},set muto(v){muto=!!v;if(muto)smetti()},
   suona:async(nome,o)=>{live();await carica(nome);return suonaFile(nome,o)}};
 })();
