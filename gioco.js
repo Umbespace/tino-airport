@@ -22,16 +22,32 @@ const VETRINA = Q.has('vetrina');                 // la vetrina dei travestiment
 // per provare: ?lang=en). Le scritte stanno a coppie: tr('italiano', 'english')
 const EN = document.documentElement.lang === 'en';
 const tr = (it, en) => EN ? en : it;
-// (27/12 sera) DOVE SI GIOCA: 'campagna' (il primo aeroporto) o 'mare' (l'Isola, il secondo: si compra nel negozio). Ogni aeroporto ha
-// la sua giornata, la sua partita salvata e i suoi edifici; le monete e i travestimenti sono in comune. Si cambia posto salvando e
-// ricaricando la pagina (cambiaLuogo). Nella prova: ?luogo=mare
-const LUOGHI = { campagna: { nome: tr('Campagna', 'Countryside'), in: tr('in Campagna', 'to the Countryside'), imprevisti: { pompa: 3, ospite: 4, ghiaccio: 6, temporale: 7, nebbia: 8 } },
-  mare: { nome: tr("L'Isola", 'The Island'), in: tr("all'Isola", 'to the Island'), imprevisti: { gabbiani: 1, ospite: 2, pompa: 3, vento: 4, temporale: 5 } } };
+// (27/12 sera) DOVE SI GIOCA: 'campagna' (il primo aeroporto), 'mare' (l'Isola) o 'monti' (la Montagna, dal 27/12 notte): gli altri due
+// si comprano nel negozio, uno dopo l'altro. Ogni aeroporto ha la sua giornata, la sua partita salvata e i suoi edifici; le monete e i
+// travestimenti sono in comune. Si cambia posto salvando e ricaricando la pagina (cambiaLuogo). Nella prova: ?luogo=mare o ?luogo=monti
+// Per aggiungerne un altro: una voce qui (in ORDINE_LUOGHI l'ordine in cui si comprano), i colori, le GIORNATE, il paesaggio e l'icona.
+// caro: quanto costano gli acquisti rispetto alla Campagna · pazienza: quella di tutti gli aerei · chi: il personaggio nuovo
+const LUOGHI = {
+  campagna: { nome: tr('Campagna', 'Countryside'), in: tr('in Campagna', 'to the Countryside'), prezzo: 0, caro: 1, pazienza: 1, imprevisti: { pompa: 3, ospite: 4, ghiaccio: 6, temporale: 7, nebbia: 8 },
+    detto: tr('il tuo primo aeroporto, fra i campi', 'your first airport, among the fields') },
+  mare: { nome: tr("L'Isola", 'The Island'), in: tr("all'Isola", 'to the Island'), prezzo: 3000, caro: 1.5, pazienza: 0.92, chi: 'ondina', imprevisti: { gabbiani: 1, ospite: 2, pompa: 3, vento: 4, temporale: 5 },
+    la: tr("l'Isola", 'the Island'), uno: tr("l'Isola, il tuo secondo aeroporto", 'the Island, your second airport'), tua: tr("L'Isola è tua!", 'The Island is yours!'),
+    breve: tr('il tuo secondo aeroporto, in mezzo al mare', 'your second airport, in the middle of the sea'), detto: tr('spiaggia, palme e mare: aerei più fitti e meno pazienti', 'beach, palm trees and sea: more planes, less patient'),
+    lungo: tr("un secondo aeroporto in mezzo al mare, da far crescere dalla prima pista: giornate più difficili e un personaggio nuovo, l'idrovolante Ondina", 'a second airport in the middle of the sea, to grow from the first runway: harder days and a new character, Ondina the seaplane'),
+    benvenuto: tr("<b>Benvenuto all'Isola!</b> Il tuo secondo aeroporto, in mezzo al mare: si riparte da una pista e un gate, ma qui c'è subito il lavaggio, gli aerei sono di più e hanno meno pazienza.", '<b>Welcome to the Island!</b> Your second airport, in the middle of the sea: you start again from one runway and one gate, but the wash is there straight away, and there are more planes, with less patience.') },
+  monti: { nome: tr('Montagna', 'Mountains'), in: tr('in Montagna', 'to the Mountains'), prezzo: 6000, caro: 2, pazienza: 0.9, chi: 'fiocco', imprevisti: { ghiaccio: 1, bufera: 2, ospite: 3, nebbia: 4, pompa: 5, vento: 6 }, tipico: 'ghiaccio',
+    la: tr('la Montagna', 'the Mountains'), uno: tr('la Montagna, il tuo terzo aeroporto', 'the Mountains, your third airport'), tua: tr('La Montagna è tua!', 'The Mountains are yours!'),
+    breve: tr('il tuo terzo aeroporto, in mezzo alla neve', 'your third airport, up in the snow'), detto: tr('neve, abeti e baite: piste che gelano e bufere', 'snow, fir trees and chalets: icy runways and blizzards'),
+    lungo: tr("un terzo aeroporto in mezzo alla neve, il più difficile: piste che gelano, bufere e un personaggio nuovo, Fiocco, l'aereo con gli sci", 'a third airport up in the snow, the hardest: icy runways, blizzards and a new character, Fiocco, the plane on skis'),
+    benvenuto: tr("<b>Benvenuto in Montagna!</b> Il tuo terzo aeroporto, in mezzo alla neve: si riparte da una pista e un gate, col lavaggio già pronto. Qui le piste <b>gelano</b> spesso: tocca lo spazzaneve, e appena puoi compra i <b>riscaldatori</b>.", '<b>Welcome to the Mountains!</b> Your third airport, up in the snow: you start again from one runway and one gate, with the wash ready. Runways often <b>freeze</b> here: tap the snowplough, and buy the <b>heaters</b> as soon as you can.') }
+};
+const ORDINE_LUOGHI = ['campagna', 'mare', 'monti'];
 const LUOGO = (() => {
-  if (TEST || VETRINA) return Q.get('luogo') === 'mare' ? 'mare' : 'campagna';
-  try { return localStorage.getItem('aeroportino.luogo') === 'mare' && (JSON.parse(localStorage.getItem('aeroportino.negozio')) || {}).mareMio ? 'mare' : 'campagna'; } catch (e) { return 'campagna'; }
+  if (TEST || VETRINA) return LUOGHI[Q.get('luogo')] ? Q.get('luogo') : 'campagna';
+  try { const l = localStorage.getItem('aeroportino.luogo'); return LUOGHI[l] && (JSON.parse(localStorage.getItem('aeroportino.negozio')) || {})[l + 'Mio'] ? l : 'campagna'; } catch (e) { return 'campagna'; }
 })();
-const MARE = LUOGO === 'mare', CHIAVE = MARE ? 'aeroportino.mare.' : 'aeroportino.';   // le memorie di questo aeroporto
+const MARE = LUOGO === 'mare', MONTI = LUOGO === 'monti', PRIMO = LUOGO === 'campagna', QUI = LUOGHI[LUOGO];
+const CHIAVE = PRIMO ? 'aeroportino.' : `aeroportino.${LUOGO}.`;   // le memorie di questo aeroporto
 
 /* ---------------- colori ---------------- */
 const C = {
@@ -52,7 +68,10 @@ const C = {
 
 // l'Isola: mare, sabbia, case bianche coi tetti di coppi
 if (MARE) Object.assign(C, { erba: '#cfe6a8', erba2: '#c1dc98', terminal: '#ffffff', tetto: '#ee9a76', recinto: '#f4f1e8', vialetto: '#efe2bf' });
-C.ondina = '#35b9a6';
+// la Montagna: prato gelato con le chiazze di neve, il terminal di legno coi tetti bianchi, lo steccato
+if (MONTI) Object.assign(C, { erba: '#cfe0c0', erba2: '#eef5f8', terminal: '#dcae80', tetto: '#fbfdff', recinto: '#a98262', vialetto: '#e3ddd2', nuvola: '#f4f8fb' });
+C.ondina = '#35b9a6'; C.fiocco = '#e4574d';
+const FUORI = MARE ? '#5fbcd8' : MONTI ? '#f6fafd' : C.erba;   // quello che c'è tutt'attorno: il mare, la neve, i campi
 // (27/12 sera: «evidenzia meglio i gates, la pulizia, le aree di sosta») ogni tipo di posto ha il suo colore: la zona a terra, l'insegna,
 // l'icona nel fumetto. Così si vede a colpo d'occhio dove deve andare l'aereo
 const ZONE = { gate: '#eda91c', officina: '#7a5cc4', lavaggio: '#18a9d6', pompa: '#e0483c', sosta: '#3b6fd4' };
@@ -72,7 +91,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scena = new THREE.Scene();
-scena.background = new THREE.Color(MARE ? '#5fbcd8' : C.erba);
+scena.background = new THREE.Color(FUORI);
 
 const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
 const MIRA = V(0, 0, -3);
@@ -80,8 +99,8 @@ const SBIECO = 0.05, ELEV = [0.56, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8];   // (27/1
 const DIR_CAM = V(VETRINA ? 0.22 : SBIECO, 1, 1).normalize();   // di sbieco dall'alto, come guardare un plastico
 const VERSO_DI_NOI = Math.atan2(DIR_CAM.x, DIR_CAM.z);   // la direzione in cui un aereo ci guarda in faccia
 
-const emisfero = new THREE.HemisphereLight(0xffffff, 0x9fbf86, 1.25); scena.add(emisfero);
-const sole = new THREE.DirectionalLight(0xfff3df, 2.0);
+const emisfero = new THREE.HemisphereLight(0xffffff, MONTI ? 0xb4c3d2 : 0x9fbf86, 1.25); scena.add(emisfero);
+const sole = new THREE.DirectionalLight(MONTI ? 0xf6f8ff : 0xfff3df, 2.0);
 sole.position.set(-14, 30, 16); sole.target.position.set(0, 0, -3);
 sole.castShadow = true; sole.shadow.mapSize.set(2048, 2048);
 Object.assign(sole.shadow.camera, { left: -36, right: 36, top: 30, bottom: -30, near: 1, far: 90 });
@@ -97,7 +116,7 @@ function mesh(geo, col, { x = 0, y = 0, z = 0, ombra = true, riceve = true, padr
 const PICK = [];   // cose che si possono toccare
 
 // il prato e le nuvole restano sempre; l'aeroporto (AERO) si ricostruisce a ogni giornata
-mesh(new THREE.PlaneGeometry(320, 320), MARE ? '#5fbcd8' : C.erba, { ombra: false }).rotation.x = -Math.PI / 2;
+mesh(new THREE.PlaneGeometry(320, 320), FUORI, { ombra: false }).rotation.x = -Math.PI / 2;
 const nuvole = [];
 { const r = semeCasuale(5), matN = new THREE.MeshLambertMaterial({ color: C.nuvola, transparent: true, opacity: 0.92 });
   for (let i = 0; i < 6; i++) {
@@ -123,9 +142,11 @@ const GIORNATE = [null,
   { piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 1, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 11, insieme: 5, ogni: 14 },
 ];
 // l'Isola è per chi ha già imparato: il lavaggio dal primo giorno, più aerei e più fitti, meno pazienza (PAZIENTI)
-if (MARE) GIORNATE.splice(1, GIORNATE.length - 1, ...[[8, 3, 18, 'pippo lilla ondina'], [9, 3, 17, 'pippo lilla ondina bruno'], [10, 4, 16.5], [11, 4, 15.5], [12, 5, 14.5], [13, 5, 13.5], [14, 6, 12.5]]
-  .map(([aerei, insieme, ogni, tipi]) => ({ piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 1, tipi: (tipi || 'pippo lilla ondina bruno gigia').split(' '), aerei, insieme, ogni })));
-const PAZIENTI = MARE ? 0.92 : 1;
+// la Montagna è la più difficile: ancora un aereo in più, ancora meno pazienza, e le piste che gelano
+if (!PRIMO) GIORNATE.splice(1, GIORNATE.length - 1, ...(MARE ? [[8, 3, 18, 'pippo lilla ondina'], [9, 3, 17, 'pippo lilla ondina bruno'], [10, 4, 16.5], [11, 4, 15.5], [12, 5, 14.5], [13, 5, 13.5], [14, 6, 12.5]]
+  : [[8, 3, 21, 'pippo pippo fiocco'], [9, 3, 19.5, 'pippo bruno fiocco lilla'], [10, 4, 17], [12, 4, 15.5], [13, 5, 14], [14, 5, 13], [15, 6, 12]])
+  .map(([aerei, insieme, ogni, tipi]) => ({ piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 1, tipi: (tipi || `pippo lilla ${QUI.chi} bruno gigia`).split(' '), aerei, insieme, ogni })));
+const PAZIENTI = QUI.pazienza;
 function giornata(n) {
   if (n < GIORNATE.length) return GIORNATE[n];
   const u = GIORNATE[GIORNATE.length - 1], k = n - GIORNATE.length + 1;   // dopo l'ultima: solo più aerei, più fitti
@@ -137,19 +158,21 @@ const NEGOZIO = 'aeroportino.negozio';
 // (27/12, a tarda sera) prima le piste arrivavano da sole: chi le aveva già se le ritrova come comprate, e non sparisce niente
 function pisteDiPrima() {
   let d = 1; try { d = Math.max(Number(localStorage.getItem(CHIAVE + 'giornata')) || 1, (JSON.parse(localStorage.getItem(CHIAVE + 'partita')) || {}).giorno || 1); } catch (e) { }
-  return MARE ? (d >= 5 ? 2 : 1) : d >= 6 ? 2 : d >= 3 ? 1 : 0;
+  return MARE ? (d >= 5 ? 2 : 1) : MONTI ? 0 : d >= 6 ? 2 : d >= 3 ? 1 : 0;
 }
 const NEG = (() => {
-  const base = { monete: 0, livelli: { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0 }, extra: { pista: 0, gate: 0, pompa: 0, officina: 0, lavaggio: 0, sosta: 0 }, belli: {}, trav: [] };
-  // (27/12 sera) monete e travestimenti sono di tutti e due gli aeroporti; livelli, extra e belli di quello dove si gioca; quelli
-  // dell'altro restano in «altro» e si riscrivono uguali (salvaNegozio). In memoria la Campagna sta dov'è sempre stata, l'Isola in «mare»
+  const base = { miei: {}, altri: {}, monete: 0, livelli: { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0, riscaldo: 0 }, extra: { pista: 0, gate: 0, pompa: 0, officina: 0, lavaggio: 0, sosta: 0 }, belli: {}, trav: [] };
+  // (27/12 sera) monete e travestimenti sono di tutti gli aeroporti; livelli, extra e belli di quello dove si gioca; quelli degli altri
+  // restano in «altri» e si riscrivono uguali (salvaNegozio). In memoria la Campagna sta dov'è sempre stata, l'Isola in «mare» e la
+  // Montagna in «monti»; miei: gli aeroporti comprati (in memoria mareMio, montiMio)
   try {
     const n = !TEST && JSON.parse(localStorage.getItem(NEGOZIO));
     if (n && n.livelli) {
-      const mio = MARE ? n.mare || {} : n;
+      const di = l => l === 'campagna' ? { livelli: n.livelli, extra: n.extra, belli: n.belli } : n[l], mio = di(LUOGO) || {}, miei = {}, altri = {};
+      for (const l of ORDINE_LUOGHI) { if (l !== 'campagna') miei[l] = !!n[l + 'Mio']; if (l !== LUOGO) altri[l] = di(l); }
       if (mio.extra && !('pista' in mio.extra)) mio.extra.pista = pisteDiPrima();
       return { v: n.v | 0, monete: Math.max(0, n.monete | 0), livelli: { ...base.livelli, ...mio.livelli }, extra: { ...base.extra, ...(mio.extra || {}) }, belli: { ...(mio.belli || {}) },
-        trav: Array.isArray(n.trav) ? n.trav.filter(x => typeof x === 'string') : [], mareMio: !!n.mareMio, altro: MARE ? { livelli: n.livelli, extra: n.extra, belli: n.belli } : n.mare };
+        trav: Array.isArray(n.trav) ? n.trav.filter(x => typeof x === 'string') : [], miei, altri };
     }
   } catch (e) { }
   return base;
@@ -157,11 +180,20 @@ const NEG = (() => {
 // nella prova: ?extra=gate:1,officina:1 (posti comprati) e ?livello=3 (tutti gli edifici a quel livello)
 if (TEST && Q.has('extra')) for (const p of Q.get('extra').split(',')) { const [k, n] = p.split(':'); if (k in NEG.extra) NEG.extra[k] = Number(n) || 1; }
 if (TEST && Q.has('livello')) for (const k of ['gate', 'pompa', 'officina', 'lavaggio']) NEG.livelli[k] = clamp(Number(Q.get('livello')) || 1, 1, 3);
-function salvaNegozio() { if (TEST) return; const mio = { livelli: NEG.livelli, extra: NEG.extra, belli: NEG.belli };
-  try { localStorage.setItem(NEGOZIO, JSON.stringify({ v: NEG.v, monete: NEG.monete, trav: NEG.trav, mareMio: NEG.mareMio, ...(MARE ? NEG.altro : mio), mare: MARE ? mio : NEG.altro })); } catch (e) { } }
-const PREZZO_ISOLA = 3000;   // il secondo aeroporto
-// si va nell'altro aeroporto: qui resta tutto com'è, e si ritrova tornando
-function cambiaLuogo(l) { if (l === LUOGO || !NEG.mareMio) return; salvaNegozio(); salvaPartita(); try { localStorage.setItem('aeroportino.luogo', l); } catch (e) { } location.reload(); }
+if (TEST && Q.has('riscaldo')) NEG.livelli.riscaldo = clamp(Number(Q.get('riscaldo')) || 1, 1, 2);   // ?riscaldo=1 o 2: i riscaldatori della pista
+if (TEST) for (const l of ORDINE_LUOGHI.slice(1, ORDINE_LUOGHI.indexOf(LUOGO) + 1)) NEG.miei[l] = true;
+function salvaNegozio() {
+  if (TEST) return;
+  const di = l => l === LUOGO ? { livelli: NEG.livelli, extra: NEG.extra, belli: NEG.belli } : NEG.altri[l], tutto = { v: NEG.v, monete: NEG.monete, trav: NEG.trav, ...di('campagna') };
+  for (const l of ORDINE_LUOGHI.slice(1)) { tutto[l + 'Mio'] = !!NEG.miei[l]; tutto[l] = di(l); }
+  try { localStorage.setItem(NEGOZIO, JSON.stringify(tutto)); } catch (e) { }
+}
+// gli aeroporti: quelli che hai, il prossimo da comprare (uno alla volta, in ordine) e se le monete bastano già
+const luoghiMiei = () => ORDINE_LUOGHI.filter(l => l === 'campagna' || NEG.miei[l]);
+const prossimoLuogo = () => ORDINE_LUOGHI.find(l => l !== 'campagna' && !NEG.miei[l]) || null;
+const luogoPronto = () => { const l = prossimoLuogo(); return l && NEG.monete >= LUOGHI[l].prezzo ? l : null; };
+// si va in un altro aeroporto: qui resta tutto com'è, e si ritrova tornando
+function cambiaLuogo(l) { if (l === LUOGO || !luoghiMiei().includes(l)) return; salvaNegozio(); salvaPartita(); try { localStorage.setItem('aeroportino.luogo', l); } catch (e) { } location.reload(); }
 // cosa si compra (regola del 25/12 pomeriggio): per gate, pompe, officine e lavaggi prima il NUMERO, uno in più alla volta, fino al
 // massimo (MAX_POSTI); arrivati al massimo, ogni acquisto ingrandisce gli edifici di quel tipo e li rende più veloci (livelli 2 e 3:
 // VELOCITA ×1,5 e ×2; vedi costruisci). La sala d'attesa con la musica si compra una volta. Il negozio si apre in ogni momento.
@@ -171,6 +203,10 @@ const CFG_DI = { pista: 'piste', gate: 'gate', pompa: 'pompe', officina: 'offici
 const MERCE = [
   { k: 'pista', nome: tr('Pista', 'Runway'), piu: [180, 300], prezzi: [0, 0], max: 1, uno: tr('una pista in più', 'one more runway'),
     cosa: tr('si atterra e si decolla senza fare la fila', 'planes land and take off without queueing') },
+  // (richiesta del 27/12 notte: «dei riscaldatori che asciugano la pista ghiacciata per accelerare e risolvere il problema») valgono per
+  // tutte le piste; si vendono solo dove gela (vedi gelaQui), dal giorno in cui può gelare
+  { k: 'riscaldo', nome: tr('Riscaldatori della pista', 'Runway heaters'), prezzi: [0, 200, 400], max: 2, uno: tr('i riscaldatori della pista', 'the runway heaters'),
+    fino: ['', tr('accanto alle piste: quando gela, sciolgono il ghiaccio da soli in pochi secondi', 'beside the runways: when it freezes, they melt the ice by themselves in a few seconds'), tr("sotto l'asfalto: il ghiaccio si scioglie appena si forma", 'under the tarmac: the ice melts as soon as it forms')] },
   { k: 'gate', nome: 'Gate', piu: [200, 300], prezzi: [0, 0, 150, 400], max: 3, uno: tr('un gate in più: il terminal si allunga', 'one more gate: the terminal gets longer'),
     cosa: tr('i passeggeri scendono e salgono più in fretta, e il terminal cresce di un piano', 'passengers get off and on faster, and the terminal grows a floor') },
   { k: 'pompa', nome: tr('Pompa', 'Fuel pump'), piu: [150, 250], prezzi: [0, 0, 120, 320], max: 3, uno: tr('una pompa in più', 'one more fuel pump'),
@@ -193,8 +229,8 @@ const BELLI = [
   { k: 'fontana', prezzo: 300, nome: tr('Fontana', 'Fountain'), cosa: tr("una fontana con gli zampilli d'acqua", 'a fountain with jets of water'), uno: tr('la fontana', 'a fountain'), fatto: tr('Già comprata', 'Bought') },
   { k: 'lucine', prezzo: 350, plur: true, nome: tr('Lucine', 'Fairy lights'), cosa: tr('lucine colorate sul terminal e sulla torre, che si accendono a turno', 'coloured lights on the terminal and the tower, lighting up in turn'), uno: tr('le lucine', 'the fairy lights'), fatto: tr('Già comprate', 'Bought') },
 ];
-// all'Isola tutto costa una volta e mezza (i travestimenti no: valgono dappertutto)
-if (MARE) { const caro = p => Math.round(p * 0.15) * 10; for (const m of MERCE) { if (m.piu) m.piu = m.piu.map(caro); m.prezzi = m.prezzi.map(caro); } for (const b of BELLI) b.prezzo = caro(b.prezzo); }
+// all'Isola tutto costa una volta e mezza, in Montagna il doppio (i travestimenti no: valgono dappertutto)
+if (!PRIMO) { const caro = p => Math.round(p * QUI.caro / 10) * 10; for (const m of MERCE) { if (m.piu) m.piu = m.piu.map(caro); m.prezzi = m.prezzi.map(caro); } for (const b of BELLI) b.prezzo = caro(b.prezzo); }
 const TRAV_NUOVI = TRAVESTIMENTI.filter(t => t.prezzo);
 let TRAV_NUOVO = null;   // il travestimento appena comprato: lo porta il prossimo aereo che arriva
 function nuovoTravestimento() {   // (con tutti e soli i 12 soliti il caso pesca come prima: le prove restano uguali)
@@ -208,7 +244,7 @@ if (TEST && Q.has('trav')) NEG.trav = Q.get('trav') === 'tutti' ? TRAV_NUOVI.map
 function quanti(k, n = G.giorno) { const base = giornata(n)[CFG_DI[k]] || 0; return base ? Math.min(MAX_POSTI[k], base + (NEG.extra[k] || 0)) : 0; }
 // 25/12 sera: chi aveva già un aeroporto cresciuto da solo (prima gate, pompe, officine e la seconda piazzola arrivavano con le
 // giornate) se li ritrova come comprati, così non sparisce niente; si fa una volta sola (NEG.v: 2 gate, pompe e officine; 3 piazzole)
-if (!MARE && (NEG.v | 0) < 3) {
+if (PRIMO && (NEG.v | 0) < 3) {
   let d = 1;
   try { d = Math.max(Number(localStorage.getItem('aeroportino.giornata')) || 1, (JSON.parse(localStorage.getItem('aeroportino.partita')) || {}).giorno || 1); } catch (e) { }
   if (!TEST) {
@@ -220,6 +256,7 @@ if (!MARE && (NEG.v | 0) < 3) {
   }
   NEG.v = 3; salvaNegozio();
 }
+const gelaQui = () => !!QUI.imprevisti.ghiaccio && G.giorno >= QUI.imprevisti.ghiaccio;   // le piste possono già gelare?
 function conAcquisti(n) { const c = { ...giornata(n) }; for (const k in CFG_DI) c[CFG_DI[k]] = quanti(k, n); return c; }
 const PREMIO_TIMBRO = 25;   // monete in più per ogni timbro a fine giornata (le altre: una per passeggero o pacco)
 const PREMIO_GIORNATA = 50;   // il premio per aver superato una giornata: 50 monete per il numero della giornata (la 1: 50, la 5: 250…)
@@ -512,6 +549,112 @@ function aggiornaMare(dt) {
     p.y = Math.sin(t * 1.3 + b.ph) * 0.04; b.g.rotation.z = Math.sin(t * 1.1 + b.ph) * 0.05; }
   MARINA.faro.material.color.set(t % 2.6 < 0.9 ? '#ffe45c' : '#f6efd8');
 }
+/* ---------------- la Montagna: il paesaggio del terzo aeroporto (27/12 notte) ----------------
+   L'aeroporto sta in una conca fra le montagne, d'inverno: il prato gelato, la neve, gli abeti imbiancati, le baite col camino che fuma,
+   la funivia, la pista da fondo con gli sciatori (appena sotto l'ultima pista, così si vede anche sul telefono) e il laghetto ghiacciato
+   coi pattinatori. */
+const ALPI = { cabine: [], sciatori: [], pattini: [], camini: [], fumo: null, t: 0 };
+function omino(col, berretto, sci) {   // uno sciatore o un pattinatore; guarda verso +x
+  const g = new THREE.Group(); AERO.add(g);
+  mesh(new THREE.CapsuleGeometry(0.17, 0.3, 4, 10), col, { padre: g, y: 0.42 });
+  mesh(new THREE.SphereGeometry(0.16, 12, 10), '#f3cda6', { padre: g, y: 0.86 });
+  mesh(new THREE.SphereGeometry(0.17, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), berretto, { padre: g, y: 0.89 });
+  if (sci) for (const z of [-0.11, 0.11]) mesh(new THREE.BoxGeometry(1.15, 0.03, 0.08), '#e4574d', { padre: g, x: 0.08, y: 0.045, z, ombra: false });
+  return g;
+}
+function paesaggioMonti({ X0, X1, zS, t0, t1, piste }) {
+  const r = semeCasuale(33), Q = [], fx0 = X0 - 1.2, fx1 = X1 + 1.2, fz0 = -10.6, fz1 = zS + 2.4, zR = -14.6, zF = fz1 + 1.35;   // zF: la pista da fondo
+  const cx = (fx0 + fx1) / 2, cz = (fz0 + fz1) / 2, a = (fx1 - fx0) / 2, b = (fz1 - fz0) / 2, LX0 = cx - a - 45, LX1 = cx + a + 45;
+  const p0 = t0 - 0.6, p1 = t1 + 1.6, ex = t1 + 0.55, NEVE = '#ffffff', NEVE2 = '#e4eef6';
+  Object.assign(ALPI, { cabine: [], sciatori: [], pattini: [], camini: [], fumo: null });
+  const macchie = (l, y) => { const g = new THREE.CircleGeometry(1, 20); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); inSerie(g, l, { ombra: false }); };
+  // la neve attorno, con le ombre azzurrine dei dossi; il prato gelato dentro la recinzione, con le chiazze di neve
+  const dossi = []; for (let i = 0; i < 46; i++) dossi.push({ x: cx + (r() - 0.5) * (2 * a + 60), z: cz + (r() - 0.5) * (2 * b + 50), sx: 2.5 + r() * 4, sy: 1, sz: 1.0 + r() * 1.6, ry: r() * 0.8 - 0.4, col: NEVE2 });
+  macchie(dossi, 0.004);
+  isola(cx, cz, a + 0.9, b + 0.55, 0.008, NEVE, 2); isola(cx, cz, a + 0.35, b + 0.2, 0.012, C.erba, 5);
+  const chiazze = []; for (let i = 0; i < 30; i++) chiazze.push({ x: fx0 + 1 + r() * (fx1 - fx0 - 2), z: fz0 + 1 + r() * (fz1 - fz0 - 2), sx: 0.9 + r() * 2.0, sy: 1, sz: 0.6 + r() * 1.1, ry: r() * Math.PI, col: C.erba2 });
+  macchie(chiazze, 0.014);
+  // il parcheggio, la strada coi mucchi di neve ai lati, la pista da fondo coi due binari
+  Q.push([p0, -13.8, p1, -11.0, 0.017, C.asfalto], [p1 - 0.05, -14.0, p1 + 1.25, -11.0, 0.0172, C.asfalto], [ex - 0.26, -11.0, ex + 0.26, -7.0, 0.0185, C.vialetto]);
+  for (let x = p0 + 0.1; x <= p1 - 0.05; x += 0.72) Q.push([x, -12.02, x + 0.05, -11.05, 0.019, C.strisce], [x, -13.75, x + 0.05, -12.78, 0.019, C.strisce]);
+  Q.push([LX0, zR - 0.7, LX1, zR + 0.7, 0.018, C.asfalto], [LX0, zF - 0.62, LX1, zF + 0.62, 0.016, '#fdfeff']);
+  for (const z of [-0.42, -0.2, 0.2, 0.42]) Q.push([LX0, zF + z - 0.035, LX1, zF + z + 0.035, 0.018, '#c3d5e2']);
+  tappeto(Q);
+  const mucchi = [];
+  for (let x = LX0; x < LX1; x += 0.8 + r() * 0.9) for (const d of [-1.0, 1.0]) if (r() < 0.75 && !(d > 0 && x > p0 - 0.6 && x < p1 + 1.9)) mucchi.push({ x, z: zR + d * (1 + r() * 0.12), y: 0, sx: 0.45 + r() * 0.45, sy: 0.13 + r() * 0.1, sz: 0.26 + r() * 0.12, ry: (r() - 0.5) * 0.5, col: '#f6fafd' });
+  for (let x = p0; x < p1; x += 0.9 + r()) mucchi.push({ x, z: -14.0 + r() * 0.1, y: 0.02, sx: 0.45 + r() * 0.3, sy: 0.13, sz: 0.2, ry: 0, col: '#f6fafd' });
+  // il laghetto ghiacciato, a sud
+  const lx = cx - a * 0.3, lz = zF + 5.6, la = 5.2, lb = 2.5;
+  isola(lx, lz, la + 0.5, lb + 0.45, 0.009, NEVE, 3); isola(lx, lz, la, lb, 0.012, '#b7dcec', 3); isola(lx - 0.6, lz - 0.3, la * 0.6, lb * 0.5, 0.014, '#cbe8f3', 6);
+  const nelLago = (x, z, m = 0) => Math.abs(x - lx) < la + m && Math.abs(z - lz) < lb + m;
+  const libero = (x, z, m = 0) => !(x > fx0 - 0.9 - m && x < fx1 + 0.9 + m && z > fz0 - 0.7 && z < fz1 + 0.6 + m) && Math.abs(z - zR) > 1.7 && !(z < -10.2 && z > zR && x > p0 - 1 && x < p1 + 2) && Math.abs(z - zF) > 1.0 + m && !nelLago(x, z, 0.9);
+  // le montagne: a nord, dietro la strada, e lontano ai due lati; punte di roccia con la cima bianca
+  const roccia = new THREE.ConeGeometry(1, 1, 7).toNonIndexed(); roccia.computeVertexNormals();
+  const picchi = [], cime = [], monte = (x, z, w, h) => { const ry = r() * 6, k = 0.5 + r() * 0.12; picchi.push({ x, z, y: h / 2, sx: w, sy: h, sz: w * 0.8, ry, col: ['#93a3b4', '#a0aebd', '#8797a9'][Math.floor(r() * 3)] }); cime.push({ x, z, y: h - h * k / 2 + 0.05, sx: w * k * 1.05, sy: h * k, sz: w * 0.8 * k * 1.05, ry, col: '#ffffff' }); };
+  for (let x = LX0; x < LX1; x += 5.5 + r() * 3.5) monte(x, -30 - r() * 4, 6 + r() * 2.5, 7 + r() * 5);
+  for (const l of [-1, 1]) for (let z = -22; z < fz1 + 8; z += 7 + r() * 4) monte(cx + l * (a + 17 + r() * 5), z, 5 + r() * 2.5, 5 + r() * 4);
+  inSerie(roccia, picchi); inSerie(roccia, cime);
+  const suiMonti = (x, z) => picchi.some(p => Math.hypot(x - p.x, (z - p.z) / 0.8) < p.sx * 0.8);
+  // le baite: tronchi, il tetto carico di neve, le finestre accese, il camino
+  const case_ = [];
+  const baita = (x, z, w, d, h) => {
+    case_.push([x, z, w, d]);
+    box(w, h, d, '#b67f55', { x, y: h / 2, z }); box(w + 0.02, h * 0.34, d + 0.02, '#d9cfc2', { x, y: h * 0.17, z });
+    tetto(x, h, z, w + 0.7, d / 2 + 0.42, 0.95, '#fbfdff'); tetto(x, h - 0.09, z, w + 0.6, d / 2 + 0.36, 0.95, '#8a5a3c');
+    for (const k of w > 2.2 ? [-0.32, 0, 0.32] : [-0.25, 0.25]) box(0.3, 0.32, 0.03, '#ffd884', { x: x + k * w, y: h * 0.7, z: z + d / 2 + 0.01, ombra: false });
+    box(0.34, 0.5, 0.04, '#7a4e33', { x: x - 0.02 * w, y: 0.25, z: z + d / 2 + 0.02, ombra: false });
+    const kx = x + w * 0.27, kz = z - 0.25, ky = h + 1.05; box(0.28, 0.9, 0.28, '#a7a295', { x: kx, y: ky - 0.35, z: kz }); box(0.34, 0.08, 0.34, '#ffffff', { x: kx, y: ky + 0.12, z: kz }); ALPI.camini.push([kx, ky + 0.2, kz]);
+  };
+  for (let x = cx - a * 0.72, i = 0; x < cx + a * 0.8; x += 5 + r() * 3.5, i++) baita(x, zR - 3.4 - r() * 0.8, 1.9 + r() * 0.9, 1.5, 0.95 + r() * 0.25);
+  baita(lx + la + 3.4, lz + 0.3, 2.6, 1.7, 1.1);
+  const inCasa = (x, z) => case_.some(([hx, hz, w, d]) => Math.abs(x - hx) < w / 2 + 1.1 && Math.abs(z - hz) < d / 2 + 1.0);
+  // gli abeti: tre coni verdi, ognuno col suo cappuccio di neve; fitti lontano, radi vicino all'aeroporto
+  const verdi = [], neve = [], tronchi = [], cono = new THREE.ConeGeometry(1, 1, 8);
+  const abete = (x, z, s) => {
+    const col = ['#4f8f6b', '#5a9b74', '#45825f'][Math.floor(r() * 3)], ry = r() * 6;
+    tronchi.push({ x, z, y: 0.15 * s, sx: s, sy: s, col: '#8a6242' });
+    for (const [y, w, h] of [[0.72, 0.78, 0.95], [1.25, 0.6, 0.85], [1.74, 0.4, 0.75]]) { verdi.push({ x, z, y: y * s, sx: w * s, sy: h * s, ry, col }); neve.push({ x, z, y: (y + h * 0.235) * s, sx: w * 0.6 * s, sy: h * 0.56 * s, ry, col: '#ffffff' }); }
+  };
+  const vicini = [], posa = (x, z, s) => { if (!libero(x, z, 0.35 * s) || inCasa(x, z) || suiMonti(x, z) || vicini.some(p => Math.hypot(x - p[0], z - p[1]) < 1.15)) return; vicini.push([x, z]); abete(x, z, s); };
+  for (let i = 0; i < 150; i++) { const l = r() < 0.5 ? -1 : 1; posa(cx + l * (a + 1.6 + r() * r() * 14), -13 + r() * (fz1 + 15), 0.8 + r() * 0.55); }
+  for (let i = 0; i < 110; i++) posa(LX0 + 20 + r() * (LX1 - LX0 - 40), zR - 2.2 - r() * 11, 0.85 + r() * 0.6);
+  for (let i = 0; i < 90; i++) posa(LX0 + 20 + r() * (LX1 - LX0 - 40), zF + 1.6 + r() * 12, 0.8 + r() * 0.5);
+  inSerie(cono, verdi); inSerie(cono, neve, { ombra: false }); inSerie(new THREE.CylinderGeometry(0.12, 0.15, 0.3, 6), tronchi);
+  // qualche masso con la neve sopra
+  const sassi = [], cappucci = []; for (let i = 0; i < 16; i++) { const x = cx + (r() - 0.5) * (2 * a + 16), z = r() < 0.5 ? zF + 1.6 + r() * 6 : -9 + r() * (fz1 + 8); if (!libero(x, z) || inCasa(x, z)) continue; const q = 0.28 + r() * 0.35; sassi.push({ x, z, y: q * 0.3, sx: q, sy: q * 0.8, ry: r() * 3, col: '#a3adb8' }); cappucci.push({ x, z, y: q * 0.62, sx: q * 0.8, sy: q * 0.42, ry: r() * 3, col: '#ffffff' }); }
+  inSerie(new THREE.IcosahedronGeometry(1, 0), sassi); inSerie(new THREE.IcosahedronGeometry(1, 1), [...mucchi, ...cappucci], { ombra: false });
+  // il pupazzo di neve, fuori dallo steccato a est
+  { const px = fx1 + 1.15, pz = clamp(ZT + 3, fz0, fz1 - 1.5);
+    for (const [y, q] of [[0.36, 0.44], [0.93, 0.33], [1.37, 0.24]]) am(new THREE.SphereGeometry(q, 16, 12), '#ffffff', { x: px, y, z: pz });
+    const n = am(new THREE.ConeGeometry(0.05, 0.28, 8), '#f08a2e', { x: px - 0.03, y: 1.36, z: pz + 0.34, ombra: false }); n.rotation.x = Math.PI / 2;
+    for (const [dx, dy, dz] of [[-0.09, 1.45, 0.21], [0.09, 1.45, 0.21], [0, 1.02, 0.32], [0, 0.84, 0.33]]) am(new THREE.SphereGeometry(0.032, 8, 6), '#2b2a28', { x: px + dx, y: dy, z: pz + dz, ombra: false });
+    const sc = am(new THREE.TorusGeometry(0.23, 0.065, 8, 20), '#e4574d', { x: px, y: 1.17, z: pz }); sc.rotation.x = Math.PI / 2; box(0.11, 0.36, 0.05, '#e4574d', { x: px + 0.13, y: 1.0, z: pz + 0.31 });
+    cil(0.17, 0.17, 0.26, 14, '#3d4a57', { x: px, y: 1.68, z: pz }); cil(0.28, 0.28, 0.04, 14, '#3d4a57', { x: px, y: 1.56, z: pz }); }
+  // la funivia: i piloni, il cavo e le cabine che vanno e vengono
+  const zC = zR - 6.4, hC = 4.6;
+  for (const z of [zC - 0.45, zC + 0.45]) box(LX1 - LX0, 0.045, 0.045, '#55606b', { x: cx, y: hC, z, ombra: false });
+  for (let x = cx - 26; x <= cx + 26; x += 13) { cil(0.13, 0.2, hC, 8, '#8d98a4', { x, y: hC / 2, z: zC }); box(0.22, 0.14, 1.25, '#6e7a86', { x, y: hC, z: zC }); box(0.8, 0.1, 0.8, '#ffffff', { x, y: 0.05, z: zC, ombra: false }); }
+  ['#e4574d', '#f2b632', '#4f9fd0', '#59b98d'].forEach((col, i) => {
+    const g = new THREE.Group(), v = i % 2 ? -0.95 : 0.95; g.position.set(cx - 30 + i * 17, hC, zC + (v > 0 ? 0.45 : -0.45)); AERO.add(g);
+    mesh(new THREE.BoxGeometry(0.06, 0.55, 0.06), '#55606b', { padre: g, y: -0.27, ombra: false }); mesh(new THREE.BoxGeometry(1.2, 0.8, 0.75), col, { padre: g, y: -0.95 });
+    mesh(new THREE.BoxGeometry(1.22, 0.34, 0.77), '#dff0f7', { padre: g, y: -0.83, ombra: false }); mesh(new THREE.BoxGeometry(1.25, 0.09, 0.8), '#ffffff', { padre: g, y: -0.52, ombra: false });
+    ALPI.cabine.push({ g, v, x0: cx - 38, x1: cx + 38, f: r() * 6 });
+  });
+  // gli sciatori sulla pista da fondo, i pattinatori sul lago, il fumo dei camini
+  const TUTE = ['#4f7fd0', '#f2b632', '#59b98d', '#b06fc4', '#ee8a4e'], BER = ['#e4574d', '#ffffff', '#f2c94c', '#3b6fd4', '#59b98d'];
+  for (let i = 0; i < 4; i++) { const v = (i % 2 ? -1 : 1) * (1.2 + r() * 0.6), g = omino(TUTE[i], BER[i], true); g.position.set(cx + (r() - 0.5) * 2 * a, 0, zF + (v > 0 ? 0.31 : -0.31)); g.rotation.y = v > 0 ? 0 : Math.PI; ALPI.sciatori.push({ g, v, x0: cx - a - 14, x1: cx + a + 14, f: r() * 6 }); }
+  for (let i = 0; i < 4; i++) ALPI.pattini.push({ g: omino(TUTE[4 - i], BER[(i + 2) % 5], false), a: r() * 6.28, w: (0.32 + r() * 0.25) * (i % 2 ? -1 : 1), qx: la * (0.4 + r() * 0.35), qz: lb * (0.35 + r() * 0.4), x: lx, z: lz });
+  ALPI.fumo = inSerie(new THREE.IcosahedronGeometry(1, 1), ALPI.camini.flatMap(() => [0, 1, 2]).map(() => ({ x: 0, z: 0, y: -5, sx: 0.01, col: '#f4f6f8' })), { ombra: false });
+  dentroRecinto({ r, fx0, fx1, fz0, fz1, ex, piste, p0, p1, zR, LX0, LX1 });
+}
+function aggiornaMonti(dt) {
+  if (!MONTI || !ALPI.fumo) return; const t = (ALPI.t += dt);
+  for (const c of ALPI.cabine) { const p = c.g.position; p.x += c.v * dt; if (p.x > c.x1) p.x = c.x0; if (p.x < c.x0) p.x = c.x1; c.g.rotation.z = Math.sin(t * 1.2 + c.f) * 0.05; }
+  for (const s of ALPI.sciatori) { const p = s.g.position; p.x += s.v * dt * (1 + 0.45 * Math.sin(t * 3.4 + s.f)); if (p.x > s.x1) p.x = s.x0; if (p.x < s.x0) p.x = s.x1; s.g.children[0].rotation.z = -0.22 - 0.14 * Math.sin(t * 3.4 + s.f); }
+  for (const s of ALPI.pattini) { s.a += s.w * dt; s.g.position.set(s.x + Math.cos(s.a) * s.qx, 0, s.z + Math.sin(s.a) * s.qz); s.g.rotation.y = Math.atan2(-Math.cos(s.a) * s.qz * Math.sign(s.w), -Math.sin(s.a) * s.qx * Math.sign(s.w)); s.g.rotation.z = Math.sin(t * 2 + s.a) * 0.08; }
+  ALPI.camini.forEach(([x, y, z], i) => { for (let k = 0; k < 3; k++) { const u = (t * 0.22 + k / 3 + i * 0.37) % 1, q = (0.1 + 0.26 * u) * Math.min(1, (1 - u) * 3, u * 8); oM.position.set(x + u * u * 1.1, y + u * 1.9, z); oM.rotation.set(0, 0, 0); oM.scale.setScalar(Math.max(0.001, q)); oM.updateMatrix(); ALPI.fumo.setMatrixAt(i * 3 + k, oM.matrix); } });
+  ALPI.fumo.instanceMatrix.needsUpdate = true;
+}
 function aggiornaTraffico(dt) {   // le automobili sulla strada vanno avanti e, uscite da una parte, rientrano dall'altra
   const T = TRAFFICO; if (!T) return;
   const o = new THREE.Object3D();
@@ -637,6 +780,24 @@ function insegna(s, x, y, z, alto = 1.5) {
   const n = s.quanti > 1 ? s.n : 0, m = new THREE.Mesh(new THREE.PlaneGeometry(alto * (n ? 1.75 : 1), alto), matInsegna(s.tipo, n));
   m.position.set(x, y, z); m.rotation.x = -0.5; AERO.add(m); return m;
 }
+// i riscaldatori comprati: cinque stufette per lato, con la resistenza che si accende d'arancione quando la pista gela; al livello 2 sono
+// più grandi e si accendono anche le strisce sotto l'asfalto. Li comanda imprevisti.js (scaldaPista: k da 0, spenti, a 1, accesi)
+const RISCALDI = {};
+function riscaldatori(p, liv) {
+  const m = new THREE.MeshBasicMaterial({ color: '#7c5a49' }), sotto = new THREE.MeshBasicMaterial({ color: '#ff9a3c', transparent: true, opacity: 0, depthWrite: false }), strisce = [], lun = p.x1 - p.x0, q = liv > 1 ? 1.3 : 1;
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
+    const x = p.x0 + lun * (0.29 + 0.43 * i / 4), z = p.z + s * (LP / 2 + 0.42);
+    box(0.95 * q, 0.34 * q, 0.26, '#4d5660', { x, y: 0.17 * q + 0.03, z }); box(0.78 * q, 0.19 * q, 0.06, m, { x, y: 0.19 * q + 0.03, z: z - s * 0.12, ombra: false }); box(0.78 * q, 0.03, 0.12, m, { x, y: 0.34 * q + 0.045, z, ombra: false });
+  }
+  if (liv > 1) for (const dz of [-1.1, -0.55, 0, 0.55, 1.1]) strisce.push(box(lun * 0.56, 0.006, 0.13, sotto, { x: p.x0 + lun * 0.46, y: 0.068, z: p.z + dz, ombra: false }));
+  for (const x of strisce) { x.receiveShadow = false; x.visible = false; }
+  RISCALDI[p.id] = { m, sotto, strisce };
+}
+function scaldaPista(id, k) {
+  const r = RISCALDI[id]; if (!r) return;
+  r.m.color.set('#7c5a49').lerp(ACCESO, k); r.sotto.opacity = 0.85 * k; for (const x of r.strisce) x.visible = k > 0.02;
+}
+const ACCESO = new THREE.Color('#ff7a1c');
 const mescola = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 // la zona di un tipo di posti: un piazzale chiaro del suo colore, col bordo pieno
 function zona(tipo, x0, x1, z0, z1) {
@@ -668,7 +829,7 @@ function costruisci(L) {
   NODI.H = [-xc, z1 - 3.1]; ARCHI.push(['T' + (vie.length - 1), 'H', 1]);
 
   // le piste, tutte uguali, una sotto l'altra: chi atterra si ferma in R, prima del raccordo, così non blocca chi sale dalle altre
-  const piste = [];
+  const piste = []; for (const k in RISCALDI) delete RISCALDI[k];
   for (let k = 1; k <= cfg.piste; k++) {
     const p = { k, id: 'pista' + k, z: z1 + (k - 1) * DPZ, xh: -xc, xe: xc, xr: xc - 5.8, x0: -xc - 1.4, x1: xc + 1.4, via: null };
     piste.push(p); RUNWAY[p.id] = p; PISTE.push(p.id); OCC[p.id] = null;
@@ -677,6 +838,7 @@ function costruisci(L) {
     box(lun, 0.05, LP, C.pista, { x: cx, y: 0.028, z: p.z, ombra: false });
     for (let x = p.x0 + 4.2; x <= p.x1 - 4.1; x += 2.5) box(1.2, 0.012, 0.16, C.bianco, { x, y: 0.058, z: p.z, ombra: false });
     for (const sx of [p.x0 + 0.9, p.x1 - 0.9]) for (let j = -3; j <= 3; j++) if (j) box(1.4, 0.012, 0.2, C.bianco, { x: sx, y: 0.058, z: p.z + j * 0.38, ombra: false });
+    if (NEG.livelli.riscaldo && !VETRINA) riscaldatori(p, NEG.livelli.riscaldo);
     // il segnalino da toccare: ogni pista il suo un po' più a destra di quello sopra, così non si coprono mai
     // (richiesta del 27/12: «sono quasi sovrapposti i pulsantini della scelta della pista»)
     p.tx = p.x0 + lun * (cfg.piste > 1 ? 0.42 + 0.15 * (k - 1) : 0.56); p.tz = p.z;
@@ -884,7 +1046,7 @@ function costruisci(L) {
   { const m = am(new THREE.ConeGeometry(0.22, 0.9, 12, 1, true), new THREE.MeshLambertMaterial({ color: C.manica, side: THREE.DoubleSide }), { x: mx + 0.45, y: 1.68, z: mz }); m.rotation.z = Math.PI / 2 + 0.25; }
 
   // il paesaggio attorno
-  (MARE ? paesaggioMare : paesaggio)({ X0: D.xa, X1: Math.max(D.xb, X1), zS: D.zS, t0: TERM.t0, t1: TERM.t1, piste });
+  (MARE ? paesaggioMare : MONTI ? paesaggioMonti : paesaggio)({ X0: D.xa, X1: Math.max(D.xb, X1), zS: D.zS, t0: TERM.t0, t1: TERM.t1, piste });
 
   // il cielo: il giro d'attesa sopra il terminal (gli aerei entrano da punti a caso del bordo: puntoAlBordo)
   CENTRO.x = 0;
@@ -960,6 +1122,9 @@ const TIPI = {
   // (27/12 sera) il personaggio dell'Isola
   ondina: { nome: 'Ondina', colore: C.ondina, scala: 1.85, posti: [14, 22], serbatoio: 1.3, pazienza: 52, voce: 1.22, sempre: ['lavaggio'],
            canti: { arrivo: ['allegra-2', 'dolce'], attesa: 'canticchia' }, chi: tr("l'idrovolante coi galleggianti: arriva dal mare piena di sale, e vuole sempre il lavaggio", 'the seaplane with floats: she comes in from the sea covered in salt, and always wants a wash') },
+  // (27/12 notte) il personaggio della Montagna
+  fiocco: { nome: 'Fiocco', colore: C.fiocco, scala: 1.85, posti: [12, 20], serbatoio: 1.6, pazienza: 50, voce: 0.98, sempre: ['pieno', 'officina'],
+           canti: { arrivo: ['allegra-3', 'canticchia'], attesa: 'canticchia' }, chi: tr("l'aereo rosso con gli sci: arriva dal ghiacciaio infreddolito, e vuole sempre il pieno e l'officina per scaldare il motore", 'the red plane on skis: he comes in freezing from the glacier, and always wants fuel and the workshop to warm up his engine') },
 };
 for (const k in TIPI) TIPI[k].id = k;
 // le forme: R = raggio della testa (dove stanno faccina e travestimento), rb = raggio del corpo (più magro della testa: richiesta del
@@ -967,7 +1132,7 @@ for (const k in TIPI) TIPI[k].id = k;
 // (27/12: «la testa ancora più grande ed espressiva e il corpo più piccolo»: testa +19%, corpo più magro del 15% e più corto del 13%)
 // (27/12 sera: «grandi fino a praticamente il doppio») ali e code più corte, corpo appena più corto: a parità di spazio in piazzola
 // (5,4 di apertura) l'aereo, e soprattutto la faccia, è più grande di un terzo; il resto lo fa la disposizione nuova dell'aeroporto
-const FORME = { pippo: { R: 0.57, rb: 0.3, Lf: 1.0, Y: 0.86 }, lilla: { R: 0.57, rb: 0.3, Lf: 1.45, Y: 0.88 }, bruno: { R: 0.66, rb: 0.38, Lf: 1.25, Y: 0.98 }, gigia: { R: 0.63, rb: 0.35, Lf: 1.85, Y: 0.94 }, ondina: { R: 0.58, rb: 0.33, Lf: 1.3, Y: 1.08 } };
+const FORME = { pippo: { R: 0.57, rb: 0.3, Lf: 1.0, Y: 0.86 }, lilla: { R: 0.57, rb: 0.3, Lf: 1.45, Y: 0.88 }, bruno: { R: 0.66, rb: 0.38, Lf: 1.25, Y: 0.98 }, gigia: { R: 0.63, rb: 0.35, Lf: 1.85, Y: 0.94 }, ondina: { R: 0.58, rb: 0.33, Lf: 1.3, Y: 1.08 }, fiocco: { R: 0.58, rb: 0.33, Lf: 1.2, Y: 1.0 } };
 // quanto è grosso il corpo a una distanza z dal centro (il muso verso +z): la testa tonda, il collo che si stringe, poi il corpo
 // che si assottiglia fino a metà verso la coda, che finisce tonda
 function raggioCorpo(F, z) {
@@ -1052,6 +1217,21 @@ function creaAereo(tipo) {
       const s = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), C.scuro, { padre: corpo, x: sx * 0.56, y: ya - 0.24, z: 0.2 }); s.rotation.z = -sx * 0.95;
     }
     ruote = [[-0.58, -0.25, 0.13], [0.58, -0.25, 0.13], [-0.58, 0.6, 0.11], [0.58, 0.6, 0.11]];
+  } else if (tipo.id === 'fiocco') {   // l'aereo da ghiacciaio: ala alta coi montanti, l'elica sul muso, due sci lunghi con la punta all'insù e le ruotine in mezzo
+    const ya = Y + rAt(0.2) - 0.02; ala(2.3, 0.64, ya, 0.2);
+    finestrini(2, -0.35, 0.1, Y + 0.05);
+    deriva(0.56, 0.54, CODA - 0.22, -0.4);
+    mesh(new THREE.BoxGeometry(1.15, 0.07, 0.36), ALI, { padre: corpo, y: Y + 0.12, z: CODA - 0.32 });
+    const ogiva = mesh(new THREE.ConeGeometry(0.12, 0.24, 14), scuro, { padre: corpo, y: Y, z: NASO + R + 0.06 }); ogiva.rotation.x = Math.PI / 2;
+    elica(0, Y, NASO + R + 0.02, 1.0);
+    for (const sx of [-1, 1]) {
+      mesh(new THREE.BoxGeometry(0.27, 0.06, 1.75), col, { padre: corpo, x: sx * 0.52, y: 0.13, z: 0.2 });
+      const punta = mesh(new THREE.BoxGeometry(0.27, 0.06, 0.4), col, { padre: corpo, x: sx * 0.52, y: 0.23, z: 1.22 }); punta.rotation.x = -0.55;
+      mesh(new THREE.BoxGeometry(0.07, 0.03, 1.5), C.bianco, { padre: corpo, x: sx * 0.52, y: 0.17, z: 0.2, ombra: false });
+      const s = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.78, 6), C.scuro, { padre: corpo, x: sx * 0.54, y: ya - 0.24, z: 0.2 }); s.rotation.z = -sx * 0.95;
+      const g = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 6), C.scuro, { padre: corpo, x: sx * 0.4, y: 0.45, z: 0.62 }); g.rotation.z = sx * 0.42;
+    }
+    ruote = [[-0.52, -0.05, 0.13], [0.52, -0.05, 0.13], [0, CODA - 0.3, 0.09]];
   } else {   // Gigia, la grande: un jet con le ali a freccia e due motori sotto
     for (const sx of [-1, 1]) {
       const a = mesh(new THREE.BoxGeometry(1.3, 0.08, 0.74), ALI, { padre: corpo, x: sx * 0.8, y: Y - 0.14, z: -0.15 }); a.rotation.y = sx * 0.32;
@@ -1132,7 +1312,7 @@ function creaAereo(tipo) {
   // la pazienza: una barretta colorata sull'ala, accanto alla carlinga, che si accorcia verso la fusoliera e passa dal verde al rosso
   // (richiesta del 25/12 mattina: prima stava in fondo al fumetto). Gigia ha le ali a freccia: la barretta segue l'ala.
   const SU_ALA = { pippo: [0, Y - 0.08, 0.05, 0, rAt(0.05) + 0.06, 0.86], lilla: [0, Y + rAt(0.3) - 0.02, 0.3, 0, rAt(0.3) + 0.07, 0.9],
-                   ondina: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], bruno: [0, Y + rAt(0.2) - 0.03, 0.2, 0, rAt(0.2) + 0.06, 0.88], gigia: [0.8, Y - 0.14, -0.15, 0.32, -0.42, 1.0] }[tipo.id];
+                   ondina: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], fiocco: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], bruno: [0, Y + rAt(0.2) - 0.03, 0.2, 0, rAt(0.2) + 0.06, 0.88], gigia: [0.8, Y - 0.14, -0.15, 0.32, -0.42, 1.0] }[tipo.id];
   // (27/12: «evidenzia meglio la barra sull'ala, usa un colore anche più vivido») su tutte e due le ali, più spessa, su un binario
   // scuro col bordo bianco (si vede su qualunque colore), e coi colori accesi: verde, giallo, arancio, rosso
   const LB = SU_ALA[5], BARRA = new THREE.MeshBasicMaterial({ color: 0x22dd55 });
@@ -2873,7 +3053,7 @@ function segnaOk(id) {   // il «✓» sul posto appena prenotato
 const $ = id => document.getElementById(id);
 function aggiornaConti() {
   $('c-partiti').textContent = G.partiti; $('c-pass').textContent = G.passeggeri; $('c-monete').textContent = NEG.monete;
-  $('c-giorno').textContent = (NEG.mareMio || MARE ? LUOGHI[LUOGO].nome + ' · ' : '') + tr('Giornata ', 'Day ') + G.giorno + tr(' · aerei ', ' · planes ') + G.arrivati + '/' + giornata(G.giorno).aerei;
+  $('c-giorno').textContent = (luoghiMiei().length > 1 ? QUI.nome + ' · ' : '') + tr('Giornata ', 'Day ') + G.giorno + tr(' · aerei ', ' · planes ') + G.arrivati + '/' + giornata(G.giorno).aerei;
   invitoNegozio();
 }
 // L'INVITO AL NEGOZIO (richiesta del 25/12 sera): appena le monete bastano per l'acquisto più utile, il sacchetto giallo pulsa e
@@ -2883,6 +3063,8 @@ function aggiornaConti() {
 const ORDINE_ACQUISTI = [['sosta', 2], ['pista', 2], ['gate', 2], ['pompa', 2], ['officina', 2], ['pista', 3], ['gate', 3], ['lavaggio', 2], ['pompa', 3],
   ['officina', 3], ['sosta', 3], ['lavaggio', 3], ['sala', 1],
   ['gate', 'L2'], ['pompa', 'L2'], ['officina', 'L2'], ['lavaggio', 'L2'], ['gate', 'L3'], ['pompa', 'L3'], ['officina', 'L3'], ['lavaggio', 'L3']];
+// i riscaldatori: in Montagna, dove gela spesso, subito dopo la seconda pista; in Campagna quando il resto c'è quasi tutto
+ORDINE_ACQUISTI.splice(MONTI ? 2 : 11, 0, ['riscaldo', 1]); ORDINE_ACQUISTI.splice(MONTI ? 9 : 14, 0, ['riscaldo', 2]);
 // (27/12, a tarda sera: «se vedi che il gioco si fa difficile per un principiante suggerisci il prossimo acquisto») quanti secondi hanno
 // aspettato gli aerei, in questa giornata, per ogni tipo di posto: dove c'è più fila c'è l'acquisto che serve di più
 const ATTESE = { pista: 0, gate: 0, pompa: 0, officina: 0, lavaggio: 0, sosta: 0 }, FILA = 12;   // FILA: i secondi da cui conta come una fila vera
@@ -2916,17 +3098,17 @@ function suggerisci(dt) {
   const c = acquistoUtile(); if (!c) return;
   AIUTO.fra = 40; AIUTO.volte++; AIUTO.persi = G.persi;
   const manca = c.prezzo - NEG.monete;
-  G.flash = 7; G.flashTesto = tr(`Troppa fila per ${PERCHE[c.k]}: `, `Too long a queue for ${PERCHE[c.k]}: `) + (manca <= 0 ? tr(`nel negozio c'è ${c.testo}!`, `the shop has ${c.testo}!`) : tr(`con altre ${manca} monete compri ${c.testo}`, `${manca} more coins buy you ${c.testo}`));
+  G.flash = 7; G.flashTesto = tr(`Troppa fila per ${PERCHE[c.k]}: `, `Too long a queue for ${PERCHE[c.k]}: `) + (manca <= 0 ? tr(`nel negozio puoi comprare ${c.testo}!`, `the shop has ${c.testo}!`) : tr(`con altre ${manca} monete compri ${c.testo}`, `${manca} more coins buy you ${c.testo}`));
   if (manca <= 0) { INVITO.visto = null; INVITO.detto = c.id; invitoNegozio(); SUONI.suona('moneta', { vol: 0.5, rate: 1.2 }); }
 }
-const isolaPronta = () => !NEG.mareMio && !MARE && NEG.monete >= PREZZO_ISOLA;   // le monete bastano per il secondo aeroporto
-const ISOLA = () => ({ id: 'isola', prezzo: PREZZO_ISOLA, testo: tr("l'Isola, il tuo secondo aeroporto", 'the Island, your second airport') });
+const LUOGO_NUOVO = l => ({ id: 'luogo-' + l, luogo: l, prezzo: LUOGHI[l].prezzo, testo: LUOGHI[l].uno });   // un aeroporto da comprare
 function acquistoConsigliato() {
-  if (isolaPronta()) return ISOLA();   // (richiesta del 27/12) un aeroporto nuovo prima di tutto il resto
+  if (luogoPronto()) return LUOGO_NUOVO(luogoPronto());   // (richiesta del 27/12) un aeroporto nuovo prima di tutto il resto
   const utile = acquistoUtile(); if (utile) return utile;
   for (const [k, che] of ORDINE_ACQUISTI) {
     const m = MERCE.find(x => x.k === k), l = NEG.livelli[k];
     if (k === 'sala') { if (!l) return { id: 'sala', k, prezzo: m.prezzi[1], testo: tr("la sala d'attesa con la musica", 'the waiting room with music') }; continue; }
+    if (k === 'riscaldo') { if (gelaQui() && l < che) return { id: k + che, k, prezzo: m.prezzi[l + 1], testo: l ? tr("il riscaldamento sotto l'asfalto", 'heating under the tarmac') : m.uno }; continue; }
     const q = quanti(k);
     if (!q) continue;   // il lavaggio, prima della giornata 5
     if (typeof che === 'number') { if (q < che) return { id: k + che, k, prezzo: m.piu[Math.min(NEG.extra[k] || 0, m.piu.length - 1)], testo: m.uno.split(':')[0] }; continue; }
@@ -2935,7 +3117,7 @@ function acquistoConsigliato() {
   }
   // (25/12, a tarda sera) quando c'è tutto: le cose per bellezza, un abbellimento e un travestimento a turno; la prima che le monete pagano
   const altri = [];
-  if (!NEG.mareMio && !MARE) altri.push(ISOLA());
+  if (prossimoLuogo()) altri.push(LUOGO_NUOVO(prossimoLuogo()));
   for (let i = 0; i < Math.max(BELLI.length, TRAV_NUOVI.length); i++) {
     const b = BELLI[i], t = TRAV_NUOVI[i];
     if (b && !NEG.belli[b.k]) altri.push({ id: 'bello-' + b.k, prezzo: b.prezzo, testo: b.uno });
@@ -2959,12 +3141,12 @@ function invitoNegozio() {
 function rigaInvito() {
   const u = acquistoUtile(), c = invitoPossibile();
   // la giornata è stata dura e le monete non bastano ancora: si dice cosa comprare appena si può
-  if (u && G.persi && NEG.monete < u.prezzo && !(c && c.id === 'isola')) return `<span class="invito">${MONETA}<span>` + tr(`<b>Un consiglio:</b> gli aerei hanno aspettato tanto ${PERCHE[u.k]}. Con altre ${u.prezzo - NEG.monete} monete puoi comprare ${u.testo}.`, `<b>A tip:</b> the planes waited a long time for ${PERCHE[u.k]}. ${u.prezzo - NEG.monete} more coins buy you ${u.testo}.`) + '</span></span>';
+  if (u && G.persi && NEG.monete < u.prezzo && !(c && c.luogo)) return `<span class="invito">${MONETA}<span>` + tr(`<b>Un consiglio:</b> gli aerei hanno aspettato tanto ${PERCHE[u.k]}. Con altre ${u.prezzo - NEG.monete} monete puoi comprare ${u.testo}.`, `<b>A tip:</b> the planes waited a long time for ${PERCHE[u.k]}. ${u.prezzo - NEG.monete} more coins buy you ${u.testo}.`) + '</span></span>';
   if (!c || c.id === INVITO.visto) return '';
   INVITO.detto = c.id;
-  if (c.id === 'isola') return `<span class="invito grande">${ICONA_LUOGHI.mare}<span>` + tr(`<b>Puoi comprare un nuovo aeroporto!</b> Nel negozio, in cima, c'è l'Isola per ${c.prezzo} monete.`, `<b>You can buy a new airport!</b> At the top of the shop there is the Island for ${c.prezzo} coins.`) + '</span></span>';
-  if (c.utile) return `<span class="invito">${MONETA}<span>` + tr(`<b>Un consiglio:</b> gli aerei hanno aspettato tanto ${PERCHE[c.k]}. Nel negozio c'è ${c.testo} per ${c.prezzo} monete.`, `<b>A tip:</b> the planes waited a long time for ${PERCHE[c.k]}. The shop has ${c.testo} for ${c.prezzo} coins.`) + '</span></span>';
-  return `<span class="invito">${MONETA}<span>` + tr(`<b>Puoi fare acquisti:</b> nel negozio c'è ${c.testo} per ${c.prezzo} monete.`, `<b>You can go shopping:</b> the shop has ${c.testo} for ${c.prezzo} coins.`) + '</span></span>';
+  if (c.luogo) return `<span class="invito grande">${ICONA_LUOGHI[c.luogo]}<span>` + tr(`<b>Puoi comprare un nuovo aeroporto!</b> Nel negozio, in cima, c'è ${LUOGHI[c.luogo].la} per ${c.prezzo} monete.`, `<b>You can buy a new airport!</b> At the top of the shop: ${LUOGHI[c.luogo].la}, for ${c.prezzo} coins.`) + '</span></span>';
+  if (c.utile) return `<span class="invito">${MONETA}<span>` + tr(`<b>Un consiglio:</b> gli aerei hanno aspettato tanto ${PERCHE[c.k]}. Nel negozio puoi comprare ${c.testo} per ${c.prezzo} monete.`, `<b>A tip:</b> the planes waited a long time for ${PERCHE[c.k]}. The shop has ${c.testo} for ${c.prezzo} coins.`) + '</span></span>';
+  return `<span class="invito">${MONETA}<span>` + tr(`<b>Puoi fare acquisti:</b> con ${c.prezzo} monete compri ${c.testo}.`, `<b>You can go shopping:</b> the shop has ${c.testo} for ${c.prezzo} coins.`) + '</span></span>';
 }
 const elenco = v => { v = [...new Set(v)]; return v.length <= 1 ? (v[0] || '') : v.slice(0, -1).join(', ') + tr(' o ', ' or ') + v[v.length - 1]; };
 // di chi parla il messaggio: l'aereo scelto, se no quello che ha più bisogno di te
@@ -2991,7 +3173,7 @@ function consiglio() {
     const v = G.sel === x ? x.scelte().map(n => nome(n)) : []; if (!v.length) return '';
     return x.inViaggio() ? x.tipo.nome + tr(' va ', ' is going ') + nome(x.meta(), 1) + tr(' · per cambiare o prenotare tocca ', ' · to change or book, tap ') + elenco(v) : tr('Prenota la prossima tappa di ', 'Book the next stop for ') + x.tipo.nome + tr(': tocca ', ': tap ') + elenco(v);
   };
-  if (VETRINA) t = Q.get('vetrina') === 'umori' ? tr('Gli umori: contento, aspetta, impaziente, arrabbiato', 'The moods: happy, waiting, impatient, angry') : Q.get('vetrina') === 'tipi' ? tr('Gli aeroplanini: Pippo, Lilla, Bruno, Gigia e Ondina', 'The little planes: Pippo, Lilla, Bruno, Gigia and Ondina') : tr('La vetrina dei travestimenti', 'The costume parade');
+  if (VETRINA) t = Q.get('vetrina') === 'umori' ? tr('Gli umori: contento, aspetta, impaziente, arrabbiato', 'The moods: happy, waiting, impatient, angry') : Q.get('vetrina') === 'tipi' ? tr('Gli aeroplanini: Pippo, Lilla, Bruno, Gigia, Ondina e Fiocco', 'The little planes: Pippo, Lilla, Bruno, Gigia, Ondina and Fiocco') : tr('La vetrina dei travestimenti', 'The costume parade');
   else if (G.flash > 0) t = G.flashTesto;
   else if (G.sel && G.sel === a && prossimaTappa(a)) t = prossimaTappa(a);
   else if (!a) t = G.fine ? '' : G.partiti + G.persi === 0 ? tr('Arriva un aeroplanino…', 'A little plane is coming…') : G.ultimoPerso ? tr('Peccato… arriva il prossimo', 'Too bad… here comes the next one') : tr('Buon viaggio! Arriva il prossimo…', 'Have a good trip! Here comes the next one…');
@@ -3087,7 +3269,7 @@ function iniziaGiornata(n) {
     for (const [k, testo] of NOVITA) if (cfg[k] > prima[k]) righe.push(tr('<b>Novità:</b> ', '<b>New:</b> ') + testo + '.');
     for (const t of cfg.tipi) if (!prima.tipi.includes(t)) { righe.push(tr(`<b>Arriva ${TIPI[t].nome}</b>, `, `<b>Here comes ${TIPI[t].nome}</b>, `) + `${TIPI[t].chi}.`); G.primoNuovo = t; }
   }
-  if (n === 1 && MARE) { G.primoNuovo = 'ondina'; righe.push(tr("<b>Benvenuto all'Isola!</b> Il tuo secondo aeroporto, in mezzo al mare: si riparte da una pista e un gate, ma qui c'è subito il lavaggio, gli aerei sono di più e hanno meno pazienza.", '<b>Welcome to the Island!</b> Your second airport, in the middle of the sea: you start again from one runway and one gate, but the wash is there straight away, and there are more planes, with less patience.'), tr('<b>Arriva Ondina</b>, ', '<b>Here comes Ondina</b>, ') + TIPI.ondina.chi + '.'); }
+  if (n === 1 && !PRIMO) { const t = TIPI[QUI.chi]; G.primoNuovo = t.id; righe.push(QUI.benvenuto, tr(`<b>Arriva ${t.nome}</b>, `, `<b>Here comes ${t.nome}</b>, `) + t.chi + '.'); }
   else if (n === 1) righe.push(tr("Gli aeroplanini arrivano uno dopo l'altro: falli atterrare, sbrigali e rimandali in volo contenti.", 'The little planes arrive one after another: land them, look after them and send them back into the sky happy.'));
   righe.push(tr(`Oggi arrivano <b>${cfg.aerei} aeroplanini</b>, fino a ${cfg.insieme} insieme.`, `Today <b>${cfg.aerei} little planes</b> are coming, up to ${cfg.insieme} at a time.`));
   const PAR = EN ? { piste: ['runway', 'runways'], gate: ['gate', 'gates'], pompe: ['fuel pump', 'fuel pumps'], officine: ['workshop', 'workshops'], lavaggi: ['wash', 'washes'], soste: ['parking spot', 'parking spots'] }
@@ -3096,7 +3278,7 @@ function iniziaGiornata(n) {
   righe.push('<span class="piccolo">' + tr("L'aeroporto: ", 'The airport: ') + posti.join(' · ') + '.</span>');
   if (TEST) return;
   const invito = rigaInvito(); if (invito) righe.push(invito);
-  carta((MARE ? LUOGHI.mare.nome + ' · ' : '') + tr('Giornata ', 'Day ') + n, righe, NEG.monete > 0 ? [[tr('Via!', 'Go!'), () => {}], [tr('Negozio', 'Shop'), () => apriNegozio(() => iniziaGiornata(n)), invito ? 'invito' : true]] : [[tr('Via!', 'Go!'), () => {}]]);
+  carta((PRIMO ? '' : QUI.nome + ' · ') + tr('Giornata ', 'Day ') + n, righe, NEG.monete > 0 ? [[tr('Via!', 'Go!'), () => {}], [tr('Negozio', 'Shop'), () => apriNegozio(() => iniziaGiornata(n)), invito ? 'invito' : true]] : [[tr('Via!', 'Go!'), () => {}]]);
 }
 function fineGiornata() {
   G.fine = true; IMPR.pulisci();
@@ -3150,7 +3332,7 @@ function sceltaTipo(cfg) {   // il primo aereo della giornata è il personaggio 
 
 /* ---------------- il negozio: si spendono le monete, in ogni momento ---------------- */
 const MONETA = '<svg class="moneta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M12 7.2v9.6M9.4 9.6h4.1a1.6 1.6 0 0 1 0 3.2h-3a1.6 1.6 0 0 0 0 3.2h4.1" stroke="#9a6608" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
-const ICONA_MERCE = { pista: ICONE.pista, gate: ICONE.scendi, pompa: ICONE.pieno, officina: ICONE.officina, lavaggio: ICONE.lavaggio, sosta: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill="none" stroke="#2b2a28" stroke-width="2"/><path d="M10 16.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" stroke="#2b2a28" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>', sala: '<svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v11.5" stroke="#2b2a28" stroke-width="2" fill="none" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.8" ry="2.2" fill="#2b2a28"/><ellipse cx="16.6" cy="15.1" rx="2.8" ry="2.2" fill="#2b2a28"/></svg>' };
+const ICONA_MERCE = { pista: ICONE.pista, riscaldo: '<svg viewBox="0 0 24 24"><rect x="2.500" y="14.500" width="19" height="6.500" rx="2.200" fill="#4d5660"/><rect x="5" y="16.600" width="14" height="2.300" rx="1.100" fill="#ff8a2e"/><path d="M6.500 12q-2-2.200 0-4.500t0-4.500M12 12q-2-2.200 0-4.500t0-4.500M17.500 12q-2-2.200 0-4.500t0-4.500" fill="none" stroke="#e0483c" stroke-width="2" stroke-linecap="round"/></svg>', gate: ICONE.scendi, pompa: ICONE.pieno, officina: ICONE.officina, lavaggio: ICONE.lavaggio, sosta: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill="none" stroke="#2b2a28" stroke-width="2"/><path d="M10 16.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" stroke="#2b2a28" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>', sala: '<svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v11.5" stroke="#2b2a28" stroke-width="2" fill="none" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.8" ry="2.2" fill="#2b2a28"/><ellipse cx="16.6" cy="15.1" rx="2.8" ry="2.2" fill="#2b2a28"/></svg>' };
 const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="#2b2a28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICONA_BELLI = {
   aiuole: SVG('<path d="M12 12.5V21M12 18c-2.6 0-4.2-1.4-4.7-3.4 2.6 0 4.2 1.4 4.7 3.4z"/><circle cx="12" cy="7.6" r="1.6" fill="#2b2a28"/><circle cx="12" cy="4.2" r="1.7"/><circle cx="15.3" cy="6.6" r="1.7"/><circle cx="14" cy="10.4" r="1.7"/><circle cx="10" cy="10.4" r="1.7"/><circle cx="8.7" cy="6.6" r="1.7"/>'),
@@ -3162,7 +3344,8 @@ const ICONA_BELLI = {
 };
 const ICONA_LUOGHI = {
   campagna: '<svg viewBox="0 0 24 24"><circle cx="17.5" cy="6" r="3" fill="#f2c94c"/><path d="M1.500 17q5-6 10.500-3.500T22.500 13v8.500h-21z" fill="#8cc46c"/><path d="M6 16.500V11" stroke="#a8784f" stroke-width="1.600"/><ellipse cx="6" cy="8.300" rx="2.200" ry="4.300" fill="#5f9a61"/></svg>',
-  mare: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5.500" r="2.800" fill="#f2c94c"/><path d="M1.500 16.500q2.600-1.800 5.200 0t5.300 0 5.300 0 5.200 0V22h-21z" fill="#5fbcd8"/><path d="M4.500 16.800q5.500-5 11.500 0z" fill="#f0dca4"/><path d="M10 14.500q-.300-4 1-7" stroke="#a8784f" stroke-width="1.600" fill="none"/><path d="M11 7.500q-4-2.500-6 1M11 7.500q-2-4-5.500-3.500M11 7.500q3.500-3 6 .5M11 7.500q1.500-3.500 4-3.500" stroke="#4fa85c" stroke-width="1.900" fill="none" stroke-linecap="round"/></svg>'
+  mare: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5.500" r="2.800" fill="#f2c94c"/><path d="M1.500 16.500q2.600-1.800 5.200 0t5.300 0 5.300 0 5.200 0V22h-21z" fill="#5fbcd8"/><path d="M4.500 16.800q5.500-5 11.500 0z" fill="#f0dca4"/><path d="M10 14.500q-.300-4 1-7" stroke="#a8784f" stroke-width="1.600" fill="none"/><path d="M11 7.500q-4-2.500-6 1M11 7.500q-2-4-5.500-3.500M11 7.500q3.500-3 6 .5M11 7.500q1.500-3.500 4-3.500" stroke="#4fa85c" stroke-width="1.900" fill="none" stroke-linecap="round"/></svg>',
+  monti: '<svg viewBox="0 0 24 24"><path d="M.800 20.500L8 6.500l4.200 7.300L15.500 9l7.700 11.500z" fill="#8a9bad"/><path d="M8 6.500L5 12.300l1.900-.9 1.300 1.500 1.500-1.300 1.500.5zM15.500 9l-2.300 3.300 1.500 1 1.200-.9 1.500 1.100 1-.7z" fill="#fff"/><path d="M1 22q5.500-3.200 11-1.500T23 21v1.500H1z" fill="#fff" stroke="#cfdde8" stroke-width=".6"/><path d="M4.800 11.800l3 4.600H6.400l2.300 3.600H1l2.300-3.600H1.900z" fill="#3f8a63"/></svg>'
 };
 const ICONA_TRAV = {
   natale: SVG('<path d="M5 17c1-6 4-11 9-11 3 0 5 3 5.5 6"/><circle cx="19.5" cy="14.5" r="1.9" fill="#2b2a28"/><rect x="3.5" y="16.5" width="14" height="4" rx="2"/>'),
@@ -3199,25 +3382,30 @@ function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cam
       });
       r.appendChild(b); corpo.appendChild(r);
     };
-    // (27/12 sera) il secondo aeroporto: si compra una volta, poi si va e si torna quando si vuole. (richiesta del 27/12, a tarda sera)
+    // (27/12 sera) gli altri aeroporti: si comprano una volta, poi si va e si torna quando si vuole. (richiesta del 27/12, a tarda sera)
     // appena le monete bastano sta in cima al negozio, evidenziato; ci resta finché il negozio è aperto, per andarci subito
-    const inCima = isolaPronta() || luogoNuovo;
+    const inCima = luogoNuovo || luogoPronto();
     const aeroporti = () => {
-      corpo.insertAdjacentHTML('beforeend', inCima ? `<h3 class="sezione cima">${luogoNuovo ? tr("L'Isola è tua!", 'The Island is yours!') : tr('Puoi comprare un nuovo aeroporto!', 'You can buy a new airport!')}</h3>`
+      corpo.insertAdjacentHTML('beforeend', inCima ? `<h3 class="sezione cima">${luogoNuovo ? LUOGHI[luogoNuovo].tua : tr('Puoi comprare un nuovo aeroporto!', 'You can buy a new airport!')}</h3>`
         : `<h3 class="sezione">${tr('Aeroporti', 'Airports')}</h3><p class="piccolo">${tr('Ogni aeroporto ha le sue giornate e i suoi edifici; le monete e i travestimenti valgono dappertutto. Quando cambi, qui resta tutto com’è.', 'Each airport has its own days and buildings; coins and costumes work everywhere. When you switch, everything here stays as it is.')}</p>`);
       const ev = inCima ? 'evidenza' : '';
-      if (NEG.mareMio) for (const l of inCima ? ['mare'] : ['campagna', 'mare']) riga(ICONA_LUOGHI[l], `<b>${LUOGHI[l].nome}</b>`, l === 'mare' ? tr('spiaggia, palme e mare: aerei più fitti e meno pazienti', 'beach, palm trees and sea: more planes, less patient') : tr('il tuo primo aeroporto, fra i campi', 'your first airport, among the fields'), 0, l === LUOGO ? tr('Sei qui', "You're here") : '', () => cambiaLuogo(l), tr('Vai ✈', 'Go ✈'), ev);
-      else riga(ICONA_LUOGHI.mare, `<b>${LUOGHI.mare.nome}</b>`, inCima ? tr('il tuo secondo aeroporto, in mezzo al mare', 'your second airport, in the middle of the sea') : tr("un secondo aeroporto in mezzo al mare, da far crescere dalla prima pista: giornate più difficili e un personaggio nuovo, l'idrovolante Ondina", 'a second airport in the middle of the sea, to grow from the first runway: harder days and a new character, Ondina the seaplane'), PREZZO_ISOLA, '', () => { NEG.mareMio = luogoNuovo = true; }, '', ev);
+      const vai = l => riga(ICONA_LUOGHI[l], `<b>${LUOGHI[l].nome}</b>`, LUOGHI[l].detto, 0, l === LUOGO ? tr('Sei qui', "You're here") : '', () => cambiaLuogo(l), tr('Vai ✈', 'Go ✈'), ev);
+      const compra = (l, fermo) => riga(ICONA_LUOGHI[l], `<b>${LUOGHI[l].nome}</b>`, inCima ? LUOGHI[l].breve : LUOGHI[l].lungo, LUOGHI[l].prezzo, fermo, () => { NEG.miei[l] = true; luogoNuovo = l; }, '', ev);
+      if (luogoNuovo) vai(luogoNuovo); else if (inCima) compra(inCima, '');
+      else { luoghiMiei().forEach(vai); const p = prossimoLuogo(); for (const l of ORDINE_LUOGHI) if (l !== 'campagna' && !NEG.miei[l]) compra(l, l === p ? '' : tr(`Dopo ${LUOGHI[p].la}`, `After ${LUOGHI[p].la}`)); }
     };
     if (inCima) aeroporti();
     const cons = acquistoUtile() || (inCima ? null : acquistoConsigliato());   // il prossimo acquisto consigliato, con la sua etichetta
     for (const m of MERCE) {
+      if (m.k === 'riscaldo' && !QUI.imprevisti.ghiaccio) continue;   // all'Isola non gela mai
       const l = NEG.livelli[m.k], conta = m.k in MAX_POSTI, q = conta ? quanti(m.k) : 0, mx = conta ? MAX_POSTI[m.k] : 0;
       let cosa, prezzo = 0, fermo = '', fai = null;
-      if (conta && !q) { cosa = tr('arriva con la giornata 5', 'arrives on day 5'); fermo = tr('Più avanti', 'Later'); }
+      if (m.k === 'riscaldo' && !gelaQui()) { cosa = tr(`servono dalla giornata ${QUI.imprevisti.ghiaccio}, quando arriva il ghiaccio`, `you need them from day ${QUI.imprevisti.ghiaccio}, when the ice comes`); fermo = tr('Più avanti', 'Later'); }
+      else if (m.fino && l < m.max) { prezzo = m.prezzi[l + 1]; cosa = tr(`Livello ${l + 1}: `, `Level ${l + 1}: `) + m.fino[l + 1]; fai = () => { NEG.livelli[m.k] = l + 1; }; }
+      else if (conta && !q) { cosa = tr('arriva con la giornata 5', 'arrives on day 5'); fermo = tr('Più avanti', 'Later'); }
       else if (conta && q < mx) { prezzo = m.piu[Math.min(NEG.extra[m.k] || 0, m.piu.length - 1)]; cosa = tr(`Ora ${q} su ${mx}: `, `Now ${q} of ${mx}: `) + m.uno; fai = () => { NEG.extra[m.k] = (NEG.extra[m.k] || 0) + 1; }; }
       else if (l < m.max) { prezzo = m.prezzi[l + 1]; cosa = m.max > 1 ? tr(`Livello ${l + 1}: `, `Level ${l + 1}: `) + m.cosa + (l + 1 === 2 ? tr(', 1,5 volte più veloce', ', 1.5 times faster') : tr(', il doppio più veloce', ', twice as fast')) : m.cosa; fai = () => { NEG.livelli[m.k] = l + 1; }; }
-      else { cosa = m.cosa; fermo = m.max > 1 || conta ? tr('Al massimo', 'Maxed out') : tr('Già comprata', 'Bought'); }
+      else { cosa = m.cosa || m.fino[l]; fermo = m.max > 1 || conta ? tr('Al massimo', 'Maxed out') : tr('Già comprata', 'Bought'); }
       const posti = conta ? '<span class="posti">' + Array.from({ length: mx }, (_, i) => `<i class="${i < q ? 'si' : ''}"></i>`).join('') + '</span>' : '';
       const pallini = m.max > 1 ? '<span class="pallini">' + Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'si' : ''}"></i>`).join('') + '</span>' : '';
       const mio = cons && cons.k === m.k && !fermo;
@@ -3244,7 +3432,7 @@ function apriImpostazioni() {
   carta(tr('Impostazioni', 'Settings'), [], [[tr('Fatto', 'Done'), () => {}]], 'impostazioni');
   const corpo = $('g-corpo');
   const scelta = (titolo, opzioni) => {
-    const r = document.createElement('div'); r.className = 'scelta';
+    const r = document.createElement('div'); r.className = 'scelta' + (opzioni.length > 2 ? ' larga' : '');
     r.innerHTML = `<span>${titolo}</span><div class="segmenti"></div>`;
     for (const [testo, si, fai] of opzioni) { const b = document.createElement('button'); b.textContent = testo; if (si) b.className = 'si'; b.addEventListener('click', fai); r.lastChild.appendChild(b); }
     corpo.appendChild(r);
@@ -3255,12 +3443,12 @@ function apriImpostazioni() {
     scelta('Lingua · Language', [['Italiano', !EN, lingua('it')], ['English', EN, lingua('en')]]);
     scelta(tr('Suoni e voci', 'Sounds and voices'), [[tr('Accesi', 'On'), !SUONI.muto, () => { SUONI.muto = false; try { localStorage.setItem(MUTO, '0'); } catch (e) { } disegna(); }],
       [tr('Spenti', 'Off'), SUONI.muto, () => { SUONI.muto = true; try { localStorage.setItem(MUTO, '1'); } catch (e) { } disegna(); }]]);
-    if (NEG.mareMio) scelta(tr('Aeroporto', 'Airport'), ['campagna', 'mare'].map(l => [LUOGHI[l].nome, l === LUOGO, () => cambiaLuogo(l)]));
+    if (luoghiMiei().length > 1) scelta(tr('Aeroporto', 'Airport'), luoghiMiei().map(l => [LUOGHI[l].nome, l === LUOGO, () => cambiaLuogo(l)]));
     const az = document.createElement('div'); az.className = 'azioni'; corpo.appendChild(az);
     const bottone = (testo, fai) => { const b = document.createElement('button'); b.className = 'secondario'; b.textContent = testo; b.addEventListener('click', fai); az.appendChild(b); };
     if (!G.fine) bottone(tr('Ricomincia la giornata', 'Restart the day'), () => { $('giorno').hidden = true; G.pausa = false; iniziaGiornata(G.giorno); });
     bottone(tr('Ricomincia da capo…', 'Start over…'), () => {
-      corpo.innerHTML = '<p>' + tr('<b>Ricominciare da capo?</b> Si torna alla giornata 1 in Campagna, senza monete e senza niente di comprato', '<b>Start over?</b> You go back to day 1 in the Countryside, with no coins and nothing bought') + (NEG.mareMio ? tr(", neanche l'Isola", ', not even the Island') : '') + '.' + '</p>';
+      corpo.innerHTML = '<p>' + tr('<b>Ricominciare da capo?</b> Si torna alla giornata 1 in Campagna, senza monete e senza niente di comprato', '<b>Start over?</b> You go back to day 1 in the Countryside, with no coins and nothing bought') + (luoghiMiei().length > 1 ? tr(', neanche gli altri aeroporti', ', not even the other airports') : '') + '.' + '</p>';
       const az2 = document.createElement('div'); az2.className = 'azioni'; corpo.appendChild(az2);
       const si = document.createElement('button'); si.textContent = tr('Sì, ricomincia', 'Yes, start over'); az2.appendChild(si);
       const no = document.createElement('button'); no.className = 'secondario'; no.textContent = tr('No', 'No'); az2.appendChild(no);
@@ -3271,11 +3459,11 @@ function apriImpostazioni() {
   disegna();
 }
 function ricominciaDaCapo() {
-  for (const k of ['giornata', 'partita', 'mare.giornata', 'mare.partita', 'negozio', 'luogo']) try { localStorage.removeItem('aeroportino.' + k); } catch (e) { }
+  for (const k of ['giornata', 'partita', ...ORDINE_LUOGHI.slice(1).flatMap(l => [l + '.giornata', l + '.partita']), 'negozio', 'luogo']) try { localStorage.removeItem('aeroportino.' + k); } catch (e) { }
   IMPR.dimentica();
-  if (MARE) { G.fine = true; location.reload(); return; }   // (fine: chiudendo la pagina non si risalva la partita di prima)
-  NEG.mareMio = false; NEG.altro = undefined;
-  NEG.monete = 0; Object.assign(NEG.livelli, { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0 }); for (const k in NEG.extra) NEG.extra[k] = 0;
+  if (!PRIMO) { G.fine = true; location.reload(); return; }   // (fine: chiudendo la pagina non si risalva la partita di prima)
+  NEG.miei = {}; NEG.altri = {};
+  NEG.monete = 0; Object.assign(NEG.livelli, { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0, riscaldo: 0 }); for (const k in NEG.extra) NEG.extra[k] = 0;
   for (const k in NEG.belli) delete NEG.belli[k]; NEG.trav.length = 0; TRAV_NUOVO = null;
   $('giorno').hidden = true; G.pausa = false;
   iniziaGiornata(1);
@@ -3341,7 +3529,7 @@ function mostraPausa() {
   carta(tr('Pausa', 'Pause'), [tr(`Giornata ${G.giorno} · arrivati ${nAerei(G.arrivati)} su ${giornata(G.giorno).aerei} · partiti contenti: <b>${G.partiti}</b>.`, `Day ${G.giorno} · ${nAerei(G.arrivati)} arrived of ${giornata(G.giorno).aerei} · left happy: <b>${G.partiti}</b>.`),
     '<span class="piccolo">' + tr('La partita si salva da sola: puoi anche chiudere la pagina e riprenderla quando vuoi, anche domani.', 'The game saves itself: you can close the page and go on whenever you like, even tomorrow.') + '</span>'],
     [[tr('Riprendi', 'Resume'), () => {}], [tr('Negozio', 'Shop'), () => apriNegozio(cambiato => { if (cambiato) ricostruisci(); }), true], [tr('Impostazioni', 'Settings'), apriImpostazioni, true],
-      ...(NEG.mareMio ? [[tr('Vai ', 'Go ') + LUOGHI[MARE ? 'campagna' : 'mare'].in + ' ✈', () => cambiaLuogo(MARE ? 'campagna' : 'mare'), true]] : [])], 'pausa');
+      ...luoghiMiei().filter(l => l !== LUOGO).map(l => [tr('Vai ', 'Go ') + LUOGHI[l].in + ' ✈', () => cambiaLuogo(l), true])], 'pausa');
 }
 $('b-pausa').addEventListener('click', mostraPausa);
 // su iPhone e iPad: se passi a un'altra app o chiudi la pagina, il gioco si ferma e si salva
@@ -3369,10 +3557,10 @@ function vetrina() {
   const tn = Number(Q.get('t') || 0), solo = Q.get('solo'), quale = Q.get('vetrina');
   const lista = quale === 'umori'
     ? ['contento', 'aspetta', 'impaziente', 'arrabbiato'].map(u => ({ t: TRAVESTIMENTI[tn], umore: u, scritta: u }))
-    : quale === 'tipi' ? Object.values(TIPI).map((tp, i) => ({ tipo: tp, t: TRAVESTIMENTI[[0, 10, 3, 6, 11][i]], umore: 'contento', scritta: tp.nome }))
+    : quale === 'tipi' ? Object.values(TIPI).map((tp, i) => ({ tipo: tp, t: TRAVESTIMENTI[[0, 10, 3, 6, 11, 4][i]], umore: 'contento', scritta: tp.nome }))
     : solo !== null ? [{ t: TRAVESTIMENTI[Number(solo)], umore: 'contento', scritta: EN ? TRAVESTIMENTI[Number(solo)].nomeEn : TRAVESTIMENTI[Number(solo)].nome }]
     : TRAVESTIMENTI.map(t => ({ t, umore: 'contento', scritta: EN ? t.nomeEn : t.nome }));
-  const col = Math.min(quale === null || quale === '' ? 6 : quale === 'tipi' ? 5 : 4, lista.length), righe = Math.ceil(lista.length / col), passoX = quale === 'tipi' ? 8.4 : 6.4, passoZ = 7.8;
+  const col = Math.min(quale === null || quale === '' ? 6 : quale === 'tipi' ? 6 : 4, lista.length), righe = Math.ceil(lista.length / col), passoX = quale === 'tipi' ? 8.4 : 6.4, passoZ = 7.8;
   lista.forEach((x, i) => {
     const tipo = x.tipo || TIPI.pippo, m = creaAereo(tipo), v = vesti(m.userData.faccia, x.t); mettiUmore(m.userData.faccia, v, x.umore);
     m.scale.setScalar(tipo.scala); m.rotation.y = VERSO_DI_NOI;
@@ -3410,7 +3598,7 @@ function giro(ora) {
   if (TEST && !Q.has('mano')) { autopilota(); IMPR.autopilota(); }   // (con «mano» nella prova si gioca a mano: serve a provare i tocchi)
   if ((traSalva -= dtReale) <= 0) { traSalva = 4; if (!G.pausa) salvaPartita(); }   // si salva da sola ogni 4 secondi di gioco
   for (const a of [...G.aerei]) a.aggiorna(dt);
-  aggiornaGocce(dt); aggiornaLavaggi(dt); aggiornaTraffico(dt); aggiornaMare(dt);
+  aggiornaGocce(dt); aggiornaLavaggi(dt); aggiornaTraffico(dt); aggiornaMare(dt); aggiornaMonti(dt);
   if (!VETRINA) { aggiornaImbarchi(dt); aggiornaPedoni(dt); aggiornaFolla(dt); aggiornaParcheggio(dt); aggiornaOfficine(dt); aggiornaBelli(dt); }
 
   // posti che si accendono quando un aeroplanino è scelto: luce e bollino che pulsa sulla prossima tappa
@@ -3508,8 +3696,8 @@ function autopilota() {
 if (TEST) window.addEventListener('error', e => { document.title = 'TEST KO ' + e.message; });
 
 /* ---------------- gli imprevisti (27/12): vedi imprevisti.js ---------------- */
-const IMPR = creaImprevisti({ THREE, V, clamp, MARE, tr, TEST, Q, VETRINA, G, OCC, STAZ, RUNWAY, PISTE, CENTRO, scena, camera, tela, strato, mesh, goccia, MAT_LUCE, MAT_SPRUZZO, sole, emisfero, SUONI,
-  semeCasuale, nome, carta, giornata, raggioGiro: () => RAGGIO, base: { sole: sole.intensity, emisfero: emisfero.intensity }, luogo: LUOGHI[LUOGO], vistaIntera: () => ZOOM.base || camera, disegno: d => { $('g-disegno').innerHTML = d; } });
+const IMPR = creaImprevisti({ THREE, V, clamp, tr, TEST, Q, VETRINA, G, OCC, STAZ, RUNWAY, PISTE, CENTRO, scena, camera, tela, strato, mesh, goccia, MAT_LUCE, MAT_SPRUZZO, sole, emisfero, SUONI,
+  semeCasuale, nome, carta, giornata, raggioGiro: () => RAGGIO, base: { sole: sole.intensity, emisfero: emisfero.intensity }, luogo: QUI, caldo: () => NEG.livelli.riscaldo || 0, scaldaPista, vistaIntera: () => ZOOM.base || camera, disegno: d => { $('g-disegno').innerHTML = d; } });
 
 /* ---------------- si parte ---------------- */
 G.giorno = Math.max(1, Number(Q.get('giorno')) || Number(localStorage.getItem(SALVA)) || 1);
@@ -3526,7 +3714,7 @@ const ICONE_AIUTO = {
   tocca: `<svg viewBox="-13 -3 38 38">${MANO}</svg>`,
   segnalino: '<svg viewBox="0 0 24 24"><circle cx="12" cy="9.5" r="7.5" fill="#f2b632"/><path d="M12 5.6v6.4M9.4 9.6 12 12.3l2.6-2.7" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 16.4h6L12 21z" fill="#f2b632"/></svg>',
   scegli: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="10" ry="6.5" fill="none" stroke="#f2b632" stroke-width="2"/><rect x="3.5" y="11" width="17" height="3.4" rx="1.7" fill="#d9d1c2"/><circle cx="12" cy="12" r="4.6" fill="#f4c542"/><circle cx="10.5" cy="11.3" r=".9" fill="#2b2a28"/><circle cx="13.5" cy="11.3" r=".9" fill="#2b2a28"/></svg>',
-  isola: ICONA_LUOGHI.mare, imprevisti: ICONE_IMP.temporale,
+  isola: ICONA_LUOGHI.mare, montagna: ICONA_LUOGHI.monti, imprevisti: ICONE_IMP.temporale,
   pista: ICONE.pista, decollo: ICONE.decollo, sosta: ICONE.sosta, lavaggio: ICONE.lavaggio, ordine: ICONE.scendi,
   zoom: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#2b2a28" stroke-width="2.2"/><path d="M15.4 15.4l5.2 5.2M7.6 10.5h5.8M10.5 7.6v5.8" stroke="#2b2a28" stroke-width="2.2" stroke-linecap="round"/></svg>',
   fumetto: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12" rx="6" fill="#fff" stroke="#2b2a28" stroke-width="1.6"/><path d="M10 15.6l2 3.4 2-3.4" fill="#fff" stroke="#2b2a28" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8" cy="10" r="2" fill="#e0606f"/><circle cx="12" cy="10" r="2" fill="#5ea7d8"/><circle cx="16" cy="10" r="2" fill="#3a9c74"/></svg>',
