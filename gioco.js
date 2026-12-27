@@ -12,11 +12,20 @@ import * as THREE from './vendor/three.module.js';
 import { TRAVESTIMENTI, scegliTravestimento, vesti, mettiUmore } from './travestimenti.js';
 import { apriTutorial, tutorialAperto, disegnoCarta, MANO } from './tutorial.js';
 import { creaImprevisti, ICONE_IMP } from './imprevisti.js';
+import { creaVolo } from './volo.js';
 
 const Q = new URLSearchParams(location.search);
+// (27/12) il video introduttivo: ?volo. È il gioco vero, con gli attori messi in scena e la camera che vola come un elicottero
+// (volo.js). Parte come una prova «a mano», così non legge e non tocca mai le partite salvate; l'aeroporto è quello con tutto comprato
+const FILM = Q.has('volo');
+if (FILM) for (const [k, v] of Object.entries({ test: '', mano: '', imp: 'no', giorno: 16, disp: 0, livello: 3, belli: 'tutti', extra: 'pista:2,gate:2,pompa:2,officina:2,lavaggio:2,sosta:2' })) Q.set(k, v);
+// la prima volta in assoluto si comincia dal volo (si può saltare); «dopo» vuol dire che si torna da lì
+const VOLO_VISTO = 'aeroportino.volo'; let versoVolo = false;   // (versoVolo: si sta già andando via, questa pagina non deve salvare niente)
+if (!location.search) try { if (!localStorage.getItem(VOLO_VISTO) && !localStorage.getItem('aeroportino.tutorial') && !localStorage.getItem('aeroportino.giornata') && !localStorage.getItem('aeroportino.partita')) { versoVolo = true; location.replace('?volo&prima'); } } catch (e) { }
+if (Q.has('dopo')) history.replaceState(null, '', location.pathname);
 const TEST = Q.has('test');                       // prova automatica: gioca da solo e scrive «TEST OK» nel titolo
 // (27/12) tutto il gioco va il 15% più svelto: aerei, servizi, pazienza, arrivi (richiesta: «aumenta del 15% la velocità del gioco»)
-const VEL = (TEST ? Number(Q.get('vel') || 8) : 1) * 1.15; // nella prova il tempo corre ancora più veloce
+const VEL = FILM ? Number(Q.get('vel') || 1) : (TEST ? Number(Q.get('vel') || 8) : 1) * 1.15; // nella prova il tempo corre ancora più veloce
 const VETRINA = Q.has('vetrina');                 // la vetrina dei travestimenti e dei tipi (vedi in fondo)
 // la lingua (25/12 pomeriggio): italiano o inglese. La sceglie index.html prima di partire (impostazioni, se no la lingua del telefono;
 // per provare: ?lang=en). Le scritte stanno a coppie: tr('italiano', 'english')
@@ -86,14 +95,14 @@ const unoDi = l => l[Math.floor(caso() * l.length)];
 
 /* ---------------- motore 3D ---------------- */
 const tela = document.getElementById('tela');
-const renderer = new THREE.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBuffer: TEST || Q.has('foto') });
+const renderer = new THREE.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBuffer: (TEST && !FILM) || Q.has('foto') });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scena = new THREE.Scene();
 scena.background = new THREE.Color(FUORI);
 
-const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
+const camera = FILM ? new THREE.PerspectiveCamera(40, 1, 0.4, 1200) : new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
 const MIRA = V(0, 0, -3);
 const SBIECO = 0.05, ELEV = [0.56, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8];   // (27/12 sera) di quanto è di sbieco; le inclinazioni fra cui sceglie (adatta): seno dell'angolo dall'orizzonte
 const DIR_CAM = V(VETRINA ? 0.22 : SBIECO, 1, 1).normalize();   // di sbieco dall'alto, come guardare un plastico
@@ -116,7 +125,7 @@ function mesh(geo, col, { x = 0, y = 0, z = 0, ombra = true, riceve = true, padr
 const PICK = [];   // cose che si possono toccare
 
 // il prato e le nuvole restano sempre; l'aeroporto (AERO) si ricostruisce a ogni giornata
-mesh(new THREE.PlaneGeometry(320, 320), FUORI, { ombra: false }).rotation.x = -Math.PI / 2;
+mesh(new THREE.PlaneGeometry(FILM ? 1600 : 320, FILM ? 1600 : 320), FUORI, { ombra: false }).rotation.x = -Math.PI / 2;
 const nuvole = [];
 { const r = semeCasuale(5), matN = new THREE.MeshLambertMaterial({ color: C.nuvola, transparent: true, opacity: 0.92 });
   for (let i = 0; i < 6; i++) {
@@ -1132,7 +1141,7 @@ for (const k in TIPI) TIPI[k].id = k;
 // (27/12: «la testa ancora più grande ed espressiva e il corpo più piccolo»: testa +19%, corpo più magro del 15% e più corto del 13%)
 // (27/12 sera: «grandi fino a praticamente il doppio») ali e code più corte, corpo appena più corto: a parità di spazio in piazzola
 // (5,4 di apertura) l'aereo, e soprattutto la faccia, è più grande di un terzo; il resto lo fa la disposizione nuova dell'aeroporto
-const FORME = { pippo: { R: 0.57, rb: 0.3, Lf: 1.0, Y: 0.86 }, lilla: { R: 0.57, rb: 0.3, Lf: 1.45, Y: 0.88 }, bruno: { R: 0.66, rb: 0.38, Lf: 1.25, Y: 0.98 }, gigia: { R: 0.63, rb: 0.35, Lf: 1.85, Y: 0.94 }, ondina: { R: 0.58, rb: 0.33, Lf: 1.3, Y: 1.08 }, fiocco: { R: 0.58, rb: 0.33, Lf: 1.2, Y: 1.0 } };
+const FORME = { elio: { R: 0.62, rb: 0.36, Lf: 0.95, Y: 0.98 }, pippo: { R: 0.57, rb: 0.3, Lf: 1.0, Y: 0.86 }, lilla: { R: 0.57, rb: 0.3, Lf: 1.45, Y: 0.88 }, bruno: { R: 0.66, rb: 0.38, Lf: 1.25, Y: 0.98 }, gigia: { R: 0.63, rb: 0.35, Lf: 1.85, Y: 0.94 }, ondina: { R: 0.58, rb: 0.33, Lf: 1.3, Y: 1.08 }, fiocco: { R: 0.58, rb: 0.33, Lf: 1.2, Y: 1.0 } };
 // quanto è grosso il corpo a una distanza z dal centro (il muso verso +z): la testa tonda, il collo che si stringe, poi il corpo
 // che si assottiglia fino a metà verso la coda, che finisce tonda
 function raggioCorpo(F, z) {
@@ -1232,6 +1241,23 @@ function creaAereo(tipo) {
       const g = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 6), C.scuro, { padre: corpo, x: sx * 0.4, y: 0.45, z: 0.62 }); g.rotation.z = sx * 0.42;
     }
     ruote = [[-0.52, -0.05, 0.13], [0.52, -0.05, 0.13], [0, CODA - 0.3, 0.09]];
+  } else if (tipo.id === 'elio') {   // (27/12) Elio, l'elicottero che guida il video introduttivo: niente ali, il rotore, la trave di coda e i pattini
+    const trave = mesh(new THREE.CylinderGeometry(0.13, 0.06, 1.5, 14), PELLE, { padre: corpo, y: Y + 0.05, z: CODA - 0.95 }); trave.rotation.x = Math.PI / 2;
+    mesh(new THREE.BoxGeometry(0.07, 0.62, 0.34), col, { padre: corpo, y: Y + 0.3, z: CODA - 1.62 }).rotation.x = -0.35;
+    mesh(new THREE.BoxGeometry(0.72, 0.06, 0.24), col, { padre: corpo, y: Y + 0.06, z: CODA - 1.3 });
+    finestrini(2, -0.3, 0.02, Y + 0.05);
+    mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.3, 16), col, { padre: corpo, y: Y + 0.42, z: -0.12 });
+    mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.66, 10), C.scuro, { padre: corpo, y: Y + 0.76, z: -0.12 });
+    const rot = g.userData.rotore = new THREE.Group(); rot.position.set(0, Y + 1.08, -0.12); corpo.add(rot);
+    for (let i = 0; i < 4; i++) { const p = mesh(new THREE.BoxGeometry(0.13, 0.03, 1.75), i % 2 ? col : C.elica, { padre: rot }); p.rotation.y = i * Math.PI / 2; p.position.set(Math.sin(i * Math.PI / 2) * 0.88, 0, Math.cos(i * Math.PI / 2) * 0.88); }
+    mesh(new THREE.SphereGeometry(0.1, 12, 8), col, { padre: rot });
+    const rc = g.userData.rotorino = new THREE.Group(); rc.position.set(0.1, Y + 0.36, CODA - 1.68); corpo.add(rc);
+    for (let i = 0; i < 2; i++) { const p = mesh(new THREE.BoxGeometry(0.03, 0.72, 0.08), C.elica, { padre: rc }); p.rotation.x = i * Math.PI / 2; }
+    for (const sx of [-1, 1]) {
+      const p = mesh(new THREE.CapsuleGeometry(0.05, 1.5, 4, 10), C.scuro, { padre: corpo, x: sx * 0.46, y: 0.08, z: 0.05 }); p.rotation.x = Math.PI / 2;
+      for (const dz of [-0.32, 0.4]) { const m = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), C.scuro, { padre: corpo, x: sx * 0.32, y: 0.38, z: dz }); m.rotation.z = sx * 0.42; }
+    }
+    ruote = [];
   } else {   // Gigia, la grande: un jet con le ali a freccia e due motori sotto
     for (const sx of [-1, 1]) {
       const a = mesh(new THREE.BoxGeometry(1.3, 0.08, 0.74), ALI, { padre: corpo, x: sx * 0.8, y: Y - 0.14, z: -0.15 }); a.rotation.y = sx * 0.32;
@@ -1311,7 +1337,7 @@ function creaAereo(tipo) {
   }
   // la pazienza: una barretta colorata sull'ala, accanto alla carlinga, che si accorcia verso la fusoliera e passa dal verde al rosso
   // (richiesta del 25/12 mattina: prima stava in fondo al fumetto). Gigia ha le ali a freccia: la barretta segue l'ala.
-  const SU_ALA = { pippo: [0, Y - 0.08, 0.05, 0, rAt(0.05) + 0.06, 0.86], lilla: [0, Y + rAt(0.3) - 0.02, 0.3, 0, rAt(0.3) + 0.07, 0.9],
+  const SU_ALA = { elio: [0, Y, 0, 0, rAt(0), 0.4], pippo: [0, Y - 0.08, 0.05, 0, rAt(0.05) + 0.06, 0.86], lilla: [0, Y + rAt(0.3) - 0.02, 0.3, 0, rAt(0.3) + 0.07, 0.9],
                    ondina: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], fiocco: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], bruno: [0, Y + rAt(0.2) - 0.03, 0.2, 0, rAt(0.2) + 0.06, 0.88], gigia: [0.8, Y - 0.14, -0.15, 0.32, -0.42, 1.0] }[tipo.id];
   // (27/12: «evidenzia meglio la barra sull'ala, usa un colore anche più vivido») su tutte e due le ali, più spessa, su un binario
   // scuro col bordo bianco (si vede su qualunque colore), e coi colori accesi: verde, giallo, arancio, rosso
@@ -1335,7 +1361,7 @@ function creaAereo(tipo) {
   const anello = new THREE.Mesh(new THREE.RingGeometry(r1, r1 + 0.3, 48), new THREE.MeshBasicMaterial({ color: C.oro, transparent: true, opacity: 0.85, depthWrite: false }));
   anello.rotation.x = -Math.PI / 2; anello.position.y = 0.09; anello.visible = false; anello.userData.senzaOmbra = true; g.add(anello);
   g.traverse(o => { if (o.isMesh && !o.userData.senzaOmbra) o.castShadow = true; });
-  g.userData = { pazienza, corpo, eliche, occhi, bocca, colpo, anello, lung, fango, pinna, pelle: PELLE, ali: ALI, faccia };
+  g.userData = { ...g.userData, pazienza, corpo, eliche, occhi, bocca, colpo, anello, lung, fango, pinna, pelle: PELLE, ali: ALI, faccia };
   return g;
 }
 
@@ -2724,9 +2750,13 @@ function estremi(punti) {
 // i quattro punti del giro d'attesa che devono stare nell'inquadratura (in cima allo schermo il fumetto va sotto l'aereo)
 const puntiGiro = () => [V(CENTRO.x - RAGGIO - 1.5, CENTRO.y + 1, CENTRO.z), V(CENTRO.x + RAGGIO + 1.5, CENTRO.y + 1, CENTRO.z),
   V(CENTRO.x, CENTRO.y + 1.6, CENTRO.z - RAGGIO_Z), V(CENTRO.x, CENTRO.y + 1, CENTRO.z + RAGGIO_Z)];
-let rifaiFile = null;
+let rifaiFile = null, VOLO = null;
 function adatta() {
   const w = window.innerWidth, h = window.innerHeight, asp = w / h;
+  if (FILM) {   // il volo: la camera la muove volo.js; qui solo la misura della tela e il giro d'attesa (come sullo schermo largo)
+    renderer.setSize(w, h, false); G.barraGiu = 0; RAGGIO = 8.6; RAGGIO_Z = 3.2; W_CERCHIO = 3.3 / RAGGIO; CENTRO.y = TERM.h + 2.4; CENTRO.z = -5.2;
+    if (VOLO) VOLO.adatta(); return;
+  }
   // il telefono girato (o la finestra cambiata): se adesso va meglio un'altra disposizione si ricostruisce l'aeroporto, aerei compresi
   if (!VETRINA && G.giorno && !G.fine && Object.keys(STAZ).length && scegliDisposizione(conAcquisti(G.giorno)).i !== DISP.i) {
     clearTimeout(rifaiFile);
@@ -3219,6 +3249,7 @@ function apriGuida(primaVolta, da = 0) {
   } });
 }
 $('b-tutorial').addEventListener('click', () => apriGuida(false));
+$('b-volo').addEventListener('click', () => { salvaPartita(); location.href = '?volo'; });   // (27/12) il giro in elicottero
 // il negozio si apre quando vuoi, anche a metà giornata (richiesta del 25/12 pomeriggio): quello che compri arriva subito
 $('b-negozio').addEventListener('click', () => { if (!$('giorno').hidden || G.fine || VETRINA) return; SUONI.sblocca(); apriNegozio(cambiato => { if (cambiato) ricostruisci(); }); });
 $('b-impostazioni').addEventListener('click', () => { if (!$('giorno').hidden || VETRINA) return; SUONI.sblocca(); apriImpostazioni(); });
@@ -3497,7 +3528,7 @@ function fotografa() {
     passeggeri: G.passeggeri, pacchi: G.pacchi, prossimo: G.prossimo, primoNuovo: G.primoNuovo, ultimaCombinazione, aerei, extra: G.extra || 0, imp: IMPR.fotografa() };
 }
 function salvaPartita() {
-  if (TEST || VETRINA || G.fine || !G.giorno) return;
+  if (TEST || VETRINA || versoVolo || G.fine || !G.giorno) return;
   try { localStorage.setItem(PARTITA, JSON.stringify(fotografa())); } catch (e) { /* memoria piena o privata: pazienza */ }
 }
 function leggiPartita() {
@@ -3579,12 +3610,12 @@ function vetrina() {
 /* ---------------- il giro del gioco ---------------- */
 let ultimo = performance.now();
 function giro(ora) {
-  const dtReale = Math.min(0.05, (ora - ultimo) / 1000); ultimo = ora;
+  const dtReale = G.corri ? 0.05 : Math.min(0.05, (ora - ultimo) / 1000); ultimo = ora;   // (corri: nelle prove del video, per arrivare prima al punto da guardare)
   const dt = G.pausa ? 0 : dtReale * VEL;
   G.t += dt; G.flash -= dtReale; aggiornaZoom(dtReale);
 
   // gli arrivi della giornata: uno ogni tanto, mai più di «insieme» nello stesso momento
-  if (!VETRINA && !G.fine && !G.pausa) {
+  if (!VETRINA && !FILM && !G.fine && !G.pausa) {
     const cfg = giornata(G.giorno);
     if (G.arrivati < cfg.aerei) {
       G.prossimo -= dt;
@@ -3624,6 +3655,7 @@ function giro(ora) {
   // nuvole
   for (const n of nuvole) { n.position.x += dt * 0.35; if (n.position.x > 50) n.position.x = -50; }
 
+  if (FILM) VOLO.aggiorna(dt, dtReale);
   IMPR.aggiorna(dt);
   renderer.render(scena, camera);
   aggiornaBollini(ok, prossimi); suggerisci(dt);
@@ -3651,6 +3683,7 @@ function giro(ora) {
     if (chiama) y = clamp(y, cima + (sotto ? 0 : a.altPx) + 2, h - 12 - (sotto ? a.altPx : 0));
     const xf = !lontano || chiama ? clamp(x, mezza + 5, w - mezza - 5) : x;
     a.fum.style.setProperty('--dx', clamp(x - xf, 9 - mezza, mezza - 9).toFixed(1) + 'px');
+    if (FILM) a.fum.style.opacity = VOLO.vede(a) ? 1 : 0;
     a.fum.style.transform = `translate(${xf.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,${sotto ? '0' : '-100%'})`;
     // il timer sulle ali: la barretta si accorcia e passa dal verde al rosso; quando è quasi finita lampeggia (il binario resta)
     const pz = a.m.userData.pazienza, vivo = !a.finito && !a.perso, acceso = vivo && (a.paz >= 0.2 || Math.floor(ora / 250) % 2 === 0);
@@ -3709,6 +3742,8 @@ else if (salvata) {
     `<span class="piccolo">${tr('Salvata ', 'Saved ')}${quando(salvata.quando)}.</span>`], [[tr('Riprendi', 'Resume'), () => {}], [tr('Ricomincia la giornata', 'Restart the day'), () => iniziaGiornata(salvata.giorno), true]], 'pausa', 'bentornato');
 }
 else iniziaGiornata(G.giorno);
+if (FILM) VOLO = creaVolo({ THREE, V, clamp, tr, EN, Q, G, NEG, STAZ, RUNWAY, PISTE, OCC, CENTRO, AERO, LUOGO, scena, camera, tela, mesh, goccia, MAT_LUCE, FUORI, SUONI, IMPR, Aereo, TIPI, TRAVESTIMENTI, creaAereo, vesti, mettiUmore,
+  ICONE, ICONE_IMP, MONETA, MANO, costruisci, adatta, sole, nuvole, VISTO: VOLO_VISTO, TUTORIAL });
 // (27/12) le icone accanto alle regole dell'aiuto e i disegni
 const ICONE_AIUTO = {
   tocca: `<svg viewBox="-13 -3 38 38">${MANO}</svg>`,
@@ -3737,5 +3772,5 @@ if (primaVolta || Q.has('tutorial')) apriGuida(primaVolta, Math.max(0, (Number(Q
 // la manina: la prima giornata, finché non ha fatto il suo lavoro (per provarla: ?manina)
 if ((G.giorno === 1 && !TEST && !VETRINA && !localStorage.getItem('aeroportino.manina')) || Q.has('manina')) avviaManina();
 requestAnimationFrame(giro);
-window.GIOCO = { IMPR, ATTESE, AIUTO, acquistoUtile, acquistoConsigliato, disposizione: () => DISP, ZOOM, IN_VETRINA, MANINA: () => MANINA, apriGuida, avviaManina, NODI, ARCHI, aggiornaConti, quanti, INVITO, PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
+window.GIOCO = { VOLO, IMPR, ATTESE, AIUTO, acquistoUtile, acquistoConsigliato, disposizione: () => DISP, ZOOM, IN_VETRINA, MANINA: () => MANINA, apriGuida, avviaManina, NODI, ARCHI, aggiornaConti, quanti, INVITO, PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
   persone: () => ({ folla: { ...FOLLA }, pedoni: PEDONI.length, auto: PARCHEGGIO ? PARCHEGGIO.mobili.filter(m => m.attiva).length : -1, finestre: TERM ? TERM.finestre.length : -1, officine: Object.values(OFFICINE).map(o => +o.att.toFixed(2)) }) };

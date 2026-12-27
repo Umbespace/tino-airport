@@ -28,6 +28,7 @@ const FILE={
   moneta:'suoni/moneta.mp3',   // la moneta dell'invito al negozio
   // gli imprevisti (27/12)
   avviso:'suoni/avviso.mp3',temporale:'suoni/temporale.mp3',tuono:'suoni/tuono.mp3',vento:'suoni/vento.mp3',
+  elicottero:'suoni/elicottero.mp3', // il ronzio di Elio nel video introduttivo: si ripete (vedi ciclo)
   corno:'suoni/corno.mp3',gabbiani:'suoni/gabbiani.mp3',trattore:'suoni/trattore.mp3'
 };
 const VOCI=['allegra-1','allegra-2','allegra-3','dolce','canticchia','brontolio','impaziente','arrabbiato',
@@ -64,6 +65,17 @@ function suonaFile(nome,{rate=1,vol=1,rit=0,lungo=false}={}){
   return b.duration/rate;
 }
 
+/* un suono che si ripete senza stacco, finché serve (l'elicottero): il file è periodico, con 0,3 secondi in più prima e dopo.
+   Restituisce la manopola: vol(v) cambia il volume piano piano, stop() lo spegne */
+async function ciclo(nome,{vol=1}={}){
+  await carica(nome);const a=live(),b=BUF[nome];if(!b)return null;
+  const s=a.createBufferSource(),g=a.createGain();let v=vol;
+  s.buffer=b;s.loop=true;s.loopStart=.3;s.loopEnd=.3+8;s.connect(g).connect(uscita(a));
+  g.gain.value=0;s.start();
+  const metti=(x,sec)=>g.gain.setTargetAtTime(muto?0:x,a.currentTime,sec);metti(v,.5);
+  return{vol(x,sec=.4){v=x;metti(v,sec)},rifai(){metti(v,.08)},stop(){metti(0,.25);try{s.stop(a.currentTime+1.5)}catch(e){}}};
+}
+
 /* per le prove: suona un file in silenzio e dice quanto è forte */
 async function prova(nome){
   await carica(nome);
@@ -82,7 +94,8 @@ function sblocca(){
   if(!a._sbloccato){const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0);a._sbloccato=true}
 }
 
-window.SUONI={FILE,VOCI,carica,caricaTutto,prova,suonaFile,smetti,sblocca,
+window.SUONI={FILE,VOCI,carica,caricaTutto,prova,suonaFile,smetti,sblocca,ciclo,
+  ferma(){if(AC&&AC.state==='running')AC.suspend()},riprendi(){if(AC)AC.resume()},
   get muto(){return muto},set muto(v){muto=!!v;if(muto)smetti()},
   suona:async(nome,o)=>{live();await carica(nome);return suonaFile(nome,o)}};
 })();
