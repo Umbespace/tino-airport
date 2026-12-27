@@ -404,7 +404,7 @@ html[lang=en] [data-l=it],html[lang=it] [data-l=en]{display:none!important}
    gioco si ferma e resta il prato verde: è successo. Perciò ogni file si chiede col numero della versione (V, quello di sw.js); sul Mac,
    dove cambiano di continuo, col momento di adesso. L'elenco lo legge anche il programma che pubblica. */
 (function () {
-  var V = '11', v = /^(localhost|127\.)/.test(location.hostname) ? Date.now() : V, m = {}, A = document.getElementById('apertura');
+  var V = '12', v = /^(localhost|127\.)/.test(location.hostname) ? Date.now() : V, m = {}, A = document.getElementById('apertura');
   ['travestimenti', 'tutorial', 'imprevisti', 'volo'].forEach(function (f) { m['./' + f + '.js'] = './' + f + '.js?v=' + v; });
   function guasto() {
     if (window.GIOCO || A.dataset.guasto) return; A.dataset.guasto = 1;

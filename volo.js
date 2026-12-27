@@ -304,3 +304,78 @@ export function creaVolo(X) {
   metti(); adattaCamera(); if (Q.has('via')) setTimeout(parti, 300);
   return { aggiorna, adatta: adattaCamera, vede: a => visti.has(a), parti, pausa, S, TOT, stato: () => ({ stato, n, t: +t.toFixed(2), T: +T.toFixed(2) }), attori: () => A, elio };
 }
+
+/* ---------------- il volo d'arrivo (27/12 pomeriggio) ----------------
+   Richiesta: «un veloce volo d'arrivo in elicottero per ogni nuovo aeroporto… con la visione di insieme». La prima volta che si entra in un
+   aeroporto nuovo: si arriva da lontano, col panorama intero, si gira attorno e si finisce proprio sulla vista di gioco, senza stacchi
+   (la prospettiva si stringe fino a sembrare quella del gioco). Il gioco intanto è in pausa, la scheda di benvenuto aspetta la fine.
+   Non ricarica la pagina e non tocca la partita. Per provarlo: ?test&mano&vel=1&luogo=mare&arrivo */
+const ARRIVI = {
+  mare: ["Eccoci <b>all'Isola</b>, il tuo nuovo aeroporto!", 'Here we are at <b>the Island</b>, your new airport!', 'Tutt\'intorno spiaggia, palme e mare. <b>Si scende!</b>', 'Beach, palm trees and sea all around. <b>Down we go!</b>'],
+  monti: ['Eccoci in <b>Montagna</b>, il tuo nuovo aeroporto!', 'Here we are in <b>the Mountains</b>, your new airport!', 'Cime, abeti e tanta neve. Brrr! <b>Si scende!</b>', 'Peaks, fir trees and lots of snow. Brrr! <b>Down we go!</b>'],
+  citta: ['Eccoci in <b>Città</b>, il tuo nuovo aeroporto!', 'Here we are in <b>the City</b>, your new airport!', 'Grattacieli, strade e tram tutt\'intorno. <b>Si scende!</b>', 'Skyscrapers, streets and trams all around. <b>Down we go!</b>'],
+  campagna: ['Eccoci in <b>Campagna</b>!', 'Here we are in <b>the Countryside</b>!', 'Campi, filari e cascine tutt\'intorno. <b>Si scende!</b>', 'Fields, trees and farms all around. <b>Down we go!</b>']
+};
+export function creaArrivo(X) {
+  const { THREE, V, clamp, tr, G, scena, camera, terra, tela, mesh, FUORI, LUOGO, MIRA, DIR_CAM, SUONI, TRAVESTIMENTI, creaAereo, vesti, mettiUmore, adatta, icona, fine } = X;
+  const liscio = u => { u = clamp(u, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); }, mescola = (a, b, u) => a + (b - a) * u;
+  const NEBBIA = LUOGO === 'monti' ? '#e6f0f7' : '#d9edf4', MIO = new THREE.Group(), sfondo = scena.background, eraFermo = G.pausa; scena.add(MIO);
+  // il cielo, la terra che sfuma verso l'orizzonte, le colline o le isole lontane
+  const colora = (g, f) => { const p = g.attributes.position, c = new Float32Array(p.count * 3), q = new THREE.Color(); for (let i = 0; i < p.count; i++) { f(q, p, i); c.set([q.r, q.g, q.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
+  const lontano = new THREE.Color(NEBBIA), alto = new THREE.Color('#7cc0e6'), vicino = new THREE.Color(FUORI);
+  MIO.add(new THREE.Mesh(colora(new THREE.SphereGeometry(700, 32, 20), (q, p, i) => q.copy(lontano).lerp(alto, liscio(p.getY(i) / 330))), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false })));
+  { const g = new THREE.RingGeometry(0.01, 690, 48, 40); g.rotateX(-Math.PI / 2); colora(g, (q, p, i) => q.copy(vicino).lerp(lontano, liscio((Math.hypot(p.getX(i), p.getZ(i)) - 110) / 330)));
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; MIO.add(m); terra.visible = false; }
+  if (LUOGO !== 'monti') { const mare = LUOGO === 'mare', n = mare ? 7 : 26, colori = (mare ? ['#8fc48a', '#a3cf98'] : ['#a4d08a', '#93c582', '#b2d896', '#86bb7f']).map(c => '#' + new THREE.Color(c).lerp(lontano, 0.4).getHexString());
+    for (let i = 0; i < n; i++) { const an = -Math.PI * (0.04 + 0.92 * (i + 0.5) / n) + Math.sin(i * 7.3) * 0.05, d = (mare ? 210 : 150) + 70 * Math.abs(Math.sin(i * 3.7)), r = 16 + 18 * Math.abs(Math.sin(i * 5.1));
+      const m = mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshLambertMaterial({ color: colori[i % colori.length] }), { x: Math.cos(an) * d * 1.3, y: -2, z: Math.sin(an) * d, ombra: false, riceve: false, padre: MIO }); m.scale.set(r * 1.9, r * 0.55, r); } }
+  // Elio, che ci fa strada
+  const elio = creaAereo({ id: 'elio', colore: '#ee6f9e' }), eu = elio.userData, ev = vesti(eu.faccia, TRAVESTIMENTI[1]); mettiUmore(eu.faccia, ev, 'contento'); elio.scale.setScalar(1.35); MIO.add(elio);
+  for (const b of [...eu.pazienza.binari, ...eu.pazienza.barre]) b.visible = false; elio.traverse(o => { if (o.isMesh) o.castShadow = false; });
+
+  document.body.classList.add('film', 'arrivo');
+  const stile = document.createElement('style'); stile.textContent = STILE + 'body.arrivo #strato{visibility:hidden}'; document.head.appendChild(stile);
+  const D = document.createElement('div'); D.id = 'volo'; D.innerHTML = `<div id="v-dice" class="via" role="status">${ELIO}<p></p><span class="che">${icona}</span></div><div id="v-tasti"><button id="v-salta">${tr('Salta', 'Skip')} ✕</button></div>`; document.body.appendChild(D);
+  const dice = D.querySelector('#v-dice'), frase = dice.querySelector('p'), detto = ARRIVI[LUOGO];
+  const parla = t => { dice.classList.toggle('via', !t); if (t) { frase.innerHTML = t; frase.classList.remove('nuovo'); void frase.offsetWidth; frase.classList.add('nuovo'); } };
+  D.querySelector('#v-salta').addEventListener('click', () => chiudi());
+  const tasto = e => { if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); chiudi(); } }; window.addEventListener('keydown', tasto, true);
+  let ronzio = null, chiuso = false, T = 0, quadri = 0, orologio = 0, d1 = 0, eX = -7;
+  SUONI.ciclo('elicottero', { vol: 0.3 }).then(r => { if (chiuso) { if (r) r.stop(); } else ronzio = r; }).catch(() => { });
+
+  const TOT = 9, GIU = 6.2;   // secondi: tutto il volo; da quando si scende sulla vista di gioco
+  const cam = new THREE.PerspectiveCamera(45, 1, 1, 1500), P = V(0, 0, 0), M = V(0, 0, 0), DX = V(0, 0, 0), SU = V(0, 0, 0);
+  function inquadra() {
+    const asp = innerWidth / innerHeight, piedi = asp < 0.8, k = liscio((T - GIU) / (TOT - GIU)), u = clamp(T / GIU, 0, 1.25), q = 1 - Math.pow(1 - Math.min(1, T / (GIU + 1.4)), 2);
+    // la vista di gioco: il centro dell'inquadratura riportato a terra, la direzione, l'altezza che si vede
+    const H = camera.top - camera.bottom; DX.setFromMatrixColumn(camera.matrixWorld, 0); SU.setFromMatrixColumn(camera.matrixWorld, 1);
+    P.copy(MIRA).addScaledVector(DX, (camera.left + camera.right) / 2).addScaledVector(SU, (camera.top + camera.bottom) / 2);
+    const az1 = Math.atan2(DIR_CAM.x, DIR_CAM.z), el1 = Math.asin(DIR_CAM.y);
+    // il panorama: da lontano e bassi, girando attorno all'aeroporto
+    M.set(0, 0, piedi ? -5 : -3).lerp(P, k);   // (la scena un po' in su: in basso c'è il fumetto)
+    const az = mescola(mescola(-0.85, 0.42, q), az1, k), el = mescola(mescola(0.2, 0.36, q), el1, k);
+    const vede = Math.exp(mescola(Math.log(mescola(piedi ? 92 : 62, piedi ? 66 : 42, q)), Math.log(H), k)), fov = Math.exp(mescola(Math.log(piedi ? 58 : 44), Math.log(6), k));
+    const d = vede / 2 / Math.tan(fov * Math.PI / 360), c = Math.cos(el);
+    cam.aspect = asp; cam.fov = fov; cam.near = Math.max(0.5, d * 0.05); cam.updateProjectionMatrix();
+    cam.position.set(M.x + Math.sin(az) * c * d, M.y + Math.sin(el) * d, M.z + Math.cos(az) * c * d); cam.up.set(0, 1, 0); cam.lookAt(M); cam.updateMatrixWorld();
+    return k;
+  }
+  function chiudi() {
+    if (chiuso) return; chiuso = true; if (ronzio) ronzio.stop(); window.removeEventListener('keydown', tasto, true);
+    D.remove(); stile.remove(); document.body.classList.remove('film', 'arrivo'); terra.visible = true; scena.background = sfondo; scena.remove(MIO);
+    MIO.traverse(o => { if (o.isMesh && !o.parent.userData.faccia) { o.geometry.dispose(); } });
+    G.pausa = eraFermo; adatta(); fine();
+  }
+  G.pausa = true; inquadra();
+  return { cam, chiudi, TOT, stato: () => +T.toFixed(2),
+    aggiorna(dt) {
+      if (chiuso) return; if (++quadri < 4) dt = 0;   // (i primi quadri servono a preparare la grafica)
+      T += dt; orologio += dt;
+      if (d1 < 1 && T > 0.5) { d1 = 1; parla(tr(detto[0], detto[1])); } if (d1 < 2 && T > 3.9) { d1 = 2; parla(tr(detto[2], detto[3])); } if (d1 < 3 && T > 8.1) { d1 = 3; parla(''); if (ronzio) ronzio.vol(0.05, 0.4); }
+      const k = inquadra(), piedi = innerWidth < innerHeight;
+      eX += ((T < 0.2 ? -7 : T < GIU - 0.4 ? (piedi ? -1.3 : -3.6) : 16) - eX) * (1 - Math.exp(-dt * (T < GIU - 0.4 ? 1.8 : 1.1)));
+      elio.visible = k < 0.12; if (elio.visible) { P.set(eX, (piedi ? 2.6 : 1.5) + Math.sin(orologio * 2.1) * 0.12 + Math.max(0, eX) * 0.3, piedi ? -14 : -12); cam.localToWorld(P); elio.position.copy(P); elio.position.y -= 1.3;
+        elio.rotation.set(0, Math.atan2(cam.position.x - P.x, cam.position.z - P.z) + 0.4 + Math.sin(orologio * 0.9) * 0.12, Math.sin(orologio * 1.6) * 0.07); eu.rotore.rotation.y += dt * 24; eu.rotorino.rotation.x += dt * 30; for (const f of ev.anime) f(dt, orologio, true); for (const o of eu.occhi) o.scale.y = orologio % 3.4 < 0.13 ? 0.15 : 1; }
+      if (T >= TOT) chiudi();
+    } };
+}

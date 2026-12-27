@@ -12,7 +12,7 @@ import * as THREE from './vendor/three.module.js';
 import { TRAVESTIMENTI, scegliTravestimento, vesti, mettiUmore } from './travestimenti.js';
 import { apriTutorial, tutorialAperto, disegnoCarta, MANO } from './tutorial.js';
 import { creaImprevisti, ICONE_IMP } from './imprevisti.js';
-import { creaVolo } from './volo.js';
+import { creaVolo, creaArrivo } from './volo.js';
 
 const Q = new URLSearchParams(location.search);
 // (27/12) il video introduttivo: ?volo. È il gioco vero, con gli attori messi in scena e la camera che vola come un elicottero
@@ -134,7 +134,7 @@ function mesh(geo, col, { x = 0, y = 0, z = 0, ombra = true, riceve = true, padr
 const PICK = [];   // cose che si possono toccare
 
 // il prato e le nuvole restano sempre; l'aeroporto (AERO) si ricostruisce a ogni giornata
-mesh(new THREE.PlaneGeometry(FILM ? 1600 : 320, FILM ? 1600 : 320), FUORI, { ombra: false }).rotation.x = -Math.PI / 2;
+const TERRA = mesh(new THREE.PlaneGeometry(FILM ? 1600 : 320, FILM ? 1600 : 320), FUORI, { ombra: false }); TERRA.rotation.x = -Math.PI / 2;
 const nuvole = [];
 { const r = semeCasuale(5), matN = new THREE.MeshLambertMaterial({ color: C.nuvola, transparent: true, opacity: 0.92 });
   for (let i = 0; i < 6; i++) {
@@ -2970,7 +2970,7 @@ function estremi(punti) {
 // i quattro punti del giro d'attesa che devono stare nell'inquadratura (in cima allo schermo il fumetto va sotto l'aereo)
 const puntiGiro = () => [V(CENTRO.x - RAGGIO - 1.5, CENTRO.y + 1, CENTRO.z), V(CENTRO.x + RAGGIO + 1.5, CENTRO.y + 1, CENTRO.z),
   V(CENTRO.x, CENTRO.y + 1.6, CENTRO.z - RAGGIO_Z), V(CENTRO.x, CENTRO.y + 1, CENTRO.z + RAGGIO_Z)];
-let rifaiFile = null, VOLO = null;
+let rifaiFile = null, VOLO = null, ARRIVO = null;   // (ARRIVO: il volo d'arrivo in un aeroporto nuovo, finché dura)
 function adatta() {
   const w = window.innerWidth, h = window.innerHeight, asp = w / h;
   if (FILM) {   // il volo: la camera la muove volo.js; qui solo la misura della tela e il giro d'attesa (come sullo schermo largo)
@@ -3740,7 +3740,7 @@ function apriImpostazioni() {
   disegna();
 }
 function ricominciaDaCapo() {
-  for (const k of ['giornata', 'partita', ...ORDINE_LUOGHI.slice(1).flatMap(l => [l + '.giornata', l + '.partita']), 'negozio', 'luogo']) try { localStorage.removeItem('aeroportino.' + k); } catch (e) { }
+  for (const k of ['giornata', 'partita', ...ORDINE_LUOGHI.slice(1).flatMap(l => [l + '.giornata', l + '.partita', 'arrivo.' + l]), 'negozio', 'luogo']) try { localStorage.removeItem('aeroportino.' + k); } catch (e) { }
   IMPR.dimentica();
   if (!PRIMO) { G.fine = true; location.reload(); return; }   // (fine: chiudendo la pagina non si risalva la partita di prima)
   NEG.miei = {}; NEG.altri = {};
@@ -3911,7 +3911,8 @@ function giro(ora) {
   if (TEST && !Q.has('mano')) { autopilota(); IMPR.autopilota(); }   // (con «mano» nella prova si gioca a mano: serve a provare i tocchi)
   if ((traSalva -= dtReale) <= 0) { traSalva = 4; if (!G.pausa) salvaPartita(); }   // si salva da sola ogni 4 secondi di gioco
   for (const a of [...G.aerei]) a.aggiorna(dt);
-  aggiornaGocce(dt); aggiornaLavaggi(dt); aggiornaTraffico(dt); aggiornaMare(dt); aggiornaMonti(dt); aggiornaCitta(dt);
+  const dp = ARRIVO ? dtReale : dt;   // (nel volo d'arrivo il gioco è in pausa ma il panorama si muove)
+  aggiornaGocce(dt); aggiornaLavaggi(dt); aggiornaTraffico(dp); aggiornaMare(dp); aggiornaMonti(dp); aggiornaCitta(dp);
   if (!VETRINA) { aggiornaImbarchi(dt); aggiornaPedoni(dt); aggiornaFolla(dt); aggiornaParcheggio(dt); aggiornaOfficine(dt); aggiornaBelli(dt); }
 
   // posti che si accendono quando un aeroplanino è scelto: luce e bollino che pulsa sulla prossima tappa
@@ -3938,9 +3939,10 @@ function giro(ora) {
   for (const n of nuvole) { n.position.x += dt * 0.35; if (n.position.x > 50) n.position.x = -50; }
 
   if (FILM) VOLO.aggiorna(dt, dtReale);
+  if (ARRIVO) ARRIVO.aggiorna(dtReale);
   IMPR.aggiorna(dt);
   // in pausa il campo è fermo dietro la finestra: si ridisegna 5 volte al secondo invece di 60, e la batteria dura di più
-  if (!G.pausa || TEST || FILM || VETRINA || ora - disegnato > 200) { renderer.render(scena, camera); disegnato = ora; }
+  if (!G.pausa || TEST || FILM || ARRIVO || VETRINA || ora - disegnato > 200) { renderer.render(scena, ARRIVO ? ARRIVO.cam : camera); disegnato = ora; }
   aggiornaBollini(ok, prossimi); suggerisci(dt);
   aggiornaManina(prossimi);
   // (27/12 sera) una volta sola, dalla giornata 2, sugli schermi da toccare: il suggerimento dello zoom
@@ -4052,8 +4054,13 @@ $('bt-disegno').innerHTML = disegnoCarta('giorno', EN);
 // (27/12) il tutorial: da solo la prima volta che si gioca (giornata 1, nessuna partita a metà, mai visto); per provarlo: ?tutorial (&scheda=N)
 const primaVolta = !TEST && !VETRINA && !salvata && G.giorno === 1 && !localStorage.getItem(TUTORIAL);
 if (primaVolta || Q.has('tutorial')) apriGuida(primaVolta, Math.max(0, (Number(Q.get('scheda')) || 1) - 1));
+// (27/12 pomeriggio) il volo d'arrivo: la prima volta che si entra in un aeroporto nuovo (in Campagna c'è già il giro in elicottero); per provarlo: ?arrivo
+{ const visto = 'aeroportino.arrivo.' + LUOGO; let si = Q.has('arrivo');
+  if (!TEST && !VETRINA && !FILM && !versoVolo && !PRIMO) try { si = si || !localStorage.getItem(visto); } catch (e) { }
+  if (si && !FILM && !VETRINA) ARRIVO = creaArrivo({ THREE, V, clamp, tr, G, scena, camera, terra: TERRA, tela, mesh, FUORI, LUOGO, MIRA, DIR_CAM, SUONI, TRAVESTIMENTI, creaAereo, vesti, mettiUmore, adatta, icona: ICONA_LUOGHI[LUOGO],
+    fine: () => { ARRIVO = null; if (!TEST) try { localStorage.setItem(visto, '1'); } catch (e) { } } }); }
 // la manina: la prima giornata, finché non ha fatto il suo lavoro (per provarla: ?manina)
 if ((G.giorno === 1 && !TEST && !VETRINA && !localStorage.getItem('aeroportino.manina')) || Q.has('manina')) avviaManina();
 requestAnimationFrame(giro);
-window.GIOCO = { VOLO, IMPR, ATTESE, AIUTO, acquistoUtile, acquistoConsigliato, disposizione: () => DISP, ZOOM, IN_VETRINA, MANINA: () => MANINA, apriGuida, avviaManina, NODI, ARCHI, aggiornaConti, quanti, INVITO, PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
+window.GIOCO = { VOLO, arrivo: () => ARRIVO, IMPR, ATTESE, AIUTO, acquistoUtile, acquistoConsigliato, disposizione: () => DISP, ZOOM, IN_VETRINA, MANINA: () => MANINA, apriGuida, avviaManina, NODI, ARCHI, aggiornaConti, quanti, INVITO, PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
   persone: () => ({ folla: { ...FOLLA }, pedoni: PEDONI.length, auto: PARCHEGGIO ? PARCHEGGIO.mobili.filter(m => m.attiva).length : -1, finestre: TERM ? TERM.finestre.length : -1, officine: Object.values(OFFICINE).map(o => +o.att.toFixed(2)) }) };
