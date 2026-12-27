@@ -1,6 +1,6 @@
 // Tino Airport · il tutorial animato e i disegni delle schede (27/12)
 // Nove schede, ognuna con una scena disegnata che si muove da sola: perché si gioca, dove si tocca e perché, le tappe a terra,
-// la pazienza, prenotare in anticipo, le monete, il negozio, il secondo aeroporto (in arrivo), i trucchi.
+// la pazienza, prenotare in anticipo, le monete, il negozio, il secondo aeroporto (l'Isola), i trucchi.
 // Si apre da sola la prima volta che si gioca e si ritrova nel «?». Le scene sono SVG con animazioni CSS: i tempi di ogni scena
 // sono scritti qui in secondi (t) e diventano percentuali dei fotogrammi chiave.
 
@@ -206,7 +206,7 @@ const SCENE = [
     svg += `<g transform="translate(${G[0]} ${G[1]})"><g class="sg1">${segnalino()}</g></g><g transform="translate(${P[0]} ${P[1]})"><g class="sp">${segnalino()}</g></g><g transform="translate(${G[0]} ${G[1]})"><g class="sg2">${segnalino()}</g></g>`;
     svg += `<g class="aereo"><g class="vis">${alone('alone')}${aereo('#f4c542', 'contento')}<g class="fum">${fumetto([['scendi', 'i1'], ['pieno', 'i2'], ['sali', 'i3']])}</g></g></g>`;
     svg += [0, 1, 2].map(i => `<g class="giu${i}">${omino('#4d6a8a')}</g>`).join('') + [0, 1, 2].map(i => `<g class="su${i}">${omino('#7a5a8c')}</g>`).join('');
-    svg += [0, 1, 2].map(i => `<g transform="translate(${239 + i * 4} 45)"><path class="goccia g${i}" d="M0 -3c2 2.6 3 4 3 5.2a3 3 0 0 1-6 0c0-1.2 1-2.6 3-5.2z" fill="#5ea7d8" opacity="0"/></g>`).join('');
+    svg += [0, 1, 2].map(i => `<g transform="translate(${239 + i * 4} 45)"><path class="goccia g${i}" d="M0 -3c2 2.6 3 4 3 5.2a3 3 0 0 1-6 0c0-1.2 1-2.6 3-5.2z" fill="#e0483c" opacity="0"/></g>`).join('');
     svg += [[G, 'k1'], [P, 'k2'], [G, 'k3']].map(([p, c]) => `<g transform="translate(${p[0]} ${p[1] - 12})">${spunta(c)}</g>`).join('') + m.svg;
     let css = muovi(`${S}-aereo`, D, [[0, 270, 152], [4.0, 270, 152], [4.5, 270, 98], [5.4, 80, 98], [5.8, 80, 64], [7.0, 80, 64], [7.3, 80, 98], [7.9, 230, 98], [8.2, 230, 64], [9.3, 230, 64], [9.6, 230, 98], [10.2, 80, 98], [10.5, 80, 64], [11.6, 80, 64], [11.9, 80, 98], [12.3, 40, 98], [12.7, 40, 152], [13.3, 228, 152], [13.75, 335, 118, .7], [D, 335, 118, .7]]) + usa(`.${S} .aereo`, `${S}-aereo`, D) +
       vedi(`${S}-vis`, D, [[0, 0], [.3, 1], [13.6, 1], [13.75, 0], [D, 0]]) + usa(`.${S} .vis`, `${S}-vis`, D, 'linear') +
@@ -338,7 +338,7 @@ const SCENE = [
     [['b0', 3.85], ['b1', 4.85], ['b2', 5.85], ['b3', 6.95]].forEach(([c, t]) => { css += scala(`${S}-${c}`, D, pop(D, t, t + .5)) + usa(`.${S} .${c}`, `${S}-${c}`, D); });
     return { S, svg, css: css + m.css };
   },
-  // 8 · poi un secondo aeroporto, in un posto nuovo (arriva con una delle prossime versioni)
+  // 8 · poi un secondo aeroporto, in un posto nuovo (l'Isola, che si compra con le monete)
   () => {
     const S = 's8', D = 9;
     const arco = [[1.4, 95, 48], [2.0, 132.5, 28.9], [2.6, 170, 29.5], [3.2, 207.5, 49.9], [3.8, 244, 84]];
@@ -347,13 +347,14 @@ const SCENE = [
       [42, 82, 122].map(x => piazzola(x, 98, 34, 24) + anello(x, 98, 9)).join('') + pista(20, 146, 124, 14) +
       `${[[14, 120], [150, 120]].map(([x, y]) => `<g transform="translate(${x} ${y})"><circle r="3.6" fill="#f29ab8"/><circle cx="4" cy="2" r="3" fill="#f6d34a"/></g>`).join('')}` +
       `<g transform="translate(140 84)"><path d="M0 0V-18" stroke="#77716a" stroke-width="1.2"/><path d="M0 -18h9l-2.4 3.2L9 -11.6H0z" fill="#e0606f"/></g>` +
-      `<g transform="translate(82 26)"><g class="badge fb"><rect x="-50" y="-11" width="100" height="22" rx="11" fill="#f2b632"/><g transform="translate(-36 0)">${stella(7, '#fff')}</g><text x="7" y="4.5" font-size="11" text-anchor="middle" fill="#2b2a28">${tr('completo!', 'complete!')}</text></g></g>` +
-      `<rect x="176" y="70" width="136" height="108" rx="22" fill="#bfe2a3" stroke="#a9d48c" stroke-width="2"/>` +
+      `<g transform="translate(82 26)"><g class="badge fb"><rect x="-50" y="-11" width="100" height="22" rx="11" fill="#f2b632"/><g transform="translate(-36 0)">${stella(7, '#fff')}</g><text x="7" y="4.5" font-size="11" text-anchor="middle" fill="#2b2a28">${tr('3000 monete', '3000 coins')}</text></g></g>` +
+      `<rect x="170" y="64" width="148" height="120" rx="30" fill="#97dde2"/><rect x="176" y="70" width="136" height="108" rx="24" fill="#f3e2b3" stroke="#dcc791" stroke-width="2"/><rect x="187" y="81" width="114" height="86" rx="14" fill="#cfe6a8"/>` +
+      [[184, 104], [304, 92], [303, 140]].map(([x, y]) => `<g transform="translate(${x} ${y})"><path d="M0 12Q1 5 0 0" stroke="#a8794d" stroke-width="2" fill="none"/><path d="M0 0q-6-4-9 2M0 0q-3-6-8-5M0 0q6-4 9 2M0 0q3-6 8-5" stroke="#4fa85c" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>`).join('') +
       `<path class="formiche" d="M95 48Q170 -10 245 90" stroke="#2b2a28" stroke-width="1.6" fill="none" stroke-dasharray="5 4" opacity=".45"/>` +
       `<g transform="translate(244 118)"><g class="domanda fb"><circle r="15" fill="#fff" stroke="#e5ddd0"/><text y="6.5" font-size="19" text-anchor="middle" fill="#a8740c">?</text></g></g>` +
       `<g class="nuovo">${terminal(214, 96, 60, 20)}${piazzola(244, 132, 40, 22)}${anello(244, 132, 9)}</g><g class="np">${pista(196, 156, 100, 12)}</g>` +
       `<g class="aereo"><g class="vis">${aereo('#f4c542', 'felice')}</g></g>` +
-      `<g transform="translate(246 80) rotate(-6)"><g class="nastro fb"><rect x="-48" y="-12" width="96" height="24" rx="5" fill="#e0606f"/><text y="4.5" font-size="12" text-anchor="middle" fill="#fff">${tr('in arrivo!', 'coming soon!')}</text></g></g>`;
+      `<g transform="translate(246 80) rotate(-6)"><g class="nastro fb"><rect x="-48" y="-12" width="96" height="24" rx="5" fill="#e0606f"/><text y="4.5" font-size="12" text-anchor="middle" fill="#fff">${tr("l'Isola!", 'the Island!')}</text></g></g>`;
     let css = muovi(`${S}-aereo`, D, [[0, 95, 48, .7], ...arco.map(([t, x, y]) => [t, x, y, .7]), [4.3, 244, 84, .7], [D, 244, 84, .7]]) + usa(`.${S} .aereo`, `${S}-aereo`, D, 'linear') +
       vedi(`${S}-vis`, D, [[0, 0], [1.3, 0], [1.5, 1], [4.1, 1], [4.4, 0], [D, 0]]) + usa(`.${S} .vis`, `${S}-vis`, D, 'linear') +
       scala(`${S}-badge`, D, pop(D, .7, 8.5)) + usa(`.${S} .badge`, `${S}-badge`, D) +
@@ -415,11 +416,11 @@ const TESTI = () => [
     tr("<p>Con le monete, nel <b>negozio</b> (il sacchetto giallo in alto) compri un gate, una pompa, un'officina, un lavaggio o una piazzola in più, <b>fino a 3</b> per tipo. Poi ogni acquisto li <b>ingrandisce</b> e li rende più veloci.</p><p>Quando c'è tutto, le monete servono per <b>abbellimenti</b> e <b>travestimenti</b>. Il sacchetto <b>pulsa</b> quando puoi comprare qualcosa di utile.</p>",
       '<p>With your coins, in the <b>shop</b> (the yellow bag at the top) you buy one more gate, fuel pump, workshop, wash or parking spot, <b>up to 3</b> of each. Then every purchase makes them <b>bigger</b> and faster.</p><p>Once you have everything, coins go on <b>decorations</b> and <b>costumes</b>. The bag <b>pulses</b> when you can buy something useful.</p>')],
   [tr('E poi, un altro aeroporto!', 'And then, another airport!'),
-    tr("<p>Quando il tuo aeroporto è <b>completo</b>, con le monete ne comprerai <b>un secondo</b>, in un posto nuovo, e lo farai crescere allo stesso modo, dal primo gate.</p><p>È il prossimo grande traguardo e <b>arriva con una delle prossime versioni</b>: intanto metti da parte le monete!</p>",
-      '<p>When your airport is <b>complete</b>, you will buy <b>a second one</b> with your coins, in a new place, and grow it the same way, from the first gate.</p><p>It is the next big goal and it <b>comes with one of the next versions</b>: meanwhile, save up your coins!</p>')],
+    tr("<p>Con <b>3000 monete</b>, nel negozio, compri <b>l'Isola</b>: un secondo aeroporto in mezzo al mare, da far crescere dal primo gate. Le giornate sono più difficili, e arriva <b>Ondina</b>, l'idrovolante.</p><p>Vai e torni quando vuoi: ogni aeroporto resta come l'hai lasciato, e <b>le monete sono in comune</b>.</p>",
+      '<p>For <b>3000 coins</b>, in the shop, you buy <b>the Island</b>: a second airport in the middle of the sea, to grow from the first gate. The days are harder, and <b>Ondina</b> the seaplane arrives.</p><p>Go back and forth whenever you like: each airport stays as you left it, and <b>coins are shared</b>.</p>')],
   [tr('Trucchi utili', 'Handy tips'),
-    tr("<ul><li><b>Zoom</b>: allarga due dita (sul computer la rotellina); la lente in basso a destra torna a vedere tutto.</li><li><b>Pausa</b> col tasto in alto (dalla tastiera: P o Esc).</li><li>Nelle <b>impostazioni</b> (la rotella): lingua, suoni e voci, ricominciare.</li><li>La partita <b>si salva da sola</b>: chiudi quando vuoi e la ritrovi com'era.</li><li>Il <b>?</b> in alto riapre questo tutorial e tutte le regole.</li></ul>",
-      '<ul><li><b>Zoom</b>: spread two fingers (on a computer, the mouse wheel); the magnifier at the bottom right shows everything again.</li><li><b>Pause</b> with the button at the top (on a keyboard: P or Esc).</li><li>In the <b>settings</b> (the cog): language, sounds and voices, starting over.</li><li>The game <b>saves itself</b>: close it whenever you like and find it as it was.</li><li>The <b>?</b> at the top opens this tutorial and all the rules again.</li></ul>')]
+    tr("<ul><li><b>Zoom</b>: allarga due dita, o due tocchi sul prato, o la lente in basso a destra (sul computer la rotellina).</li><li><b>Pausa</b> col tasto in alto (dalla tastiera: P o Esc).</li><li>Nelle <b>impostazioni</b> (la rotella): lingua, suoni e voci, ricominciare.</li><li>La partita <b>si salva da sola</b>: chiudi quando vuoi e la ritrovi com'era.</li><li>Il <b>?</b> in alto riapre questo tutorial e tutte le regole.</li></ul>",
+      '<ul><li><b>Zoom</b>: spread two fingers, or tap the grass twice, or use the magnifier at the bottom right (on a computer, the mouse wheel).</li><li><b>Pause</b> with the button at the top (on a keyboard: P or Esc).</li><li>In the <b>settings</b> (the cog): language, sounds and voices, starting over.</li><li>The game <b>saves itself</b>: close it whenever you like and find it as it was.</li><li>The <b>?</b> at the top opens this tutorial and all the rules again.</li></ul>')]
 ];
 
 /* ---------------- la finestra del tutorial ---------------- */

@@ -2,7 +2,7 @@
 // i suoni e le voci entrano in memoria la prima volta che suonano.
 // «no-cache» (25/12 sera): chiede sempre al sito se il file è cambiato, invece di fidarsi per 10 minuti
 // della copia che il browser tiene da parte; così un aggiornamento arriva alla prima apertura.
-const C = 'tino-airport-2';   // (27/12) col tutorial: la memoria nuova prende anche tutorial.js
+const C = 'tino-airport-3';   // (27/12 sera) con l'Isola: memoria nuova
 const BASE = ['./', './index.html', './gioco.js', './suoni.js', './travestimenti.js', './tutorial.js',
   './vendor/three.module.js', './vendor/three.core.js', './icona.png'];
 self.addEventListener('install', e => {
