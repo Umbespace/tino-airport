@@ -2326,6 +2326,33 @@ class Aereo {
     }
     return false;
   }
+  // (27/12 pomeriggio) chi è già in viaggio e viene incontro: si fa in tempo lo stesso? Sì se per ogni pezzo in comune questo aereo ne
+  // è già uscito prima che arrivi l'altro, o l'altro ne è già uscito prima che arrivi questo (prima si aspettava sempre che avesse finito)
+  ciSta(o) {
+    if (o.bloccatoDa || !this.p || !o.p) return false;
+    const h = (this.lung + o.lung) / 2 + 1, s = this.p.s, so = o.p.s, tra = (x, r) => clamp(x, Math.min(r.xa, r.xb), Math.max(r.xa, r.xb));
+    for (const q of this.tratto.pezzi) for (const r of o.tratto.pezzi) {
+      if (r.z !== q.z || (r.dir === q.dir && q.dir)) continue;
+      const B = o.intervallo(r); if (!B || Math.min(q.xa, q.xb) >= B[1] + 3.9 || B[0] >= Math.max(q.xa, q.xb) + 3.9) continue;
+      const esco = (q.sFine - s) / V_TAXI + 1.6, arriva = (r.sIn + Math.abs(tra(q.xb, r) - r.xa) - h - so) / V_TAXI;
+      const esce = (r.sFine - so) / V_TAXI + 1.6, arrivo = (q.sIn + Math.abs(tra(r.xb, q) - q.xa) - h - s) / V_TAXI;
+      if (esco + 0.8 > arriva && esce + 0.8 > arrivo) return false;
+    }
+    return true;
+  }
+  // chi è in viaggio passa proprio dove questo aereo entra nella via, nel momento in cui ci entra?
+  taglia(o, q0) {
+    const h = (this.lung + o.lung) / 2, op = o.m.position, entro = (q0.sIn - this.p.s) / V_TAXI + 1;
+    if (Math.abs(op.z - q0.z) < 1.2 && Math.abs(op.x - q0.xa) < h + (o.bloccatoDa ? 2.5 : 0.3)) return true;
+    for (const r of o.tratto.pezzi) {
+      // sta uscendo anche lui da una piazzola lungo la strada di questo: non ci si arriva nello stesso momento
+      if (o.p.s < r.sIn) for (const q of this.tratto.pezzi) if (q.z === r.z && r.xa > Math.min(q.xa, q.xb) - 0.1 && r.xa < Math.max(q.xa, q.xb) + 0.1
+        && Math.abs((q.sIn + Math.abs(r.xa - q.xa) - this.p.s) / V_TAXI + 0.5 - (r.sIn - o.p.s) / V_TAXI) < (h + 1) / V_TAXI) return true;
+      if (r.z !== q0.z || o.p.s > r.sFine || q0.xa < Math.min(r.xa, r.xb) - 0.1 || q0.xa > Math.max(r.xa, r.xb) + 0.1) continue;
+      const passa = (r.sIn + Math.abs(q0.xa - r.xa) - o.p.s) / V_TAXI; if (passa > -h / V_TAXI && passa < entro + (h + 0.6) / V_TAXI) return true;
+    }
+    return false;
+  }
   // è fermo nella piazzola st? (e allora chi ci deve andare lo lascia uscire per primo)
   inPiazzola(st) {
     const d = STAZ[st], p = this.m.position;
@@ -2354,15 +2381,23 @@ class Aereo {
   }
   puoPartire() {
     const t = this.tratto, q0 = t.pezzi[0], pista = this.da && this.da[0] === 'R' ? RUNWAY['pista' + this.da.slice(1)] : null;
+    // va a decollare ma in fondo al raccordo c'è già qualcuno che aspetta la pista (o ci sta andando): il secondo della fila resterebbe con
+    // la coda sulla via e bloccherebbe tutti, quindi aspetta nella sua piazzola. Non se il suo posto serve a un altro, e non per sempre
+    if (this.stato === 'decolla' && t.verso === 'H' && this.fermoDa < 60 && !this.perso
+      && !G.aerei.some(o => o !== this && this.da2 && (o.aspettaPosto === this.da2 || (o.coda && o.coda[0] === this.da2)))
+      && G.aerei.some(o => o !== this && (o.inAttesaPista || (o.stato === 'decolla' && o.tratto && o.tratto.via && o.tratto.verso === 'H')))) { this.motivo = 'fila'; return false; }
     for (const o of G.aerei) {
       if (o === this || o.m.position.y > 0.3) continue;
       const ot = o.tratto, op = o.m.position;
       // (27/12 sera) esce dalla pista: il raccordo a est è di tutte le piste, e chi sta già salendo passa prima
       if (pista && o.stato === 'rulla' && Math.abs(op.x - pista.xe) < 3 && op.z > pista.z - 6 && op.z < pista.z + 9) { this.motivo = 'raccordo'; return false; }
       // qualcuno viene incontro sul tratto che serve (e tocca a lui): si aspetta
-      if (ot && this.incontra(o) && this.primaDi(o)) { this.motivo = 'incontro'; return false; }
+      if (ot && this.incontra(o) && this.primaDi(o) && !(ot.via && this.ciSta(o))) { this.motivo = 'incontro'; this.perChi = o; return false; }
       // qualcuno sta passando proprio dove si entra nella via
-      if (ot && ot.via && Math.abs(op.z - q0.z) < 1.2 && Math.abs(op.x - q0.xa) < (this.lung + o.lung) / 2 + 2.5) { this.motivo = 'incrocio'; return false; }
+      if (ot && ot.via && this.taglia(o, q0)) { this.motivo = 'incrocio'; this.perChi = o; return false; }
+      // qualcuno aspetta di partire da più di 12 secondi e questo gli passerebbe davanti: prima lui (se no passavano sempre gli altri)
+      if (ot && !ot.via && o.fermoDa > 12 && o.fermoDa > this.fermoDa && o.motivo !== 'piazzola' && o.motivo !== 'raccordo' && this.primaDi(o)
+        && t.pezzi.some(q => q.z === ot.pezzi[0].z && ot.pezzi[0].xa > Math.min(q.xa, q.xb) - 0.1 && ot.pezzi[0].xa < Math.max(q.xa, q.xb) + 0.1)) { this.motivo = 'turno'; this.perChi = o; return false; }
       // la piazzola dove va è ancora sgombra?
       if (o.inPiazzola(t.verso)) { this.motivo = 'piazzola'; return false; }
     }
@@ -2770,7 +2805,7 @@ class Aereo {
     this.libera(); this.dest = null; this.cambio = null; this.coda = [];
     // (27/12 sera) si aspetta tutti in fondo al raccordo a ovest (H); la pista si decide lì, appena se ne libera una
     this.pistaDecollo = this.scegliPistaDecollo(); const H = 'H';
-    const nodi = strada(this.nodo, H);
+    const nodi = strada(this.nodo, H); this.da2 = this.nodo;   // la piazzola che lascia (vedi puoPartire: la fila)
     const wps = conRampe(nodi.map((n, i) => ({ p: punto(n), v: i === nodi.length - 1 ? 0.3 : V_TAXI, r: 1.2 })), V_TAXI);
     this.nodo = null;
     this.parti(new Percorso(wps), 'decolla', () => { this.nodo = H; this.stato = 'fermo'; this.inAttesaPista = true; });
@@ -2778,7 +2813,13 @@ class Aereo {
   }
   // in attesa a H: la pista che hai scelto tu, appena è libera; se no la prima libera (a parità quella più a sud: la prima serve a chi atterra)
   pistaPerPartire() {
-    if (this.pistaVoluta && RUNWAY[this.pistaVoluta] && !this.perso) return liberaPerDecollare(this.pistaVoluta) ? this.pistaVoluta : null;
+    if (this.pistaVoluta && RUNWAY[this.pistaVoluta] && !this.perso) {
+      if (liberaPerDecollare(this.pistaVoluta)) return this.pistaVoluta;
+      // (27/12) la pista scelta è occupata: la aspetta 8 secondi, poi ne prende un'altra libera, se no blocca tutta la fila
+      if (this.daH === undefined) this.daH = G.t;
+      const altra = G.t - this.daH > 8 && [...PISTE].reverse().find(p => liberaPerDecollare(p)); if (!altra) return null;
+      flash(this.nome + tr(' non aspetta più: parte ', ' stops waiting: it takes off ') + daPista(altra)); return altra;
+    }
     return [...PISTE].reverse().find(p => liberaPerDecollare(p)) || null;
   }
   partiDallaPista(pid) {   // la pista è libera: entra, prende la rincorsa e vola via
@@ -2864,6 +2905,9 @@ class Aereo {
     const l = Math.hypot(tmpF.x, tmpF.z); if (l < 1e-6) return null;
     const p = this.m.position;
     for (const o of G.aerei) {
+      // (27/12 pomeriggio: «spesso gli aerei si piantano») chi è fermo nella sua piazzola non è sulla strada di chi passa: prima chi
+      // passava si fermava per lui, e lui non poteva uscire per chi passava, e restavano piantati mezzo minuto
+      if (o !== this && Object.keys(STAZ).some(s => s !== this.dest && Math.abs(STAZ[s].x - o.m.position.x) < 0.6 && Math.abs(STAZ[s].z - o.m.position.z) < 0.6) && (!o.tratto || !o.tratto.via)) continue;
       if (o === this || o.m.position.y > 0.3 || (o.inPista && o.m.position.x > RUNWAY.pista1.xh + 6)) continue;
       const vx = o.m.position.x - p.x, vz = o.m.position.z - p.z, d = Math.hypot(vx, vz);
       if (d < (this.lung + o.lung) / 2 + 0.5 && (vx * tmpF.x + vz * tmpF.z) / (d * l) > 0.55) return o;
@@ -3731,7 +3775,7 @@ function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cam
       if (m.k === 'riscaldo' && !gelaQui()) { cosa = tr(`servono dalla giornata ${QUI.imprevisti.ghiaccio}, quando arriva il ghiaccio`, `you need them from day ${QUI.imprevisti.ghiaccio}, when the ice comes`); fermo = tr('Più avanti', 'Later'); }
       else if (m.fino && l < m.max) { prezzo = m.prezzi[l + 1]; cosa = tr(`Livello ${l + 1}: `, `Level ${l + 1}: `) + m.fino[l + 1]; fai = () => { NEG.livelli[m.k] = l + 1; }; }
       else if (conta && !q) { cosa = tr('arriva con la giornata 5', 'arrives on day 5'); fermo = tr('Più avanti', 'Later'); }
-      else if (conta && q < mx) { prezzo = m.piu[Math.min(NEG.extra[m.k] || 0, m.piu.length - 1)]; cosa = tr(`Ora ${q} su ${mx}: `, `Now ${q} of ${mx}: `) + m.uno; fai = () => { NEG.extra[m.k] = (NEG.extra[m.k] || 0) + 1; }; }
+      else if (conta && q < mx) { prezzo = m.piu[Math.min(NEG.extra[m.k] || 0, m.piu.length - 1)]; cosa = tr(`Ora ${q} su ${mx}: `, `Now ${q} of ${mx}: `) + m.uno + (m.max > 1 ? tr(`. Quando ne hai ${mx} si possono rendere più veloci`, `. Once you have ${mx} you can make them faster`) : ''); fai = () => { NEG.extra[m.k] = (NEG.extra[m.k] || 0) + 1; }; }
       else if (l < m.max) { prezzo = m.prezzi[l + 1]; cosa = m.max > 1 ? tr(`Livello ${l + 1}: `, `Level ${l + 1}: `) + m.cosa + (l + 1 === 2 ? tr(', 1,5 volte più veloce', ', 1.5 times faster') : tr(', il doppio più veloce', ', twice as fast')) : m.cosa; fai = () => { NEG.livelli[m.k] = l + 1; }; }
       else { cosa = m.cosa || m.fino[l]; fermo = m.max > 1 || conta ? tr('Al massimo', 'Maxed out') : tr('Già comprata', 'Bought'); }
       const posti = conta ? '<span class="posti">' + Array.from({ length: mx }, (_, i) => `<i class="${i < q ? 'si' : ''}"></i>`).join('') + '</span>' : '';
@@ -4079,7 +4123,7 @@ if (TEST) window.addEventListener('error', e => { document.title = 'TEST KO ' + 
 
 /* ---------------- gli imprevisti (27/12): vedi imprevisti.js ---------------- */
 const IMPR = creaImprevisti({ THREE, V, clamp, tr, TEST, Q, VETRINA, G, OCC, STAZ, RUNWAY, PISTE, CENTRO, scena, camera, tela, strato, mesh, goccia, MAT_LUCE, MAT_SPRUZZO, sole, emisfero, SUONI,
-  semeCasuale, nome, carta, giornata, raggioGiro: () => RAGGIO, base: { sole: sole.intensity, emisfero: emisfero.intensity }, luogo: QUI, caldo: () => NEG.livelli.riscaldo || 0, scaldaPista, vistaIntera: () => ZOOM.base || camera, lontano: () => PAN.p > 0 && PAN.L ? PAN.L.cam : null, disegno: d => { $('g-disegno').innerHTML = d; } });
+  semeCasuale, nome, carta, giornata, raggioGiro: () => RAGGIO, base: { sole: sole.intensity, emisfero: emisfero.intensity }, luogo: QUI, mare: MARE, caldo: () => NEG.livelli.riscaldo || 0, scaldaPista, vistaIntera: () => ZOOM.base || camera, lontano: () => PAN.p > 0 && PAN.L ? PAN.L.cam : null, disegno: d => { $('g-disegno').innerHTML = d; } });
 
 /* ---------------- si parte ---------------- */
 G.giorno = Math.max(1, Number(Q.get('giorno')) || Number(localStorage.getItem(SALVA)) || 1);

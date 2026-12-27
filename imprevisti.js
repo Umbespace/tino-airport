@@ -34,6 +34,9 @@ export function creaImprevisti(X) {
   const CALMO = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;   // chi non vuole movimenti bruschi: niente lampi
   // da quale giornata può capitare ognuno, in ogni aeroporto
   const SBLOCCO = luogo.imprevisti;
+  // (27/12: «lascia un 4 secondi in più di tempo prima che arrivino i vari tipi di soccorso») dal tocco all'arrivo di chi viene ad aiutare;
+  // gabbiani e palloncini no: lì non arriva nessuno, è il tocco che li fa volare via o scoppiare
+  const SOCCORSO = { ghiaccio: 4, bruma: 4, pompa: 4 };
   const AVVISO = 3.5;   // secondi fra il campanello e l'imprevisto
   const DURA = { ghiaccio: 28, gabbiani: 22, palloncini: 22, pompa: 28, bruma: 26, temporale: 14, bufera: 14, nebbia: 18, vento: 12 };
   const CALDO = [null, { attesa: 2.2, dura: 5 }, { attesa: 0.7, dura: 2.2 }];   // i riscaldatori: dopo quanto partono, quanto ci mettono
@@ -60,13 +63,13 @@ export function creaImprevisti(X) {
       ora: () => tr('Palloncini sulla pista: toccali e scoppiano!', 'Balloons on the runway: tap them and they pop!'), detto: () => tr('Ci sono i palloncini: toccali e scoppiano', 'There are balloons: tap them to pop them'),
       rimedio: () => tr('Pum! Pum! La pista si libera…', 'Pop! Pop! The runway is clearing…'), fine: () => tr('Palloncini scoppiati: la pista è libera', 'Balloons popped: the runway is clear'),
       cosa: [tr('Al luna park è scappato un mazzo di palloncini, e il vento li ha portati sulla pista: finché stanno lì, non si atterra e non si decolla.', 'A bunch of balloons has escaped from the funfair, and the breeze has carried them over the runway: while they are there, nobody can land or take off.'), tr('<b>Toccali</b>, o tocca il segnalino bianco col bordo arancione: scoppiano uno dopo l’altro.', '<b>Tap them</b>, or the white marker with the orange edge: they pop one after the other.')] },
-    bruma: { titolo: tr('Nebbia in pista!', 'Fog on the runway!'), avviso: tr('Senti il corno? Una pista si copre di nebbia…', 'Hear the horn? Fog is settling on a runway…'),
+    bruma: { titolo: tr('Nebbia in pista!', 'Fog on the runway!'), avviso: X.mare ? tr('Senti la sirena del faro? Una pista si copre di nebbia…', 'Hear the lighthouse horn? Fog is settling on a runway…') : tr('Una pista si copre di nebbia…', 'Fog is settling on a runway…'),
       ora: d => maiuscola(nome(d)) + tr(' è nella nebbia: tocca il ventilatore!', ' is covered in fog: tap the big fan!'), detto: d => maiuscola(nome(d)) + tr(' è nella nebbia: tocca il ventilatore', ' is covered in fog: tap the big fan'),
       rimedio: () => tr('Arriva il ventilatore gigante…', 'Here comes the giant fan…'), fine: d => maiuscola(nome(d)) + tr(' si vede di nuovo', ' is clear again'),
       cosa: [tr('Un banco di nebbia si è posato su una pista: finché resta lì, non si atterra e non si decolla.', 'A bank of fog has settled on a runway: while it is there, nobody can land or take off on it.'), tr('<b>Tocca il ventilatore</b>, il segnalino bianco col bordo arancione: soffia via tutto in pochi secondi. Intanto, se hai altre piste, usa quelle.', '<b>Tap the big fan</b>, the white marker with the orange edge: it blows it all away in a few seconds. Meanwhile, if you have other runways, use those.')] },
     pompa: { titolo: tr('Pompa a secco!', 'Empty fuel pump!'), avviso: tr('Una pompa sta finendo il carburante…', 'A fuel pump is running out…'),
       ora: d => maiuscola(nome(d)) + tr(' è a secco: tocca la cisterna!', ' is empty: tap the tanker!'), detto: d => maiuscola(nome(d)) + tr(' è a secco: tocca la cisterna', ' is empty: tap the tanker'),
-      rimedio: () => tr('La cisterna riempie la pompa…', 'The tanker is filling the pump…'), fine: d => maiuscola(nome(d)) + tr(' è di nuovo piena', ' is full again'),
+      rimedio: () => tr('Arriva la cisterna…', 'Here comes the tanker…'), fine: d => maiuscola(nome(d)) + tr(' è di nuovo piena', ' is full again'),
       cosa: [tr('Una pompa ha finito il carburante: per un po’ lì non si fa il pieno.', 'A fuel pump has run out: nobody can refuel there for a while.'), tr('<b>Tocca la cisterna</b>, il segnalino bianco col bordo arancione: arriva e la riempie. Gli aerei che la vogliono aspettano il loro turno.', '<b>Tap the tanker</b>, the white marker with the orange edge: it comes and fills it up. Planes that need the pump wait for their turn.')] },
     ospite: { titolo: tr('Un ospite speciale!', 'A special guest!'), avviso: tr('Sta per arrivare un ospite speciale!', 'A special guest is about to arrive!'),
       ora: () => tr('Il prossimo aereo porta un ospite speciale', 'The next plane carries a special guest'),
@@ -77,7 +80,7 @@ export function creaImprevisti(X) {
     bufera: { titolo: tr('Bufera di neve!', 'Blizzard!'), avviso: tr('Fiocchi grossi: arriva una bufera…', 'Big snowflakes: a blizzard is coming…'),
       ora: () => tr('Bufera di neve: per un po’ non si decolla', 'Blizzard: no take-offs for a while'), detto: () => tr('C’è la bufera: non si decolla', 'Blizzard: no take-offs'), fine: () => tr('La bufera è passata: si decolla!', 'The blizzard has passed: take-off!'),
       cosa: [tr('Con tutta questa neve <b>non si decolla</b>: chi ha finito aspetta in fondo alla pista.', 'In all this snow <b>nobody takes off</b>: planes that are done wait by the runway.'), tr('Dura pochi secondi. Atterrare si può: approfittane per far scendere i passeggeri, i pieni e i controlli.', 'It only lasts a few seconds. Planes can still land: use the time for passengers, fuel and check-ups.')] },
-    nebbia: { titolo: tr('Che nebbia!', 'So much fog!'), avviso: tr('Senti il corno? Sta salendo la nebbia…', 'Hear the horn? Fog is rolling in…'),
+    nebbia: { titolo: tr('Che nebbia!', 'So much fog!'), avviso: X.mare ? tr('Senti la sirena del faro? Sta salendo la nebbia…', 'Hear the lighthouse horn? Fog is rolling in…') : tr('Sta salendo la nebbia…', 'Fog is rolling in…'),
       ora: () => tr('Nebbia: ascolta chi canta e tocca le note ♪', 'Fog: listen for the singing and tap the notes ♪'), fine: () => tr('La nebbia se n’è andata', 'The fog has gone'),
       cosa: [tr('La nebbia nasconde gli aerei che aspettano in cielo.', 'The fog hides the planes waiting in the sky.'), tr('<b>Ritrovali dalla voce:</b> quando un aereo canta, dove sta lui compare una nota <b>♪</b>. Toccala e l’aereo è scelto: poi tocca la pista, come sempre.', '<b>Find them by their voice:</b> when a plane sings, a note <b>♪</b> appears where it is. Tap it and the plane is selected: then tap the runway, as usual.')] },
     vento: { titolo: tr('Vento forte!', 'Strong wind!'), avviso: tr('Si alza il vento…', 'The wind is picking up…'),
@@ -126,8 +129,8 @@ export function creaImprevisti(X) {
       spia.style.top = ((G.barraGiu || 0) + 5).toFixed(0) + 'px';
       spia.style.setProperty('--p', (!POSTO[o.tipo] && o.tipo !== 'ospite' && o.fase === 'attivo' ? clamp(1 - o.t / DURA[o.tipo], 0, 1) : 1).toFixed(3));
     }
-    const si = !!o && o.fase === 'attivo' && !!o.dove && !(o.tipo === 'ghiaccio' && caldo() > 1);
-    pin.classList.toggle('si', si);
+    const chiamato = !!o && o.fase === 'rimedio' && o.arriva > 0, si = !!o && (o.fase === 'attivo' || chiamato) && !!o.dove && !(o.tipo === 'ghiaccio' && caldo() > 1);
+    pin.classList.toggle('si', si); pin.classList.toggle('chiamato', chiamato); if (chiamato) pin.style.setProperty('--q', clamp(o.t / o.arriva, 0, 1).toFixed(3));   // il bordo si riempie di verde finché arriva
     if (si) {
       if (pin.dataset.tipo !== o.tipo) { pin.dataset.tipo = o.tipo; pin.querySelector('b').innerHTML = ICONE_IMP[{ ghiaccio: 'spazzaneve', bruma: 'ventilatore', pompa: 'cisterna' }[o.tipo] || o.tipo]; }
       const s = STAZ[o.dove], r = RUNWAY[o.dove];
@@ -405,7 +408,8 @@ export function creaImprevisti(X) {
   function avvia(tipo, k) {
     I.ora = { tipo, k, fase: 'avviso', t: 0, dove: null }; I.ultimo = tipo; I.contati.push(tipo);
     SUONI.suona('avviso', { vol: 0.7 });
-    if (tipo === 'nebbia' || tipo === 'bruma') SUONI.suona('corno', { vol: 0.8 }).catch(() => {});
+    // il corno da nebbia solo all'Isola, dove c'è il mare, e piano (27/12: «si sente un suono come di una nave, ma non so da dove venga»)
+    if (X.mare && (tipo === 'nebbia' || tipo === 'bruma')) SUONI.suona('corno', { vol: 0.3 }).catch(() => {});
     if (tipo === 'gabbiani') SUONI.suona('gabbiani', { vol: 0.55 });
     if (tipo === 'ospite') SUONI.suona('avviso', { vol: 0.6, rate: 1.35 });
     dire(T[tipo].avviso, AVVISO + 0.5); spiega(tipo);
@@ -421,7 +425,7 @@ export function creaImprevisti(X) {
     vista = o.tipo === 'ghiaccio' ? creaGhiaccio(RUNWAY[dove]) : o.tipo === 'gabbiani' ? creaGabbiani(RUNWAY[dove]) : o.tipo === 'palloncini' ? creaPalloncini(RUNWAY[dove]) : o.tipo === 'bruma' ? creaBruma(RUNWAY[dove]) : creaSecco(STAZ[dove]);
   }
   function svuota() { vista = null; for (const id of PISTE) scaldaPista(id, 0); gruppo.traverse(o => { if (o.geometry) o.geometry.dispose(); }); gruppo.clear(); }
-  function rimedio() { const o = I.ora; o.fase = 'rimedio'; o.t = 0; vista.rimedio(); dire(T[o.tipo].rimedio(), 3); }
+  function rimedio(subito) { const o = I.ora; o.fase = 'rimedio'; o.t = 0; o.arriva = subito ? 0 : SOCCORSO[o.tipo] || 0; if (!o.arriva) vista.rimedio(); dire(T[o.tipo].rimedio(), o.arriva ? o.arriva + 1 : 3); }
   function finisci(zitto) {
     const o = I.ora; I.ora = null; I.quiete = G.t + 14;
     if (o.dove && OCC[o.dove] === BLOCCO) OCC[o.dove] = null;
@@ -464,7 +468,11 @@ export function creaImprevisti(X) {
       dire(T[o.tipo].ora(o.dove), 6);
       return;
     }
-    if (o.fase === 'rimedio') { if (vista && vista.fatto) finisci(); return; }
+    if (o.fase === 'rimedio') {
+      if (o.arriva && o.tipo === 'ghiaccio' && caldo() && o.t > CALDO[caldo()].attesa) { o.arriva = 0; vista.sciogli(CALDO[caldo()].dura); dire(T.ghiaccio.caldo(), 3); }   // i riscaldatori fanno prima dello spazzaneve
+      else if (o.arriva && o.t >= o.arriva) { o.arriva = 0; vista.rimedio(); }
+      if (vista && vista.fatto) finisci(); return;
+    }
     if (o.tipo === 'ospite') { if (G.arrivati >= giornata(G.giorno).aerei && !G.aerei.some(a => a.ospite)) finisci(true); return; }
     if (o.tipo === 'temporale' && o.lampi && o.lampi.length && o.t > o.lampi[0]) { o.lampi.shift(); if (!CALMO) lampo = 0.8; SUONI.suona('tuono', { vol: 0.6, rate: 0.95, lungo: true }); }
     if (o.tipo === 'nebbia' && o.t > (o.canto || 0)) {   // uno alla volta, chi è nascosto canta
@@ -479,12 +487,14 @@ export function creaImprevisti(X) {
     pulisci() { if (I.ora && I.ora.dove && OCC[I.ora.dove] === BLOCCO) OCC[I.ora.dove] = null; I.ora = null; svuota(); for (const n of note.splice(0)) n.el.remove(); SUONI.smetti(); },
     dimentica() { visti = []; try { localStorage.removeItem(CHI); } catch (e) { } },
     // un posto bloccato (o tutti, se non dici quale) toccato: arriva il rimedio
-    tocca(id) { const o = I.ora; if (!o || o.fase !== 'attivo' || !o.dove || (id && id !== o.dove)) return false; rimedio(); return true; },
+    tocca(id, subito) {   // (subito: nel video introduttivo, che ha i suoi tempi)
+      const o = I.ora; if (o && o.arriva && o.fase === 'rimedio' && (!id || id === o.dove)) { dire(T[o.tipo].rimedio(), 3); return true; }   // già chiamato: sta arrivando
+      if (!o || o.fase !== 'attivo' || !o.dove || (id && id !== o.dove)) return false; rimedio(subito); return true; },
     trovato(a) { if (velato(a)) a.trovato = true; },
     niente: { decolli: () => !!I.ora && !!FERMA_DECOLLI[I.ora.tipo] && I.ora.fase === 'attivo', atterraggi: () => !!I.ora && I.ora.tipo === 'vento' && I.ora.fase === 'attivo' },
     quantoVento: () => clamp((forza.vento - 0.2) / 0.8, 0, 1),
     // perché lì adesso non si può: «La pista 2 è ghiacciata» (niente se è solo occupato da un altro aereo)
-    detto(id) { const o = I.ora; if (!o || !id) return ''; if (o.dove === id) return T[o.tipo].detto(id); if (RUNWAY[id] && this.niente.atterraggi()) return T.vento.detto(); return ''; },
+    detto(id) { const o = I.ora; if (!o || !id) return ''; if (o.dove === id) return o.arriva ? T[o.tipo].rimedio().replace('…', '') : T[o.tipo].detto(id); if (RUNWAY[id] && this.niente.atterraggi()) return T.vento.detto(); return ''; },
     dettoDecollo() { return this.niente.decolli() ? T[I.ora.tipo].detto() : ''; },
     // un aereo nuovo è entrato: se si aspettava l'ospite speciale, è lui
     arrivato(a) { const o = I.ora; if (!o || o.tipo !== 'ospite' || o.fase !== 'attivo') return; a.ospite = true; coccarda(a); finisci(true); SUONI.suona('applauso', { vol: 0.35 });
