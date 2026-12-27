@@ -6,7 +6,7 @@
    salgono i nuovi. Le tappe si possono prenotare; chi non ha dove andare aspetta in una piazzola
    di sosta. Un timer nel fumetto dice quanta pazienza gli resta. A terra non si scontrano mai:
    chi è dietro si ferma e aspetta.
-   Dal 27/12 sera c'è un secondo aeroporto, l'Isola, che si compra con le monete (vedi LUOGO, GIORNATE, paesaggioMare).
+   Dal 27/12 sera c'è un secondo aeroporto, l'Isola, che si compra con i TinEuro (vedi LUOGO, GIORNATE, paesaggioMare).
    Suoni veri e voci registrate apposta (suoni.js). */
 import * as THREE from './vendor/three.module.js';
 import { TRAVESTIMENTI, scegliTravestimento, vesti, mettiUmore } from './travestimenti.js';
@@ -267,8 +267,8 @@ if (PRIMO && (NEG.v | 0) < 3) {
 }
 const gelaQui = () => !!QUI.imprevisti.ghiaccio && G.giorno >= QUI.imprevisti.ghiaccio;   // le piste possono già gelare?
 function conAcquisti(n) { const c = { ...giornata(n) }; for (const k in CFG_DI) c[CFG_DI[k]] = quanti(k, n); return c; }
-const PREMIO_TIMBRO = 25;   // monete in più per ogni timbro a fine giornata (le altre: una per passeggero o pacco)
-const PREMIO_GIORNATA = 50;   // il premio per aver superato una giornata: 50 monete per il numero della giornata (la 1: 50, la 5: 250…)
+const PREMIO_TIMBRO = 25;   // TinEuro in più per ogni timbro a fine giornata (le altre: una per passeggero o pacco)
+const PREMIO_GIORNATA = 50;   // il premio per aver superato una giornata: 50 TinEuro per il numero della giornata (la 1: 50, la 5: 250…)
 
 /* ---------------- l'aeroporto, costruito per la giornata ---------------- */
 const AERO = new THREE.Group(); scena.add(AERO);
@@ -815,9 +815,16 @@ function zona(tipo, x0, x1, z0, z1) {
   box(w - 0.36, 0.03, d - 0.36, mescola('#e4e6e8', ZONE[tipo], 0.24), { x: cx, y: 0.014, z: cz, ombra: false });
 }
 
+// (27/12) quello che esce di scena si toglie anche dalla memoria della scheda grafica: senza, dopo qualche acquisto il telefono spegneva la grafica
+function libera(o) {   // (se una forma serve ancora a qualcun altro, three.js la ricarica da sé)
+  o.traverse(x => {
+    if (x.geometry) x.geometry.dispose(); if (x.isInstancedMesh) x.dispose();
+    for (const m of [].concat(x.material || [])) if (m.map) m.map.dispose();
+  });
+}
 function costruisci(L) {
   // via quello di prima
-  AERO.clear();
+  libera(AERO); AERO.clear();
   for (const o of [NODI, STAZ, OCC, BERSAGLI, RUNWAY, SPAZZOLE]) for (const k in o) delete o[k];
   for (const g of GOCCE) g.m.visible = false;
   ARCHI.length = 0; PISTE.length = 0; PASSERELLE.length = 0; ALTI.length = 0;
@@ -1136,6 +1143,24 @@ const TIPI = {
            canti: { arrivo: ['allegra-3', 'canticchia'], attesa: 'canticchia' }, chi: tr("l'aereo rosso con gli sci: arriva dal ghiacciaio infreddolito, e vuole sempre il pieno e l'officina per scaldare il motore", 'the red plane on skis: he comes in freezing from the glacier, and always wants fuel and the workshop to warm up his engine') },
 };
 for (const k in TIPI) TIPI[k].id = k;
+// (27/12) ogni aereo ha il suo nome: il primo di ogni famiglia della giornata è il personaggio (Pippo, Lilla…), gli altri si chiamano
+// in un altro modo, con la stessa iniziale: così il nome dice anche che aereo è. Nella stessa giornata non si ripete finché ce n'è
+const NOMI = {
+  pippo: 'Pepe Pallino Poldo Pino Pablo Puccio Peppino Pongo Paco Pico Pastello Pinolo', lilla: 'Lola Lulù Luna Lia Lucilla Loretta Lisetta Libellula Lavinia Lucciola Leandra Lallina',
+  bruno: 'Bobo Bartolo Berto Biagio Baldo Bastiano Beppe Bernardo Bombo Brando Biscotto Baffo', gigia: 'Gina Greta Gilda Ginevra Gaia Geltrude Gemma Giuditta Gisella Ginestra Guendalina Gelsomina',
+  ondina: 'Olivia Ortensia Ottavia Ofelia Odetta Orsola Oriana Ornella Olimpia Onda Ondetta Orchidea', fiocco: 'Felix Furio Fausto Fedro Fritz Fulvio Febo Ferruccio Folletto Frizzo Frullo Fiordo'
+};
+const casoNomi = TEST ? semeCasuale(11) : Math.random;   // (a parte, così le prove restano uguali)
+// gli accordi in italiano: Lisetta è atterrata, Paco è atterrato
+const FEMMINE = ['lilla', 'gigia', 'ondina'], oa = a => FEMMINE.includes(a.tipo.id) ? 'a' : 'o';
+function nuovoNome(tipo) {
+  const usati = G.nomi || (G.nomi = []), tutti = [tipo.nome, ...(NOMI[tipo.id] || '').split(' ')]; let n = tipo.nome;
+  if (usati.includes(n)) {
+    let liberi = tutti.filter(x => !usati.includes(x)); if (!liberi.length) liberi = tutti.filter(x => !G.aerei.some(a => a.nome === x)); if (!liberi.length) liberi = tutti;
+    n = liberi[Math.floor(casoNomi() * liberi.length)];
+  }
+  usati.push(n); return n;
+}
 // le forme: R = raggio della testa (dove stanno faccina e travestimento), rb = raggio del corpo (più magro della testa: richiesta del
 // 25/12 pomeriggio «ok la testa grossa, ma un po' più magro il corpo»), Lf = lunghezza della fusoliera, Y = altezza
 // (27/12: «la testa ancora più grande ed espressiva e il corpo più piccolo»: testa +19%, corpo più magro del 15% e più corto del 13%)
@@ -1910,12 +1935,19 @@ ICONE.scendiMerci = `<svg viewBox="0 0 24 24">${PACCO}<path d="M18 5v11.5M14.8 1
 ICONE.saliMerci = `<svg viewBox="0 0 24 24">${PACCO}<path d="M18 17.5V6M14.8 9.2 18 6l3.2 3.2" stroke="#3a9c74" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // l'ordine dei servizi: PRIMA scendono i passeggeri; poi pieno e/o officina (come vuoi tu); PER ULTIMI salgono i nuovi
 const ORDINE = ['scendi', 'pieno', 'officina', 'lavaggio', 'sali'];
+const RABBIA = {
+  faccia: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#e5483a"/><path d="M5.600 7.300l4.600 2.300M18.400 7.300l-4.600 2.300" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/><circle cx="8.700" cy="11.800" r="1.500" fill="#fff"/><circle cx="15.300" cy="11.800" r="1.500" fill="#fff"/><path d="M8 17.600q4-3.600 8 0" stroke="#fff" stroke-width="2.200" fill="none" stroke-linecap="round"/></svg>',
+  tempo: '<svg viewBox="0 0 24 24"><path d="M9.500 2.200h5" stroke="#2b2a28" stroke-width="2.200" stroke-linecap="round"/><circle cx="12" cy="13.500" r="8.300" fill="#fff" stroke="#2b2a28" stroke-width="2"/><path d="M12 13.500V5.900a7.600 7.600 0 1 1-6.900 4.400z" fill="#e5483a"/><path d="M12 13.500V8.200" stroke="#2b2a28" stroke-width="2" stroke-linecap="round"/></svg>',
+  croce: '<svg class="croce" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M5 5l14 14M19 5L5 19" stroke="#e5483a" stroke-width="3.200" stroke-linecap="round"/></svg>'
+};
 const iconaDi = (k, a) => a.tipo.merci && (k === 'scendi' || k === 'sali') ? ICONE[k + 'Merci'] : ICONE[k];
 function creaFumetto(a) {   // le icone delle tappe le mette (e le riordina) aggiornaFumetto
   const d = document.createElement('div'); d.className = 'fumetto'; d.aereo = a;   // toccare il fumetto vuol dire scegliere l'aereo
   const n = document.createElement('span'); n.className = 'nota'; n.textContent = '♪'; d.appendChild(n);
-  const g = document.createElement('span'); g.className = 'grr';   // il segno della rabbia, quando se ne va
-  g.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#e2493b" stroke-width="2.8" stroke-linecap="round"><path d="M3 9.5Q9.5 9.5 9.5 3M14.5 3Q14.5 9.5 21 9.5M3 14.5Q9.5 14.5 9.5 21M14.5 21Q14.5 14.5 21 14.5"/></svg>'; d.appendChild(g);
+  // (27/12) quando la pazienza finisce il fumetto parla come gli altri, con le sue icone: la faccia arrabbiata, il tempo scaduto e la
+  // tappa che non è arrivata, con la croce (prima c'era solo un segno rosso da fumetto giapponese: non si capiva)
+  for (const [k, svg] of [['faccia', RABBIA.faccia], ['scaduto', RABBIA.tempo], ['manca', '']]) { const g = document.createElement('span'); g.className = 'segno ' + k; g.innerHTML = svg; d.appendChild(g); }
+  const t = document.createElement('b'); t.className = 'targhetta'; t.textContent = a.nome; d.appendChild(t);   // il nome: quando arriva e quando è scelto
   strato.appendChild(d); return d;
 }
 const tintaTempo = p => (4 + 136 * clamp((p - 0.12) / 0.6, 0, 1)) / 360;   // la barretta della pazienza: dal verde al rosso
@@ -1999,11 +2031,11 @@ function bisogniACaso() {   // pieno, officina e lavaggio a caso, ma mai la stes
 
 class Aereo {
   constructor(tipo, rip = null) {   // rip: l'aereo com'era nella partita salvata
-    this.tipo = tipo; this.scala = tipo.scala; this.id = ++NUMERO; this.tratto = null; this.bloccatoDa = null;
+    this.tipo = tipo; this.nome = rip ? rip.nome || tipo.nome : nuovoNome(tipo); this.scala = tipo.scala; this.id = ++NUMERO; this.tratto = null; this.bloccatoDa = null;
     this.m = creaAereo(tipo); this.u = this.m.userData;
     this.trav = rip ? (TRAVESTIMENTI[rip.trav] || TRAVESTIMENTI[0]) : nuovoTravestimento(); this.vest = vesti(this.u.faccia, this.trav);   // prima di ingrandirlo
     this.m.scale.setScalar(this.scala); scena.add(this.m);
-    this.lung = this.u.lung * this.scala;
+    this.lung = this.u.lung * this.scala; this.nato = rip ? -99 : G.t;
     this.altFum = Math.max(2.7, (this.u.faccia.Y + this.u.faccia.R + this.vest.alto + 0.4) * this.scala);
     this.u.colpo.userData.aereo = this; PICK.push(this.u.colpo);
     this.b = rip ? { ...rip.b } : { scendi: true, sali: true, ...(TEST && Q.has('tutto') ? { pieno: true, officina: true, lavaggio: (giornata(G.giorno).lavaggi || 0) > 0 } : bisogniACaso()) };
@@ -2255,16 +2287,16 @@ class Aereo {
   manda(P) {   // il giocatore ha scelto questo aereo e poi il posto P
     const c = this.cosaFa(P); if (!c) return false;
     if (c.partenza) {
-      this.pistaVoluta = P; flash(this.tipo.nome + tr(' partirà ', ' will take off ') + daPista(P)); this.aggiornaFumetto(); return true;
+      this.pistaVoluta = P; flash(this.nome + tr(' partirà ', ' will take off ') + daPista(P)); this.aggiornaFumetto(); return true;
     }
     if (c.auto) { const p = PISTE.find(liberaPerAtterrare) || PISTE[0]; this.pistaAuto = p; this.prenota(p); }   // la pista la sceglie da solo, poi il posto toccato
     if (c.i < 0) { if (RUNWAY[P]) this.pistaAuto = null; this.prenota(P); return true; }
-    if (RUNWAY[P]) { this.coda[0] = P; this.pistaAuto = null; this.aspettaPosto = null; flash(this.tipo.nome + tr(' cambia pista: va ', ' changes runway: goes ') + nome(P, 1)); this.provaPrenotazione(); this.aggiornaFumetto(); return true; }
+    if (RUNWAY[P]) { this.coda[0] = P; this.pistaAuto = null; this.aspettaPosto = null; flash(this.nome + tr(' cambia pista: va ', ' changes runway: goes ') + nome(P, 1)); this.provaPrenotazione(); this.aggiornaFumetto(); return true; }
     const perStrada = this.inViaggio() && c.i === 0, L = this.tappe();
     if (perStrada) {   // sta andando: il posto nuovo dev'essere libero, o almeno uno uguale (magari proprio quello dove stava andando)
       const occ = x => (OCC[x] && OCC[x] !== this) || G.aerei.some(o => o !== this && o.inPiazzola(x));
       if (occ(P)) {   // (27/12) occupato: resta dov'era diretto, se è un posto dello stesso tipo; se no lì no (non sceglie da solo un altro posto)
-        if (this.dest && STAZ[this.dest] && STAZ[this.dest].tipo === STAZ[P].tipo) { flash(occupatoDetto(P) + ': ' + this.tipo.nome + tr(' resta diretto ', ' keeps going ') + nome(this.dest, 1)); P = this.dest; }
+        if (this.dest && STAZ[this.dest] && STAZ[this.dest].tipo === STAZ[P].tipo) { flash(occupatoDetto(P) + ': ' + this.nome + tr(' resta diretto ', ' keeps going ') + nome(this.dest, 1)); P = this.dest; }
         else { this.motivoNo = eSosta(P) ? tr('Le piazzole di sosta sono tutte occupate', 'All parking spots are busy') : occupatoDetto(P) + tr(': scegline uno libero', ': choose a free one'); return false; }
       }
     }
@@ -2278,7 +2310,7 @@ class Aereo {
     }
     this.coda = this.coda.filter(x => RUNWAY[x]).concat(this.inViaggio() ? L.slice(1) : L); this.aspettaPosto = null;   // (in cielo la pista resta la prima)
     if (perStrada) this.cambiaMeta(P);
-    else { flash(this.tipo.nome + ': ' + (this.stato === 'fermo' && c.i === 0 ? tr('ora va ', 'now goes ') : tr('poi va ', 'then goes ')) + nome(P, 1)); if (this.stato === 'fermo') this.provaPrenotazione(); }
+    else { flash(this.nome + ': ' + (this.stato === 'fermo' && c.i === 0 ? tr('ora va ', 'now goes ') : tr('poi va ', 'then goes ')) + nome(P, 1)); if (this.stato === 'fermo') this.provaPrenotazione(); }
     this.aggiornaFumetto();
     return true;
   }
@@ -2289,7 +2321,7 @@ class Aereo {
     this.cambio = null;
     if (P === this.dest) return;   // resta dov'era diretto
     this.cambio = P; OCC[P] = this;
-    flash(this.tipo.nome + tr(' cambia strada: va ', ' changes route: goes ') + nome(P, 1));
+    flash(this.nome + tr(' cambia strada: va ', ' changes route: goes ') + nome(P, 1));
     this.provaCambio();
   }
   provaCambio() {
@@ -2344,7 +2376,7 @@ class Aereo {
     // se non ci va subito, il messaggio dice dove andrà (e se adesso quel posto è occupato)
     if (STAZ[st] && this.coda.includes(st) && G.flashTesto === prima) {
       const occ = (OCC[st] && OCC[st] !== this) || G.aerei.some(o => o !== this && o.inPiazzola(st));
-      flash(this.tipo.nome + tr(': poi va ', ': then goes ') + nome(st, 1) + (IMPR.detto(st) ? ' (' + IMPR.detto(st) + ')' : occ ? tr(' (ora è occupato: aspetterà il suo turno)', ' (busy now: it will wait for its turn)') : ''));
+      flash(this.nome + tr(': poi va ', ': then goes ') + nome(st, 1) + (IMPR.detto(st) ? ' (' + IMPR.detto(st) + ')' : occ ? tr(' (ora è occupato: aspetterà il suo turno)', ' (busy now: it will wait for its turn)') : ''));
     }
     this.aggiornaFumetto();
   }
@@ -2362,7 +2394,7 @@ class Aereo {
     // non aspetta di entrarci (resterebbe fermo dov'è, magari su un posto che serve a un altro): aspetta la tappa dopo
     if (eSosta(st) && STAZ[this.coda[1]] && (occupato(st) || !occupato(this.coda[1]))) { this.coda.shift(); st = this.coda[0]; }
     if (occupato(st)) {   // il posto è occupato: aspetta il suo turno (e si spazientisce), senza scontrarsi
-      if (this.aspettaPosto !== st) { this.aspettaPosto = st; this.aspettaDa = G.t; flash(occupatoDetto(st) + ': ' + this.tipo.nome + (IMPR.detto(st) ? tr(' aspetta', ' waits') : tr(' aspetta il suo turno', ' waits for its turn'))); }
+      if (this.aspettaPosto !== st) { this.aspettaPosto = st; this.aspettaDa = G.t; flash(occupatoDetto(st) + ': ' + this.nome + (IMPR.detto(st) ? tr(' aspetta', ' waits') : tr(' aspetta il suo turno', ' waits for its turn'))); }
       if (this.suPista()) this.vaiInSosta();   // non resta sulla pista: va ad aspettare in una piazzola
       return;
     }
@@ -2373,7 +2405,7 @@ class Aereo {
   }
   vaiInSosta() {
     const s = this.sostaLibera(); if (!s) return false;
-    this.aspettaPosto = null; this.vai(s); flash(this.tipo.nome + tr(' va ad aspettare in una piazzola di sosta', ' goes to wait in a parking spot'));
+    this.aspettaPosto = null; this.vai(s); flash(this.nome + tr(' va ad aspettare in una piazzola di sosta', ' goes to wait in a parking spot'));
     return true;
   }
   vai(dove) {
@@ -2471,7 +2503,7 @@ class Aereo {
       this.paz = Math.min(1, this.paz + PAZ.premio);   // ogni lavoro fatto gli ridà un po' di pazienza
       s.ico.classList.remove('incorso'); s.ico.classList.add('fatto'); const ico = s.ico; setTimeout(() => ico.remove(), 350);
       if (s.k === 'lavaggio') this.splende();
-      if (s.k === 'scendi' || s.k === 'sali') { if (this.tipo.merci) G.pacchi += this.pass; else G.passeggeri += this.pass; NEG.monete += this.pass; if (this.ospite) { NEG.monete += this.pass * 2; G.extra += this.pass * 2; flash(tr(`Ospite speciale: ${this.pass * 3} monete, il triplo!`, `Special guest: ${this.pass * 3} coins, three times as much!`)); G.flash = 3; SUONI.suona('cassa', { vol: 0.6 }); } salvaNegozio(); aggiornaConti(); }
+      if (s.k === 'scendi' || s.k === 'sali') { if (this.tipo.merci) G.pacchi += this.pass; else G.passeggeri += this.pass; NEG.monete += this.pass; if (this.ospite) { NEG.monete += this.pass * 2; G.extra += this.pass * 2; flash(tr(`Ospite speciale: ${this.pass * 3} TinEuro, il triplo!`, `Special guest: ${this.pass * 3} TinEuro, three times as much!`)); G.flash = 3; SUONI.suona('cassa', { vol: 0.6 }); } salvaNegozio(); aggiornaConti(); }
       this.prossimoServizio();
     }
   }
@@ -2555,8 +2587,10 @@ class Aereo {
     this.parti(new Percorso(wps), 'decolla', () => this.sparisci());
   }
   vaVia() {   // la pazienza è finita: se ne va arrabbiato verso un altro aeroporto
+    const tappa = this.stato === 'cerchio' ? { k: 'pista' } : this.piano().find(x => x.k !== 'sosta') || { k: 'decollo' }, manca = this.fum.querySelector('.manca');   // che cosa aspettava
+    manca.dataset.k = tappa.k; manca.innerHTML = iconaDi(tappa.k, this) + RABBIA.croce;
     this.perso = true; this.coda = []; this.aspettaPosto = null; if (G.sel === this) G.sel = null;
-    flash(this.tipo.nome + tr(' ha perso la pazienza: se ne va arrabbiato!', ' lost its patience: it is leaving angry!')); this.cambiaUmore(); this.fum.classList.add('arrabbiato');
+    flash(this.nome + tr(` ha perso la pazienza: se ne va arrabbiat${oa(this)}!`, ' lost its patience: it is leaving angry!')); this.cambiaUmore(); this.fum.classList.add('arrabbiato');
     this.parla('arrabbiato', { subito: true, vol: 0.9 });
     if (this.stato === 'cerchio') {
       const P0 = this.m.position.clone(), a = this.ang, d0 = V(-Math.sin(a), 0, Math.cos(a));
@@ -2564,7 +2598,7 @@ class Aereo {
     } else this.decolla();
   }
   sparisci(zitto = false) {
-    scena.remove(this.m); this.fum.remove();
+    scena.remove(this.m); libera(this.m); this.fum.remove();
     PICK.splice(PICK.indexOf(this.u.colpo), 1);
     G.aerei.splice(G.aerei.indexOf(this), 1); if (G.sel === this) G.sel = null;
     for (const k in OCC) if (OCC[k] === this) OCC[k] = null;
@@ -2579,10 +2613,10 @@ class Aereo {
     const u = this.perso ? 'arrabbiato' : this.finito ? 'felice'
       : this.paz < 0.15 ? 'arrabbiato' : this.paz < 0.35 ? 'impaziente' : this.paz < 0.6 ? 'aspetta' : 'contento';
     if (u === this.umore) return;
-    const prima = this.umore; this.umore = u; mettiUmore(this.u.faccia, this.vest, u);
+    const prima = this.umore; this.umore = u; mettiUmore(this.u.faccia, this.vest, u); this.fum.classList.toggle('furia', u === 'arrabbiato');
     if (prima && !this.perso && !this.finito) {
-      if (u === 'impaziente' && prima !== 'arrabbiato') { flash(this.tipo.nome + tr(' si sta spazientendo: sbrigati!', ' is getting impatient: hurry up!')); this.parla('impaziente', { subito: true }); }
-      if (u === 'arrabbiato') { flash(this.tipo.nome + tr(' è arrabbiato: il tempo sta per finire!', ' is angry: time is almost up!')); this.parla('arrabbiato', { subito: true }); }
+      if (u === 'impaziente' && prima !== 'arrabbiato') { flash(this.nome + tr(' si sta spazientendo: sbrigati!', ' is getting impatient: hurry up!')); this.parla('impaziente', { subito: true }); }
+      if (u === 'arrabbiato') { flash(this.nome + tr(` è arrabbiat${oa(this)}: il tempo sta per finire!`, ' is angry: time is almost up!')); this.parla('arrabbiato', { subito: true }); }
     }
     if (u === 'felice' && prima) this.parla('evviva', { subito: true, vol: 0.9 });
   }
@@ -2606,7 +2640,7 @@ class Aereo {
   // perché lì no (per il messaggio in basso)
   perche(st) {
     if (RUNWAY[st]) return st === this.pistaVoluta ? tr('Partirà già da questa pista', 'It will already take off from this runway') : this.inCielo() && st === this.pistaPrenotata() ? tr('Ha già scelto questa pista', 'It has already chosen this runway') : this.stato === 'atterra' && !this.toccato ? tr('Sta già atterrando', 'It is already landing') : tr('Prima prenota le tappe a terra: poi, se vuoi, la pista per partire', 'First book the stops on the ground: then, if you like, the runway to take off from');
-    if (st === this.meta() || this.coda.includes(st)) return this.tipo.nome + tr(' ci va già: è una sua tappa', ' is already going there: it is one of its stops');
+    if (st === this.meta() || this.coda.includes(st)) return this.nome + tr(' ci va già: è una sua tappa', ' is already going there: it is one of its stops');
     if ((this.serv && this.serv.st === st) || (this.nodo === st && !this.inViaggio())) return tr('È già lì', 'It is already there');
     const b = this.bisogniFuturi();
     if (eSosta(st)) {
@@ -2866,7 +2900,7 @@ function comanda(h) {
       G.tocco = null; const p = PISTE.find(liberaPerAtterrare) || PISTE[0]; a.pistaAuto = p; a.prenota(p); segnaOk(p); restaScelto(a); maninaFatta(); return;
     }
     if (a.scelte().length) G.sel = G.sel === a ? null : a;
-    else flash(a.perso ? tr('Se ne va arrabbiato…', 'It is leaving angry…') : a.finito ? tr('Ha finito: va a decollare', 'All done: it is going to take off') : a.stato === 'atterra' ? tr('Sta atterrando…', 'Landing…') : a.serv && !a.coda.length ? tr('Dopo questo ha finito: poi decolla da solo', 'After this it is done: then it takes off by itself') : tr('Ha già tutte le tappe prenotate', 'All its stops are already booked'));
+    else flash(a.perso ? tr(`Se ne va arrabbiat${oa(a)}…`, 'It is leaving angry…') : a.finito ? tr('Ha finito: va a decollare', 'All done: it is going to take off') : a.stato === 'atterra' ? tr('Sta atterrando…', 'Landing…') : a.serv && !a.coda.length ? tr('Dopo questo ha finito: poi decolla da solo', 'After this it is done: then it takes off by itself') : tr('Ha già tutte le tappe prenotate', 'All its stops are already booked'));
     return;
   }
   if (!h.bersaglio) { G.sel = null; return; }
@@ -3063,7 +3097,7 @@ function aggiornaManina(prossimi) {
       if (d) { tmpP.set(d.tx, 0.06, d.tz).project(camera); x = (tmpP.x + 1) / 2 * w; y = (1 - tmpP.y) / 2 * h - (h <= 500 ? 20 : 23); testo = tr('Tocca ', 'Tap ') + nome(id); }
     } else {       // nessun aereo scelto: quello che aspetta te
       const a = G.aerei.find(x => serve(x) && x.scelte().length);
-      if (a) { tmpP.copy(a.m.position); tmpP.y += a.u.faccia.Y * a.scala; tmpP.project(camera); x = (tmpP.x + 1) / 2 * w; y = (1 - tmpP.y) / 2 * h; testo = tr('Tocca ', 'Tap ') + a.tipo.nome; }
+      if (a) { tmpP.copy(a.m.position); tmpP.y += a.u.faccia.Y * a.scala; tmpP.project(camera); x = (tmpP.x + 1) / 2 * w; y = (1 - tmpP.y) / 2 * h; testo = tr('Tocca ', 'Tap ') + a.nome; }
     }
   }
   const dentro = x !== null && x > 6 && x < w - 6 && y > (G.barraGiu || 0) && y < h - 6;
@@ -3128,7 +3162,7 @@ function suggerisci(dt) {
   const c = acquistoUtile(); if (!c) return;
   AIUTO.fra = 40; AIUTO.volte++; AIUTO.persi = G.persi;
   const manca = c.prezzo - NEG.monete;
-  G.flash = 7; G.flashTesto = tr(`Troppa fila per ${PERCHE[c.k]}: `, `Too long a queue for ${PERCHE[c.k]}: `) + (manca <= 0 ? tr(`nel negozio puoi comprare ${c.testo}!`, `the shop has ${c.testo}!`) : tr(`con altre ${manca} monete compri ${c.testo}`, `${manca} more coins buy you ${c.testo}`));
+  G.flash = 7; G.flashTesto = tr(`Troppa fila per ${PERCHE[c.k]}: `, `Too long a queue for ${PERCHE[c.k]}: `) + (manca <= 0 ? tr(`nel negozio puoi comprare ${c.testo}!`, `the shop has ${c.testo}!`) : tr(`con altri ${manca} TinEuro compri ${c.testo}`, `${manca} more TinEuro buy you ${c.testo}`));
   if (manca <= 0) { INVITO.visto = null; INVITO.detto = c.id; invitoNegozio(); SUONI.suona('moneta', { vol: 0.5, rate: 1.2 }); }
 }
 const LUOGO_NUOVO = l => ({ id: 'luogo-' + l, luogo: l, prezzo: LUOGHI[l].prezzo, testo: LUOGHI[l].uno });   // un aeroporto da comprare
@@ -3171,12 +3205,12 @@ function invitoNegozio() {
 function rigaInvito() {
   const u = acquistoUtile(), c = invitoPossibile();
   // la giornata è stata dura e le monete non bastano ancora: si dice cosa comprare appena si può
-  if (u && G.persi && NEG.monete < u.prezzo && !(c && c.luogo)) return `<span class="invito">${MONETA}<span>` + tr(`<b>Un consiglio:</b> gli aerei hanno aspettato tanto ${PERCHE[u.k]}. Con altre ${u.prezzo - NEG.monete} monete puoi comprare ${u.testo}.`, `<b>A tip:</b> the planes waited a long time for ${PERCHE[u.k]}. ${u.prezzo - NEG.monete} more coins buy you ${u.testo}.`) + '</span></span>';
+  if (u && G.persi && NEG.monete < u.prezzo && !(c && c.luogo)) return `<span class="invito">${MONETA}<span>` + tr(`<b>Un consiglio:</b> gli aerei hanno aspettato tanto ${PERCHE[u.k]}. Con altri ${u.prezzo - NEG.monete} TinEuro puoi comprare ${u.testo}.`, `<b>A tip:</b> the planes waited a long time for ${PERCHE[u.k]}. ${u.prezzo - NEG.monete} more TinEuro buy you ${u.testo}.`) + '</span></span>';
   if (!c || c.id === INVITO.visto) return '';
   INVITO.detto = c.id;
-  if (c.luogo) return `<span class="invito grande">${ICONA_LUOGHI[c.luogo]}<span>` + tr(`<b>Puoi comprare un nuovo aeroporto!</b> Nel negozio, in cima, c'è ${LUOGHI[c.luogo].la} per ${c.prezzo} monete.`, `<b>You can buy a new airport!</b> At the top of the shop: ${LUOGHI[c.luogo].la}, for ${c.prezzo} coins.`) + '</span></span>';
-  if (c.utile) return `<span class="invito">${MONETA}<span>` + tr(`<b>Un consiglio:</b> gli aerei hanno aspettato tanto ${PERCHE[c.k]}. Nel negozio puoi comprare ${c.testo} per ${c.prezzo} monete.`, `<b>A tip:</b> the planes waited a long time for ${PERCHE[c.k]}. The shop has ${c.testo} for ${c.prezzo} coins.`) + '</span></span>';
-  return `<span class="invito">${MONETA}<span>` + tr(`<b>Puoi fare acquisti:</b> con ${c.prezzo} monete compri ${c.testo}.`, `<b>You can go shopping:</b> the shop has ${c.testo} for ${c.prezzo} coins.`) + '</span></span>';
+  if (c.luogo) return `<span class="invito grande">${ICONA_LUOGHI[c.luogo]}<span>` + tr(`<b>Puoi comprare un nuovo aeroporto!</b> Nel negozio, in cima, c'è ${LUOGHI[c.luogo].la} per ${c.prezzo} TinEuro.`, `<b>You can buy a new airport!</b> At the top of the shop: ${LUOGHI[c.luogo].la}, for ${c.prezzo} TinEuro.`) + '</span></span>';
+  if (c.utile) return `<span class="invito">${MONETA}<span>` + tr(`<b>Un consiglio:</b> gli aerei hanno aspettato tanto ${PERCHE[c.k]}. Nel negozio puoi comprare ${c.testo} per ${c.prezzo} TinEuro.`, `<b>A tip:</b> the planes waited a long time for ${PERCHE[c.k]}. The shop has ${c.testo} for ${c.prezzo} TinEuro.`) + '</span></span>';
+  return `<span class="invito">${MONETA}<span>` + tr(`<b>Puoi fare acquisti:</b> con ${c.prezzo} TinEuro compri ${c.testo}.`, `<b>You can go shopping:</b> the shop has ${c.testo} for ${c.prezzo} TinEuro.`) + '</span></span>';
 }
 const elenco = v => { v = [...new Set(v)]; return v.length <= 1 ? (v[0] || '') : v.slice(0, -1).join(', ') + tr(' o ', ' or ') + v[v.length - 1]; };
 // di chi parla il messaggio: l'aereo scelto, se no quello che ha più bisogno di te
@@ -3188,7 +3222,7 @@ function piuUrgente() {
 }
 // per l'aereo scelto: cosa toccare adesso, una tappa dopo l'altra
 function prossimaTappa(a) {
-  const chi = a.tipo.nome;
+  const chi = a.nome;
   if (a.inCielo() && !a.pistaPrenotata()) return chi + tr(': tocca ', ': tap ') + (PISTE.length > 1 ? tr('una pista', 'a runway') : tr('la pista', 'the runway')) + tr(' per atterrare (o due volte l’aereo)', ' to land (or tap the plane twice)');
   const v = a.prenotabili().filter(x => !eSosta(x));
   if (v.length) return chi + tr(': ora tocca ', ': now tap ') + elenco(v.map(x => PAROLE[tipoDi(x)][0]));
@@ -3198,20 +3232,20 @@ function prossimaTappa(a) {
 let ultimoConsiglio = null;
 function consiglio() {
   let t = '';
-  const a = piuUrgente(), chi = a ? a.tipo.nome : '';
+  const a = piuUrgente(), chi = a ? a.nome : '';
   const prenota = x => {
     const v = G.sel === x ? x.scelte().map(n => nome(n)) : []; if (!v.length) return '';
-    return x.inViaggio() ? x.tipo.nome + tr(' va ', ' is going ') + nome(x.meta(), 1) + tr(' · per cambiare o prenotare tocca ', ' · to change or book, tap ') + elenco(v) : tr('Prenota la prossima tappa di ', 'Book the next stop for ') + x.tipo.nome + tr(': tocca ', ': tap ') + elenco(v);
+    return x.inViaggio() ? x.nome + tr(' va ', ' is going ') + nome(x.meta(), 1) + tr(' · per cambiare o prenotare tocca ', ' · to change or book, tap ') + elenco(v) : tr('Prenota la prossima tappa di ', 'Book the next stop for ') + x.nome + tr(': tocca ', ': tap ') + elenco(v);
   };
   if (VETRINA) t = Q.get('vetrina') === 'umori' ? tr('Gli umori: contento, aspetta, impaziente, arrabbiato', 'The moods: happy, waiting, impatient, angry') : Q.get('vetrina') === 'tipi' ? tr('Gli aeroplanini: Pippo, Lilla, Bruno, Gigia, Ondina e Fiocco', 'The little planes: Pippo, Lilla, Bruno, Gigia, Ondina and Fiocco') : tr('La vetrina dei travestimenti', 'The costume parade');
   else if (G.flash > 0) t = G.flashTesto;
   else if (G.sel && G.sel === a && prossimaTappa(a)) t = prossimaTappa(a);
   else if (!a) t = G.fine ? '' : G.partiti + G.persi === 0 ? tr('Arriva un aeroplanino…', 'A little plane is coming…') : G.ultimoPerso ? tr('Peccato… arriva il prossimo', 'Too bad… here comes the next one') : tr('Buon viaggio! Arriva il prossimo…', 'Have a good trip! Here comes the next one…');
   else switch (a.stato) {
-    case 'arriva': t = a.coda.length ? (IMPR.detto(a.coda[0]) ? IMPR.detto(a.coda[0]) + ': ' + chi + tr(' aspetta…', ' waits…') : chi + tr(' aspetta che si liberi la pista…', ' is waiting for the runway to clear…')) : G.sel === a ? tr('Ora tocca ', 'Now tap ') + elenco(PISTE.map(p => nome(p))) + tr(' (o tocca due volte l’aereo)', ' (or tap the plane twice)') : EN ? chi + ' is coming, ' + a.trav.dettoEn + ': tap it, then tap the runway' : 'Arriva ' + chi + ' ' + a.trav.detto + ': toccalo, poi tocca la pista'; break;
+    case 'arriva': t = a.coda.length ? (IMPR.detto(a.coda[0]) ? IMPR.detto(a.coda[0]) + ': ' + chi + tr(' aspetta…', ' waits…') : chi + tr(' aspetta che si liberi la pista…', ' is waiting for the runway to clear…')) : G.sel === a ? tr('Ora tocca ', 'Now tap ') + elenco(PISTE.map(p => nome(p))) + tr(' (o tocca due volte l’aereo)', ' (or tap the plane twice)') : EN ? chi + ' is coming, ' + a.trav.dettoEn + ': tap it, then the runway' : 'Arriva ' + chi + ' ' + a.trav.detto + ': toccalo, poi la pista'; break;
     case 'cerchio': t = a.coda.length ? (IMPR.detto(a.coda[0]) ? IMPR.detto(a.coda[0]) + ': ' + chi + tr(' aspetta…', ' waits…') : chi + tr(' aspetta che si liberi la pista…', ' is waiting for the runway to clear…')) : G.sel === a ? tr('Ora tocca ', 'Now tap ') + elenco(PISTE.map(p => nome(p))) + tr(' (o tocca due volte l’aereo)', ' (or tap the plane twice)') : EN ? 'Tap ' + chi + ' in the sky · two taps: it lands by itself' : 'Tocca ' + chi + ' in cielo · due tocchi: atterra da solo'; break;
-    case 'atterra': t = prenota(a) || (a.toccato ? chi + tr(' è atterrato: tocca il posto dove deve andare', ' has landed: tap the place where it must go') : chi + tr(' atterra…', ' is landing…')); break;
-    case 'gira': case 'rulla': t = a.tratto && !a.tratto.via && a.fermoDa > 1.5 ? chi + tr(' aspetta che la via di rullaggio si liberi…', ' is waiting for the taxiway to clear…') : a.perso ? tr('Se ne va arrabbiato… peccato!', 'Leaving angry… too bad!') : a.finito ? tr('Tutto a posto: va verso la pista…', 'All done: heading for the runway…') : prenota(a) || chi + tr(' in rullaggio…', ' is taxiing…'); break;
+    case 'atterra': t = prenota(a) || (a.toccato ? chi + tr(` è atterrat${oa(a)}: tocca il posto dove deve andare`, ' has landed: tap the place where it must go') : chi + tr(' atterra…', ' is landing…')); break;
+    case 'gira': case 'rulla': t = a.tratto && !a.tratto.via && a.fermoDa > 1.5 ? chi + tr(' aspetta che la via di rullaggio si liberi…', ' is waiting for the taxiway to clear…') : a.perso ? tr(`${chi} se ne va arrabbiat${oa(a)}… peccato!`, 'Leaving angry… too bad!') : a.finito ? tr('Tutto a posto: va verso la pista…', 'All done: heading for the runway…') : prenota(a) || chi + tr(' in rullaggio…', ' is taxiing…'); break;
     case 'fermo': {
       const v = (G.sel === a ? a.scelte() : a.prenotabili()).map(n => nome(n)), ora = possibili(a.b), merci = a.tipo.merci;
       if (a.inAttesaPista) t = IMPR.dettoDecollo() ? IMPR.dettoDecollo() + ': ' + chi + tr(' aspetta…', ' waits…') : chi + tr(' aspetta che si liberi la pista per decollare…', ' is waiting for the runway to clear for take-off…');
@@ -3227,7 +3261,7 @@ function consiglio() {
     case 'servizio': t = prenota(a) || ((a.tipo.merci ? { scendi: tr('Si scaricano i pacchi…', 'Unloading the parcels…'), sali: tr('Si caricano i pacchi…', 'Loading the parcels…') } : { scendi: tr('Scendono i passeggeri…', 'Passengers getting off…'), sali: tr('Salgono i passeggeri…', 'Passengers boarding…') })[a.serv && a.serv.k]
       || { pieno: tr('Fa il pieno… glu glu', 'Refuelling… glug glug'), officina: tr('In officina…', 'In the workshop…'), lavaggio: tr('Al lavaggio: acqua, schiuma e spazzoloni…', 'At the wash: water, foam and big brushes…') }[a.serv && a.serv.k] || ''); break;
     case 'contento': t = chi + tr(': tutto a posto!', ': all done!'); break;
-    case 'decolla': t = a.perso ? tr('Se ne va arrabbiato… peccato!', 'Leaving angry… too bad!') : a.inPista ? tr('Decolla! Buon viaggio!', 'Take-off! Have a good trip!') : tr('Tutto a posto: va verso la pista…', 'All done: heading for the runway…'); break;
+    case 'decolla': t = a.perso ? tr(`${chi} se ne va arrabbiat${oa(a)}… peccato!`, 'Leaving angry… too bad!') : a.inPista ? tr('Decolla! Buon viaggio!', 'Take-off! Have a good trip!') : tr('Tutto a posto: va verso la pista…', 'All done: heading for the runway…'); break;
   }
   if (t !== ultimoConsiglio) { const el = $('consiglio'); el.textContent = t; el.classList.toggle('vuoto', !t); ultimoConsiglio = t; }
 }
@@ -3253,14 +3287,24 @@ $('b-volo').addEventListener('click', () => { salvaPartita(); location.href = '?
 // il negozio si apre quando vuoi, anche a metà giornata (richiesta del 25/12 pomeriggio): quello che compri arriva subito
 $('b-negozio').addEventListener('click', () => { if (!$('giorno').hidden || G.fine || VETRINA) return; SUONI.sblocca(); apriNegozio(cambiato => { if (cambiato) ricostruisci(); }); });
 $('b-impostazioni').addEventListener('click', () => { if (!$('giorno').hidden || VETRINA) return; SUONI.sblocca(); apriImpostazioni(); });
-const MUTO = 'aeroportino.muto';
+const MUTO = 'aeroportino.muto', SENZA_MUSICA = 'aeroportino.senzamusica';
+// (27/12) la musica di sottofondo: un brano diverso per ogni aeroporto. Per provarne una: ?musica=isola-2
+const MUSICHE = { campagna: '', mare: '', monti: '' };
+const brano = () => FILM || VETRINA ? '' : Q.get('musica') || (TEST ? '' : MUSICHE[LUOGO]);
+const suonaBanda = async () => {
+  const n = brano(); if (!n) return;
+  if (Q.has('musica') && !SUONI.DURATE[n]) { SUONI.cartella = 'strumenti/musica/prove/'; Object.assign(SUONI.DURATE, await fetch(SUONI.cartella + 'durate.json').then(r => r.json()).catch(() => ({}))); }   // i brani da scegliere
+  SUONI.musica(n);
+};   // parte al primo tocco: prima il telefono non lo permette
+try { SUONI.mutaBanda = localStorage.getItem(SENZA_MUSICA) === '1'; } catch (e) { }
+for (const ev of ['pointerup', 'keydown']) window.addEventListener(ev, function via() { if (!navigator.userActivation || navigator.userActivation.hasBeenActive) { SUONI.sblocca(); suonaBanda(); window.removeEventListener(ev, via); } });
 try { SUONI.muto = localStorage.getItem(MUTO) === '1'; } catch (e) { }
 // le scritte della pagina che non stanno nell'aiuto
 $('b-chiudi').textContent = tr('Gioca', 'Play');
 $('a-su').textContent = tr('Gioca', 'Play');
 for (const [id, it, en] of [['b-negozio', 'Negozio', 'Shop'], ['b-pausa', 'Pausa', 'Pause'], ['b-impostazioni', 'Impostazioni', 'Settings'], ['b-aiuto', 'Come si gioca', 'How to play']])
   $(id).setAttribute('aria-label', tr(it, en));
-for (const [id, it, en] of [['t-partiti', 'Aerei partiti contenti', 'Planes that left happy'], ['t-pass', 'Passeggeri', 'Passengers'], ['t-monete', 'Monete', 'Coins']])
+for (const [id, it, en] of [['t-partiti', 'Aerei partiti contenti', 'Planes that left happy'], ['t-pass', 'Passeggeri', 'Passengers'], ['t-monete', 'TinEuro', 'TinEuro']])
   $(id).title = tr(it, en);
 SUONI.caricaTutto();
 
@@ -3291,7 +3335,7 @@ function carta(titolo, righe, bottoni, tipo = '', disegno = tipo) {
 function iniziaGiornata(n) {
   if (!TEST) cancellaPartita();
   for (const a of [...G.aerei]) a.sparisci(true);
-  Object.assign(G, { giorno: n, arrivati: 0, partiti: 0, persi: 0, passeggeri: 0, pacchi: 0, prossimo: 1.2, fine: false, sel: null, inizio: G.t, ultimoPerso: false, primoNuovo: null, extra: 0 }); IMPR.pulisci(); nuovaAttesa();
+  Object.assign(G, { giorno: n, arrivati: 0, partiti: 0, persi: 0, passeggeri: 0, pacchi: 0, prossimo: 1.2, fine: false, sel: null, inizio: G.t, ultimoPerso: false, primoNuovo: null, extra: 0, nomi: [] }); IMPR.pulisci(); nuovaAttesa();
   Object.assign(FOLLA, { arrivi: 0, partenze: 0, verso: 0 });
   INVITO.visto = null; G.flash = 0; { const c = invitoPossibile(); INVITO.detto = c && c.id; }   // lo dice la scheda: niente riga in basso in più
   costruisci(n); adatta(); IMPR.crea(n); aggiornaConti();
@@ -3347,9 +3391,10 @@ function mostraFine(nuovo) {   // nuovo: appena finita (col premio che suona); s
     ...(premioG ? [`<span class="premio">${MONETA} ` + tr(`Premio della giornata ${G.giorno}: `, `Day ${G.giorno} bonus: `) + `<b id="premio-n">${nuovo ? '+0' : '+' + premioG}</b></span>`] : []),
     tr(`Partiti contenti: <b>${G.partiti} su ${tot}</b>`, `Left happy: <b>${G.partiti} of ${tot}</b>`) + (G.persi ? tr(` · andati via arrabbiati: ${G.persi}`, ` · left angry: ${G.persi}`) : '') + '.',
     tr(`Passeggeri: <b>${G.passeggeri}</b>`, `Passengers: <b>${G.passeggeri}</b>`) + (G.pacchi ? tr(` · pacchi: <b>${G.pacchi}</b>`, ` · parcels: <b>${G.pacchi}</b>`) : '') + '.',
-    `${MONETA} ` + tr('Monete guadagnate: ', 'Coins earned: ') + `<b>${G.passeggeri + G.pacchi + premio + premioG + (G.extra || 0)}</b>` + (premio ? tr(` (di cui ${premio} per i timbri${G.extra ? `, ${G.extra} per l’ospite speciale` : ''} e ${premioG} di premio)`, ` (${premio} of them for the stamps${G.extra ? `, ${G.extra} for the special guest` : ''} and ${premioG} bonus)`) : '') + tr(' · in tasca: ', ' · in your pocket: ') + `<b>${NEG.monete}</b>.`,
+    `${MONETA} ` + tr('TinEuro guadagnati: ', 'TinEuro earned: ') + `<b>${G.passeggeri + G.pacchi + premio + premioG + (G.extra || 0)}</b>` + (premio ? tr(` (di cui ${premio} per i timbri${G.extra ? `, ${G.extra} per l’ospite speciale` : ''} e ${premioG} di premio)`, ` (${premio} of them for the stamps${G.extra ? `, ${G.extra} for the special guest` : ''} and ${premioG} bonus)`) : '') + tr(' · in tasca: ', ' · in your pocket: ') + `<b>${NEG.monete}</b>.`,
     timbri === 3 ? tr('Bravissimo: tutti contenti!', 'Well done: everybody happy!') : timbri ? tr('Bene! Puoi andare avanti, o rifarla per prendere tutti i timbri.', 'Good! You can go on, or play it again to get all the stamps.') : tr('Troppi aerei arrabbiati: rifacciamola. Usa le piazzole di sosta e prenota le tappe in anticipo.', 'Too many angry planes: let\'s try again. Use the parking spots and book the stops in advance.')];
   const invito = rigaInvito(); if (invito) righe.splice(righe.length - 1, 0, invito);
+  if (nuovo && G.giorno <= 3 && daHome()) { let v = '1'; try { v = localStorage.getItem('aeroportino.home'); localStorage.setItem('aeroportino.home', '1'); } catch (e) { } if (!v) righe.push(RIGA_HOME()); }
   const negozio = [tr('Negozio', 'Shop'), () => apriNegozio(() => mostraFine(false)), invito ? 'invito' : true];
   carta(tr('Fine della giornata ', 'End of day ') + G.giorno, righe, timbri
     ? [[tr('Giornata ', 'Day ') + (G.giorno + 1) + ' →', () => iniziaGiornata(G.giorno + 1)], negozio, [tr('Rifai la giornata', 'Play the day again'), () => iniziaGiornata(G.giorno), true]]
@@ -3362,7 +3407,7 @@ function sceltaTipo(cfg) {   // il primo aereo della giornata è il personaggio 
 }
 
 /* ---------------- il negozio: si spendono le monete, in ogni momento ---------------- */
-const MONETA = '<svg class="moneta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M12 7.2v9.6M9.4 9.6h4.1a1.6 1.6 0 0 1 0 3.2h-3a1.6 1.6 0 0 0 0 3.2h4.1" stroke="#9a6608" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+const MONETA = '<svg class="moneta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M7.900 7.700h8.200M12 7.700v9.300M9.300 11.300h5.400M9.300 13.900h5.400" stroke="#9a6608" stroke-width="1.700" fill="none" stroke-linecap="round"/></svg>';
 const ICONA_MERCE = { pista: ICONE.pista, riscaldo: '<svg viewBox="0 0 24 24"><rect x="2.500" y="14.500" width="19" height="6.500" rx="2.200" fill="#4d5660"/><rect x="5" y="16.600" width="14" height="2.300" rx="1.100" fill="#ff8a2e"/><path d="M6.500 12q-2-2.200 0-4.500t0-4.500M12 12q-2-2.200 0-4.500t0-4.500M17.500 12q-2-2.200 0-4.500t0-4.500" fill="none" stroke="#e0483c" stroke-width="2" stroke-linecap="round"/></svg>', gate: ICONE.scendi, pompa: ICONE.pieno, officina: ICONE.officina, lavaggio: ICONE.lavaggio, sosta: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill="none" stroke="#2b2a28" stroke-width="2"/><path d="M10 16.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" stroke="#2b2a28" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>', sala: '<svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v11.5" stroke="#2b2a28" stroke-width="2" fill="none" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.8" ry="2.2" fill="#2b2a28"/><ellipse cx="16.6" cy="15.1" rx="2.8" ry="2.2" fill="#2b2a28"/></svg>' };
 const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="#2b2a28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICONA_BELLI = {
@@ -3397,7 +3442,7 @@ function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cam
   }]], 'negozio');
   const corpo = $('g-corpo');
   const disegna = () => {
-    corpo.innerHTML = `<p class="borsa">${MONETA} <b>${NEG.monete}</b> ${tr('monete in tasca', 'coins in your pocket')}</p>`;
+    corpo.innerHTML = `<p class="borsa">${MONETA} <b>${NEG.monete}</b> ${tr('TinEuro in tasca', 'TinEuro in your pocket')}</p>`;
     const riga = (ico, titolo, cosa, prezzo, fermo, fai, gratis = '', tipo = '') => {
       const r = document.createElement('div'); r.className = 'merce ' + tipo;
       r.innerHTML = `<span class="ico">${ico}</span><div class="m-testo">${titolo}<small>${cosa}</small></div>`;
@@ -3418,7 +3463,7 @@ function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cam
     const inCima = luogoNuovo || luogoPronto();
     const aeroporti = () => {
       corpo.insertAdjacentHTML('beforeend', inCima ? `<h3 class="sezione cima">${luogoNuovo ? LUOGHI[luogoNuovo].tua : tr('Puoi comprare un nuovo aeroporto!', 'You can buy a new airport!')}</h3>`
-        : `<h3 class="sezione">${tr('Aeroporti', 'Airports')}</h3><p class="piccolo">${tr('Ogni aeroporto ha le sue giornate e i suoi edifici; le monete e i travestimenti valgono dappertutto. Quando cambi, qui resta tutto com’è.', 'Each airport has its own days and buildings; coins and costumes work everywhere. When you switch, everything here stays as it is.')}</p>`);
+        : `<h3 class="sezione">${tr('Aeroporti', 'Airports')}</h3><p class="piccolo">${tr('Ogni aeroporto ha le sue giornate e i suoi edifici; i TinEuro e i travestimenti valgono dappertutto. Quando cambi, qui resta tutto com’è.', 'Each airport has its own days and buildings; TinEuro and costumes work everywhere. When you switch, everything here stays as it is.')}</p>`);
       const ev = inCima ? 'evidenza' : '';
       const vai = l => riga(ICONA_LUOGHI[l], `<b>${LUOGHI[l].nome}</b>`, LUOGHI[l].detto, 0, l === LUOGO ? tr('Sei qui', "You're here") : '', () => cambiaLuogo(l), tr('Vai ✈', 'Go ✈'), ev);
       const compra = (l, fermo) => riga(ICONA_LUOGHI[l], `<b>${LUOGHI[l].nome}</b>`, inCima ? LUOGHI[l].breve : LUOGHI[l].lungo, LUOGHI[l].prezzo, fermo, () => { NEG.miei[l] = true; luogoNuovo = l; }, '', ev);
@@ -3442,8 +3487,8 @@ function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cam
       const mio = cons && cons.k === m.k && !fermo;
       riga(ICONA_MERCE[m.k], `<b>${m.nome}</b>${posti}${pallini}${mio ? `<em>${cons.utile ? tr('Ti serve adesso', 'You need this now') : tr('Consigliato', 'Recommended')}</em>` : ''}`, cosa, prezzo, fermo, fai, '', mio ? 'consigliata' : '');
     }
-    corpo.insertAdjacentHTML('beforeend', '<p class="piccolo">' + tr(`I quadratini sono quanti posti ci sono, i pallini quanto sono grandi e veloci. Prima si compra il numero (fino a ${MAX_POSTI.gate} per tipo: piste, gate, pompe, officine, lavaggi e piazzole di sosta), poi ogni acquisto ingrandisce gli edifici di quel tipo e li rende più veloci (piste e piazzole restano come sono). Quello che compri arriva subito, anche a metà giornata. Le monete: una per ogni passeggero e ogni pacco, più ${PREMIO_TIMBRO} per ogni timbro a fine giornata.`,
-      `The squares show how many there are, the dots how big and fast they are. First you buy the number (up to ${MAX_POSTI.gate} of each: runways, gates, fuel pumps, workshops, washes and parking spots), then every purchase makes the buildings of that kind bigger and faster (runways and parking spots stay as they are). What you buy arrives at once, even in the middle of a day. Coins: one for every passenger and every parcel, plus ${PREMIO_TIMBRO} for every stamp at the end of the day.`) + '</p>');
+    corpo.insertAdjacentHTML('beforeend', '<p class="piccolo">' + tr(`I quadratini sono quanti posti ci sono, i pallini quanto sono grandi e veloci. Prima si compra il numero (fino a ${MAX_POSTI.gate} per tipo: piste, gate, pompe, officine, lavaggi e piazzole di sosta), poi ogni acquisto ingrandisce gli edifici di quel tipo e li rende più veloci (piste e piazzole restano come sono). Quello che compri arriva subito, anche a metà giornata. I TinEuro: uno per ogni passeggero e ogni pacco, più ${PREMIO_TIMBRO} per ogni timbro a fine giornata.`,
+      `The squares show how many there are, the dots how big and fast they are. First you buy the number (up to ${MAX_POSTI.gate} of each: runways, gates, fuel pumps, workshops, washes and parking spots), then every purchase makes the buildings of that kind bigger and faster (runways and parking spots stay as they are). What you buy arrives at once, even in the middle of a day. TinEuro: one for every passenger and every parcel, plus ${PREMIO_TIMBRO} for every stamp at the end of the day.`) + '</p>');
     if (!inCima) aeroporti();
     // (25/12, a tarda sera) per le monete che avanzano: gli abbellimenti e i travestimenti da collezione
     corpo.insertAdjacentHTML('beforeend', `<h3 class="sezione">${tr('Abbellimenti', 'Decorations')}</h3><p class="piccolo">${tr('Solo per bellezza: non cambiano la partita. Si comprano una volta e restano.', "Just for looks: they don't change the game. You buy them once and they stay.")}</p>`);
@@ -3458,6 +3503,9 @@ function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cam
 // dopo un acquisto a metà giornata: l'aeroporto si ricostruisce e ogni aereo torna dov'era (come quando si riprende una partita salvata)
 function ricostruisci() { riprendiPartita(fotografa()); }
 
+// su iPhone e iPad, aperto in Safari: come metterlo sulla schermata Home (lì è a tutto schermo e funziona anche senza rete)
+const daHome = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? !navigator.standalone && !matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches : false;
+const RIGA_HOME = () => '<span class="casa"><svg viewBox="0 0 24 24" fill="none" stroke="#2f7cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.500V3M8.300 6.500L12 2.800l3.700 3.700M7.500 10H5.500v11h13V10h-2"/></svg><span>' + tr('<b>Mettilo sulla Home:</b> tocca Condividi in Safari, poi «Aggiungi alla schermata Home». Si apre a tutto schermo e funziona anche senza rete.', '<b>Put it on your Home Screen:</b> tap Share in Safari, then “Add to Home Screen”. It opens full screen and works offline too.') + '</span></span>';
 /* ---------------- le impostazioni: lingua, suoni, ricominciare (richiesta del 25/12 pomeriggio) ---------------- */
 function apriImpostazioni() {
   carta(tr('Impostazioni', 'Settings'), [], [[tr('Fatto', 'Done'), () => {}]], 'impostazioni');
@@ -3474,17 +3522,20 @@ function apriImpostazioni() {
     scelta('Lingua · Language', [['Italiano', !EN, lingua('it')], ['English', EN, lingua('en')]]);
     scelta(tr('Suoni e voci', 'Sounds and voices'), [[tr('Accesi', 'On'), !SUONI.muto, () => { SUONI.muto = false; try { localStorage.setItem(MUTO, '0'); } catch (e) { } disegna(); }],
       [tr('Spenti', 'Off'), SUONI.muto, () => { SUONI.muto = true; try { localStorage.setItem(MUTO, '1'); } catch (e) { } disegna(); }]]);
+    if (brano()) scelta(tr('Musica', 'Music'), [[tr('Accesa', 'On'), !SUONI.mutaBanda, () => { SUONI.mutaBanda = false; try { localStorage.setItem(SENZA_MUSICA, '0'); } catch (e) { } suonaBanda(); disegna(); }],
+      [tr('Spenta', 'Off'), SUONI.mutaBanda, () => { SUONI.mutaBanda = true; try { localStorage.setItem(SENZA_MUSICA, '1'); } catch (e) { } disegna(); }]]);
     if (luoghiMiei().length > 1) scelta(tr('Aeroporto', 'Airport'), luoghiMiei().map(l => [LUOGHI[l].nome, l === LUOGO, () => cambiaLuogo(l)]));
     const az = document.createElement('div'); az.className = 'azioni'; corpo.appendChild(az);
     const bottone = (testo, fai) => { const b = document.createElement('button'); b.className = 'secondario'; b.textContent = testo; b.addEventListener('click', fai); az.appendChild(b); };
     if (!G.fine) bottone(tr('Ricomincia la giornata', 'Restart the day'), () => { $('giorno').hidden = true; G.pausa = false; iniziaGiornata(G.giorno); });
     bottone(tr('Ricomincia da capo…', 'Start over…'), () => {
-      corpo.innerHTML = '<p>' + tr('<b>Ricominciare da capo?</b> Si torna alla giornata 1 in Campagna, senza monete e senza niente di comprato', '<b>Start over?</b> You go back to day 1 in the Countryside, with no coins and nothing bought') + (luoghiMiei().length > 1 ? tr(', neanche gli altri aeroporti', ', not even the other airports') : '') + '.' + '</p>';
+      corpo.innerHTML = '<p>' + tr('<b>Ricominciare da capo?</b> Si torna alla giornata 1 in Campagna, senza TinEuro e senza niente di comprato', '<b>Start over?</b> You go back to day 1 in the Countryside, with no TinEuro and nothing bought') + (luoghiMiei().length > 1 ? tr(', neanche gli altri aeroporti', ', not even the other airports') : '') + '.' + '</p>';
       const az2 = document.createElement('div'); az2.className = 'azioni'; corpo.appendChild(az2);
       const si = document.createElement('button'); si.textContent = tr('Sì, ricomincia', 'Yes, start over'); az2.appendChild(si);
       const no = document.createElement('button'); no.className = 'secondario'; no.textContent = tr('No', 'No'); az2.appendChild(no);
       si.addEventListener('click', ricominciaDaCapo); no.addEventListener('click', disegna);
     });
+    if (daHome()) corpo.insertAdjacentHTML('beforeend', '<p>' + RIGA_HOME() + '</p>');
     corpo.insertAdjacentHTML('beforeend', '<p class="piccolo">' + tr('La partita si salva da sola. La lingua cambia subito: la pagina si ricarica e la partita riprende da dove era.', 'The game saves itself. The language changes at once: the page reloads and the game goes on from where it was.') + '</p>');
   };
   disegna();
@@ -3513,7 +3564,7 @@ function fotografa() {
     if (a.perso) { persi++; continue; }        // se ne stava già andando arrabbiato
     if (a.inPista) { partiti++; continue; }    // stava già decollando
     const pistaMia = PISTE.find(p => OCC[p] === a);
-    const r = { tipo: a.tipo.id, trav: TRAVESTIMENTI.indexOf(a.trav), b: { ...a.b }, pass: a.pass, paz: +a.paz.toFixed(4), finito: a.finito, timbro: a.timbro, coda: a.coda.slice(), pistaVoluta: a.pistaVoluta || null, ...(a.ospite ? { ospite: true } : {}) };
+    const r = { tipo: a.tipo.id, nome: a.nome, trav: TRAVESTIMENTI.indexOf(a.trav), b: { ...a.b }, pass: a.pass, paz: +a.paz.toFixed(4), finito: a.finito, timbro: a.timbro, coda: a.coda.slice(), pistaVoluta: a.pistaVoluta || null, ...(a.ospite ? { ospite: true } : {}) };
     if (a.serv) r.dove = { k: 'servizio', st: a.serv.st, sk: a.serv.k, t: +(a.serv.t || 0).toFixed(2) };
     else if (a.finito) r.dove = a.stato === 'contento' && STAZ[a.nodo] ? { k: 'contento', st: a.nodo } : { k: 'pista' };
     else if (a.meta()) r.dove = { k: 'posto', st: a.meta() };
@@ -3525,7 +3576,7 @@ function fotografa() {
     aerei.push(r);
   }
   return { v: 1, quando: Date.now(), giorno: G.giorno, durata: +(G.t - G.inizio).toFixed(1), arrivati: G.arrivati, partiti, persi,
-    passeggeri: G.passeggeri, pacchi: G.pacchi, prossimo: G.prossimo, primoNuovo: G.primoNuovo, ultimaCombinazione, aerei, extra: G.extra || 0, imp: IMPR.fotografa() };
+    passeggeri: G.passeggeri, pacchi: G.pacchi, prossimo: G.prossimo, primoNuovo: G.primoNuovo, ultimaCombinazione, aerei, nomi: (G.nomi || []).slice(), extra: G.extra || 0, imp: IMPR.fotografa() };
 }
 function salvaPartita() {
   if (TEST || VETRINA || versoVolo || G.fine || !G.giorno) return;
@@ -3539,7 +3590,7 @@ function riprendiPartita(p) {
   IMPR.pulisci();
   for (const a of [...G.aerei]) a.sparisci(true);
   Object.assign(G, { giorno: p.giorno, arrivati: p.arrivati, partiti: p.partiti, persi: p.persi, passeggeri: p.passeggeri, pacchi: p.pacchi,
-    prossimo: p.prossimo, fine: false, sel: null, inizio: G.t - (p.durata || 0), ultimoPerso: false, primoNuovo: p.primoNuovo || null, extra: p.extra || 0 });
+    prossimo: p.prossimo, fine: false, sel: null, inizio: G.t - (p.durata || 0), ultimoPerso: false, primoNuovo: p.primoNuovo || null, extra: p.extra || 0, nomi: Array.isArray(p.nomi) ? p.nomi.slice() : p.aerei.map(r => TIPI[r.tipo] && TIPI[r.tipo].nome) });
   if (p.ultimaCombinazione) ultimaCombinazione = p.ultimaCombinazione;
   costruisci(p.giorno); adatta();
   for (const r of p.aerei) if (TIPI[r.tipo]) G.aerei.push(new Aereo(TIPI[r.tipo], r));
@@ -3564,7 +3615,26 @@ function mostraPausa() {
 }
 $('b-pausa').addEventListener('click', mostraPausa);
 // su iPhone e iPad: se passi a un'altra app o chiudi la pagina, il gioco si ferma e si salva
-document.addEventListener('visibilitychange', () => { if (document.hidden) { salvaPartita(); mostraPausa(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { salvaPartita(); mostraPausa(); if (!FILM) SUONI.ferma(); } else { if (!FILM) SUONI.riprendi(); sveglio(); } });
+/* (27/12) finiture per iPhone e iPad.
+   Lo schermo non si spegne mentre si gioca (guardando gli aerei si può stare un po' senza toccare); in pausa sì */
+let veglia = null, chiedo = false;
+async function sveglio() {
+  const serve = !G.pausa && !document.hidden && !TEST;
+  if (!serve) { if (veglia) { veglia.release().catch(() => { }); veglia = null; } return; }
+  if (veglia || chiedo || !navigator.wakeLock) return;
+  chiedo = true; try { veglia = await navigator.wakeLock.request('screen'); veglia.addEventListener('release', () => { veglia = null; }); } catch (e) { } chiedo = false;
+}
+setInterval(sveglio, 5000);
+// le due dita di Safari ingrandirebbero la pagina intera, comandi compresi: lo zoom lo fa il gioco
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+// il telefono, se ha poca memoria, può spegnere la grafica: di solito three.js la riaccende sul posto; se in 3 secondi non torna, si salva e si riapre dov'era
+let spenta = false;
+tela.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); spenta = true; salvaPartita(); let giri = 0;
+  const attendi = setInterval(() => { if (!spenta) clearInterval(attendi); else if (!document.hidden && ++giri > 6) { clearInterval(attendi); location.reload(); } }, 500);
+});
+tela.addEventListener('webglcontextrestored', () => { spenta = false; });
 window.addEventListener('pagehide', salvaPartita);
 // dalla tastiera: P o Esc mettono in pausa e riprendono
 window.addEventListener('keydown', e => {
@@ -3608,8 +3678,21 @@ function vetrina() {
 }
 
 /* ---------------- il giro del gioco ---------------- */
-let ultimo = performance.now();
+let ultimo = performance.now(), disegnato = 0;
+// (27/12) se il telefono fa fatica si abbassa un po' la nitidezza, un gradino alla volta; se non serve (per esempio col risparmio
+// energetico, che dimezza i fotogrammi da solo) si torna com'era e non si prova più
+const FATICA = { t: 0, n: 0, livelli: [1.6, 1.3, 1], prima: 0, fermo: TEST || VETRINA };
+function misuraFatica(ms) {
+  if (FATICA.fermo || document.hidden || ms > 400) return;
+  FATICA.t += ms; if (++FATICA.n < 150) return;
+  const media = FATICA.t / FATICA.n, ora = renderer.getPixelRatio(); FATICA.t = FATICA.n = 0;
+  if (FATICA.prima) { const p = FATICA.prima; FATICA.prima = 0; if (media > p.media * 0.88) { renderer.setPixelRatio(p.nitidezza); FATICA.fermo = true; return; } }
+  if (media < 23) return;
+  const giu = FATICA.livelli.find(x => x < ora - 0.05); if (!giu) { FATICA.fermo = true; return; }
+  FATICA.prima = { media, nitidezza: ora }; renderer.setPixelRatio(giu);
+}
 function giro(ora) {
+  misuraFatica(ora - ultimo);
   const dtReale = G.corri ? 0.05 : Math.min(0.05, (ora - ultimo) / 1000); ultimo = ora;   // (corri: nelle prove del video, per arrivare prima al punto da guardare)
   const dt = G.pausa ? 0 : dtReale * VEL;
   G.t += dt; G.flash -= dtReale; aggiornaZoom(dtReale);
@@ -3657,7 +3740,8 @@ function giro(ora) {
 
   if (FILM) VOLO.aggiorna(dt, dtReale);
   IMPR.aggiorna(dt);
-  renderer.render(scena, camera);
+  // in pausa il campo è fermo dietro la finestra: si ridisegna 5 volte al secondo invece di 60, e la batteria dura di più
+  if (!G.pausa || TEST || FILM || VETRINA || ora - disegnato > 200) { renderer.render(scena, camera); disegnato = ora; }
   aggiornaBollini(ok, prossimi); suggerisci(dt);
   aggiornaManina(prossimi);
   // (27/12 sera) una volta sola, dalla giornata 2, sugli schermi da toccare: il suggerimento dello zoom
@@ -3672,7 +3756,7 @@ function giro(ora) {
   for (const a of G.aerei) {
     tmpP.copy(a.m.position); tmpP.y += a.altFum; tmpP.project(camera);
     const x = (tmpP.x + 1) / 2 * w; let y = (1 - tmpP.y) / 2 * h;
-    if (!(G.t < a.altPxT)) { a.altPx = a.fum.offsetHeight; a.altPxT = G.t + 0.4; }
+    if (!(G.t < a.altPxT)) { const nome = a === G.sel || G.t - a.nato < 7; a.fum.classList.toggle('nome-si', nome); a.altPx = a.fum.offsetHeight + (nome ? 13 : 0); a.altPxT = G.t + 0.4; }
     const sotto = a.fumSotto ? y - a.altPx < cima + 14 : y - a.altPx < cima;   // (un margine, così non salta su e giù)
     if (sotto) { tmpP.copy(a.m.position); tmpP.y -= 0.3; tmpP.project(camera); y = (1 - tmpP.y) / 2 * h + 8; }
     if (sotto !== !!a.fumSotto) { a.fumSotto = sotto; a.fum.classList.toggle('sotto', sotto); }
@@ -3757,7 +3841,7 @@ const ICONE_AIUTO = {
   cambia: '<svg viewBox="0 0 24 24" fill="none" stroke="#2b2a28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
   occupato: '<svg viewBox="0 0 24 24" fill="none" stroke="#2b2a28" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 3h11M6.5 21h11M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/><path d="M10 18.6h4" stroke="#f2b632" stroke-width="2.4"/></svg>',
   sicuri: '<svg viewBox="0 0 24 24"><path d="M8.2 2.5h7.6l5.7 5.7v7.6l-5.7 5.7H8.2l-5.7-5.7V8.2z" fill="#e0606f"/><rect x="6.5" y="10.6" width="11" height="2.8" rx="1.2" fill="#fff"/></svg>',
-  monete: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M12 7.2v9.6M9.4 9.6h4.1a1.6 1.6 0 0 1 0 3.2h-3a1.6 1.6 0 0 0 0 3.2h4.1" stroke="#9a6608" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
+  monete: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M7.900 7.700h8.200M12 7.700v9.300M9.300 11.300h5.400M9.300 13.900h5.400" stroke="#9a6608" stroke-width="1.700" fill="none" stroke-linecap="round"/></svg>',
   passeggeri: '<svg viewBox="0 0 24 24"><circle cx="8" cy="6.5" r="2.8" fill="#4d6a8a"/><rect x="4.6" y="10.4" width="6.8" height="9.6" rx="3.2" fill="#4d6a8a"/><circle cx="16" cy="7.5" r="2.5" fill="#7a5a8c"/><rect x="13" y="11" width="6" height="8.6" rx="2.8" fill="#7a5a8c"/></svg>',
   pausa: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.8" height="14" rx="1.4" fill="#2b2a28"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.4" fill="#2b2a28"/></svg>',
   impostazioni: '<svg viewBox="0 0 24 24"><g fill="#2b2a28">' + [0, 45, 90, 135, 180, 225, 270, 315].map(r => `<rect x="10.3" y="2.4" width="3.4" height="4.6" rx="1" transform="rotate(${r} 12 12)"/>`).join('') + '<circle cx="12" cy="12" r="6.6"/></g><circle cx="12" cy="12" r="2.7" fill="#fff"/></svg>',

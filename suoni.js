@@ -11,7 +11,7 @@
 'use strict';
 let AC=null, CTX=null;
 const BUF={}, attese={};
-function live(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function live(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume();return AC}
 function C(){return CTX||live()}
 const base=(document.currentScript&&document.currentScript.src||location.href).replace(/[^/]*$/,'');
 
@@ -46,7 +46,7 @@ function carica(nome){
   return attese[nome];
 }
 /* uno alla volta: il piccolo server del Mac, con tante richieste insieme, ogni tanto ne perde qualcuna */
-async function caricaTutto(){for(const n of Object.keys(FILE))await carica(n)}
+async function caricaTutto(){for(const n of Object.keys(FILE))if(n.indexOf('m:'))await carica(n)}
 
 function uscita(a){
   if(!a._out){const comp=a.createDynamicsCompressor();comp.threshold.value=-10;comp.ratio.value=3;comp.connect(a.destination);a._out=comp}
@@ -94,7 +94,22 @@ function sblocca(){
   if(!a._sbloccato){const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0);a._sbloccato=true}
 }
 
-window.SUONI={FILE,VOCI,carica,caricaTutto,prova,suonaFile,smetti,sblocca,ciclo,
+/* la musica di sottofondo (27/12): un brano per aeroporto, che si ripete senza stacco. I file (musica/<nome>.mp3) li prepara
+   strumenti/musica/prepara.py: 0,3 secondi in più prima e dopo, e la durata del giro in DURATE. Si carica solo il brano che serve */
+const DURATE={};
+let banda=null,volBanda=.34,mutaBanda=false;   // banda = {nome, g, s}
+async function musica(nome){
+  if(banda&&banda.nome===nome)return;
+  if(banda){const v=banda;banda=null;if(v.g){v.g.gain.setTargetAtTime(0,AC.currentTime,.4);try{v.s.stop(AC.currentTime+2.5)}catch(e){}}if(v.nome)delete BUF['m:'+v.nome],delete attese['m:'+v.nome]}
+  if(!nome||!DURATE[nome])return;
+  const mia=banda={nome};FILE['m:'+nome]=SUONI.cartella+nome+'.mp3';await carica('m:'+nome);
+  if(banda!==mia)return;const b=BUF['m:'+nome];if(!b){banda=null;return}
+  const a=live(),s=a.createBufferSource(),g=a.createGain();s.buffer=b;s.loop=true;s.loopStart=.3;s.loopEnd=.3+DURATE[nome];g.gain.value=0;
+  s.connect(g).connect(a.destination);s.start(0,.3);mia.s=s;mia.g=g;volumeBanda(1.2);
+}
+function volumeBanda(sec=.25){if(banda&&banda.g)banda.g.gain.setTargetAtTime(mutaBanda?0:volBanda,AC.currentTime,sec)}
+
+window.SUONI={FILE,DURATE,musica,cartella:'musica/',get mutaBanda(){return mutaBanda},set mutaBanda(v){mutaBanda=!!v;volumeBanda()},volumeBanda(v,sec){volBanda=v;volumeBanda(sec)},VOCI,carica,caricaTutto,prova,suonaFile,smetti,sblocca,ciclo,
   ferma(){if(AC&&AC.state==='running')AC.suspend()},riprendi(){if(AC)AC.resume()},
   get muto(){return muto},set muto(v){muto=!!v;if(muto)smetti()},
   suona:async(nome,o)=>{live();await carica(nome);return suonaFile(nome,o)}};

@@ -59,7 +59,7 @@ export function creaImprevisti(X) {
       cosa: [tr('Una pompa ha finito il carburante: per un po’ lì non si fa il pieno.', 'A fuel pump has run out: nobody can refuel there for a while.'), tr('<b>Tocca la cisterna</b>, il segnalino bianco col bordo arancione: arriva e la riempie. Gli aerei che la vogliono aspettano il loro turno.', '<b>Tap the tanker</b>, the white marker with the orange edge: it comes and fills it up. Planes that need the pump wait for their turn.')] },
     ospite: { titolo: tr('Un ospite speciale!', 'A special guest!'), avviso: tr('Sta per arrivare un ospite speciale!', 'A special guest is about to arrive!'),
       ora: () => tr('Il prossimo aereo porta un ospite speciale', 'The next plane carries a special guest'),
-      cosa: [tr('Il prossimo aereo ha la <b>coccarda</b>: porta un ospite importante, ed è molto impaziente.', 'The next plane wears a <b>rosette</b>: it carries an important guest, and it is very impatient.'), tr('Se lo servi in fretta, i suoi passeggeri valgono <b>il triplo delle monete</b>. Se aspetta troppo perde la coccarda, e valgono come gli altri.', 'If you look after it quickly, its passengers are worth <b>three times the coins</b>. If it waits too long it loses the rosette, and they count as usual.')] },
+      cosa: [tr('Il prossimo aereo ha la <b>coccarda</b>: porta un ospite importante, ed è molto impaziente.', 'The next plane wears a <b>rosette</b>: it carries an important guest, and it is very impatient.'), tr('Se lo servi in fretta, i suoi passeggeri valgono <b>il triplo dei TinEuro</b>. Se aspetta troppo perde la coccarda, e valgono come gli altri.', 'If you look after it quickly, its passengers are worth <b>three times the TinEuro</b>. If it waits too long it loses the rosette, and they count as usual.')] },
     temporale: { titolo: tr('Temporale!', 'Thunderstorm!'), avviso: tr('Nuvole scure: si avvicina un temporale…', 'Dark clouds: a storm is coming…'),
       ora: () => tr('Temporale: per un po’ non si decolla', 'Thunderstorm: no take-offs for a while'), detto: () => tr('C’è il temporale: non si decolla', 'Thunderstorm: no take-offs'), fine: () => tr('Il temporale è passato: si decolla!', 'The storm has passed: take-off!'),
       cosa: [tr('Finché piove forte <b>non si decolla</b>: chi ha finito aspetta in fondo alla pista.', 'While it pours <b>nobody takes off</b>: planes that are done wait by the runway.'), tr('Dura pochi secondi. Atterrare si può: approfittane per far scendere i passeggeri, i pieni e i controlli.', 'It only lasts a few seconds. Planes can still land: use the time for passengers, fuel and check-ups.')] },
@@ -351,7 +351,7 @@ export function creaImprevisti(X) {
   function passo(dt) {
     for (const a of G.aerei) if (a.ospite) {   // luccica; se aspetta troppo perde la coccarda
       if (casoV() < dt * 5) { P1.set((casoV() - 0.5) * 3.2, 1.2 + casoV() * 1.4, (casoV() - 0.5) * 2); goccia(MAT_LUCE, a.m.localToWorld(P1.clone()), V(0, 0.8, 0), 0.6, 0.04, 0.13, 0); }
-      if (a.paz < 0.35 && !a.finito) { a.ospite = false; coccarda(a); dire(a.tipo.nome + tr(' ha aspettato troppo: niente più coccarda', ' has waited too long: no more rosette')); }
+      if (a.paz < 0.35 && !a.finito) { a.ospite = false; coccarda(a); dire(a.nome + tr(' ha aspettato troppo: niente più coccarda', ' has waited too long: no more rosette')); }
     }
     const o = I.ora;
     if (!o) {
@@ -398,7 +398,7 @@ export function creaImprevisti(X) {
     dettoDecollo() { return this.niente.decolli() ? T[I.ora.tipo].detto() : ''; },
     // un aereo nuovo è entrato: se si aspettava l'ospite speciale, è lui
     arrivato(a) { const o = I.ora; if (!o || o.tipo !== 'ospite' || o.fase !== 'attivo') return; a.ospite = true; coccarda(a); finisci(true); SUONI.suona('applauso', { vol: 0.35 });
-      dire(a.tipo.nome + tr(' è l’ospite speciale: servilo in fretta, vale il triplo!', ' is the special guest: be quick, it is worth three times as much!'), 6); },
+      dire(a.nome + tr(' è l’ospite speciale: servilo in fretta, vale il triplo!', ' is the special guest: be quick, it is worth three times as much!'), 6); },
     coccarda,
     fotografa: () => ({ piano: I.piano.map(p => ({ ...p })), ultimo: I.ultimo, quiete: Math.max(0, I.quiete - G.t), ora: I.ora && { tipo: I.ora.tipo, k: I.ora.k, fase: I.ora.fase, t: +I.ora.t.toFixed(1), dove: I.ora.dove } }),
     riprendi(s, giorno, arrivati) {

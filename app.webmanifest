@@ -1,0 +1,10 @@
+{
+  "name": "Tino Airport",
+  "short_name": "Tino Airport",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#cfe8f2",
+  "theme_color": "#cfe8f2",
+  "icons": [{ "src": "icona.png", "sizes": "512x512", "type": "image/png" }]
+}
