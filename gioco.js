@@ -37,14 +37,14 @@ const tr = (it, en) => EN ? en : it;
 // Per aggiungerne un altro: una voce qui (in ORDINE_LUOGHI l'ordine in cui si comprano), i colori, le GIORNATE, il paesaggio e l'icona.
 // caro: quanto costano gli acquisti rispetto alla Campagna · pazienza: quella di tutti gli aerei · chi: il personaggio nuovo
 const LUOGHI = {
-  campagna: { nome: tr('Campagna', 'Countryside'), in: tr('in Campagna', 'to the Countryside'), prezzo: 0, caro: 1, pazienza: 1, imprevisti: { pompa: 3, ospite: 4, ghiaccio: 6, temporale: 7, nebbia: 8 },
+  campagna: { nome: tr('Campagna', 'Countryside'), in: tr('in Campagna', 'to the Countryside'), prezzo: 0, caro: 1, pazienza: 1, imprevisti: { pompa: 3, ospite: 4, bruma: 5, ghiaccio: 6, temporale: 7, nebbia: 8 },
     detto: tr('il tuo primo aeroporto, fra i campi', 'your first airport, among the fields') },
-  mare: { nome: tr("L'Isola", 'The Island'), in: tr("all'Isola", 'to the Island'), prezzo: 3000, caro: 1.5, pazienza: 0.92, chi: 'ondina', imprevisti: { gabbiani: 1, ospite: 2, pompa: 3, vento: 4, temporale: 5 },
+  mare: { nome: tr("L'Isola", 'The Island'), in: tr("all'Isola", 'to the Island'), prezzo: 3000, caro: 1.5, pazienza: 0.92, chi: 'ondina', imprevisti: { gabbiani: 1, ospite: 2, pompa: 3, vento: 4, temporale: 5, bruma: 6 },
     la: tr("l'Isola", 'the Island'), uno: tr("l'Isola, il tuo secondo aeroporto", 'the Island, your second airport'), tua: tr("L'Isola è tua!", 'The Island is yours!'),
     breve: tr('il tuo secondo aeroporto, in mezzo al mare', 'your second airport, in the middle of the sea'), detto: tr('spiaggia, palme e mare: aerei più fitti e meno pazienti', 'beach, palm trees and sea: more planes, less patient'),
     lungo: tr("un secondo aeroporto in mezzo al mare, da far crescere dalla prima pista: giornate più difficili e un personaggio nuovo, l'idrovolante Ondina", 'a second airport in the middle of the sea, to grow from the first runway: harder days and a new character, Ondina the seaplane'),
     benvenuto: tr("<b>Benvenuto all'Isola!</b> Il tuo secondo aeroporto, in mezzo al mare: si riparte da una pista e un gate, ma qui c'è subito il lavaggio, gli aerei sono di più e hanno meno pazienza.", '<b>Welcome to the Island!</b> Your second airport, in the middle of the sea: you start again from one runway and one gate, but the wash is there straight away, and there are more planes, with less patience.') },
-  monti: { nome: tr('Montagna', 'Mountains'), in: tr('in Montagna', 'to the Mountains'), prezzo: 6000, caro: 2, pazienza: 0.9, chi: 'fiocco', imprevisti: { ghiaccio: 1, bufera: 2, ospite: 3, nebbia: 4, pompa: 5, vento: 6 }, tipico: 'ghiaccio',
+  monti: { nome: tr('Montagna', 'Mountains'), in: tr('in Montagna', 'to the Mountains'), prezzo: 6000, caro: 2, pazienza: 0.9, chi: 'fiocco', imprevisti: { ghiaccio: 1, bufera: 2, ospite: 3, nebbia: 4, pompa: 5, vento: 6, bruma: 7 }, tipico: 'ghiaccio',
     la: tr('la Montagna', 'the Mountains'), uno: tr('la Montagna, il tuo terzo aeroporto', 'the Mountains, your third airport'), tua: tr('La Montagna è tua!', 'The Mountains are yours!'),
     breve: tr('il tuo terzo aeroporto, in mezzo alla neve', 'your third airport, up in the snow'), detto: tr('neve, abeti e baite: piste che gelano e bufere', 'snow, fir trees and chalets: icy runways and blizzards'),
     lungo: tr("un terzo aeroporto in mezzo alla neve, il più difficile: piste che gelano, bufere e un personaggio nuovo, Fiocco, l'aereo con gli sci", 'a third airport up in the snow, the hardest: icy runways, blizzards and a new character, Fiocco, the plane on skis'),
@@ -3288,12 +3288,20 @@ $('b-volo').addEventListener('click', () => { salvaPartita(); location.href = '?
 $('b-negozio').addEventListener('click', () => { if (!$('giorno').hidden || G.fine || VETRINA) return; SUONI.sblocca(); apriNegozio(cambiato => { if (cambiato) ricostruisci(); }); });
 $('b-impostazioni').addEventListener('click', () => { if (!$('giorno').hidden || VETRINA) return; SUONI.sblocca(); apriImpostazioni(); });
 const MUTO = 'aeroportino.muto', SENZA_MUSICA = 'aeroportino.senzamusica';
-// (27/12) la musica di sottofondo: un brano diverso per ogni aeroporto. Per provarne una: ?musica=isola-2
-const MUSICHE = { campagna: '', mare: '', monti: '' };
-const brano = () => FILM || VETRINA ? '' : Q.get('musica') || (TEST ? '' : MUSICHE[LUOGO]);
+// (27/12) la musica di sottofondo: due brani per ogni aeroporto, si sceglie nelle impostazioni (la scelta vale per quell'aeroporto).
+// Per provarne una: ?musica=isola-2 · nelle prove è spenta, ?musica=si la accende
+const MUSICHE = {
+  campagna: [['campagna-4', tr('Ukulele', 'Ukulele')], ['campagna-5', tr('In punta di piedi', 'On tiptoe')]],
+  mare: [['isola-4', tr('A piedi nudi', 'Barefoot')], ['isola-5', tr('Ondine', 'Little waves')]],
+  monti: [['montagna-4', tr('Carillon', 'Music box')], ['montagna-5', tr('Il pinguino', 'The penguin')]]
+};
+const QUALE = 'aeroportino.musica.' + LUOGO, unaMusica = Q.get('musica') && Q.get('musica') !== 'si' ? Q.get('musica') : '';
+let quale = 0; try { quale = localStorage.getItem(QUALE) === '1' ? 1 : 0; } catch (e) { }
+const brano = () => FILM || VETRINA || (TEST && !Q.has('musica')) ? '' : unaMusica || MUSICHE[LUOGO][quale][0];
 const suonaBanda = async () => {
   const n = brano(); if (!n) return;
-  if (Q.has('musica') && !SUONI.DURATE[n]) { SUONI.cartella = 'strumenti/musica/prove/'; Object.assign(SUONI.DURATE, await fetch(SUONI.cartella + 'durate.json').then(r => r.json()).catch(() => ({}))); }   // i brani da scegliere
+  if (SUONI.mutaBanda) return;   // spenta: non si scarica nemmeno
+  if (unaMusica && !SUONI.DURATE[n]) { SUONI.cartella = 'strumenti/musica/prove/'; Object.assign(SUONI.DURATE, await fetch(SUONI.cartella + 'durate.json').then(r => r.json()).catch(() => ({}))); }   // i brani da scegliere
   SUONI.musica(n);
 };   // parte al primo tocco: prima il telefono non lo permette
 try { SUONI.mutaBanda = localStorage.getItem(SENZA_MUSICA) === '1'; } catch (e) { }
@@ -3522,7 +3530,7 @@ function apriImpostazioni() {
     scelta('Lingua · Language', [['Italiano', !EN, lingua('it')], ['English', EN, lingua('en')]]);
     scelta(tr('Effetti e voci', 'Effects and voices'), [[tr('Accesi', 'On'), !SUONI.muto, () => { SUONI.muto = false; try { localStorage.setItem(MUTO, '0'); } catch (e) { } disegna(); }],
       [tr('Spenti', 'Off'), SUONI.muto, () => { SUONI.muto = true; try { localStorage.setItem(MUTO, '1'); } catch (e) { } disegna(); }]]);
-    if (brano()) scelta(tr('Musica di sottofondo', 'Background music'), [[tr('Accesa', 'On'), !SUONI.mutaBanda, () => { SUONI.mutaBanda = false; try { localStorage.setItem(SENZA_MUSICA, '0'); } catch (e) { } suonaBanda(); disegna(); }],
+    if (brano()) scelta(tr('Musica di sottofondo', 'Background music'), [...MUSICHE[LUOGO].map(([, n], i) => [n, !SUONI.mutaBanda && quale === i, () => { quale = i; SUONI.mutaBanda = false; try { localStorage.setItem(QUALE, i); localStorage.setItem(SENZA_MUSICA, '0'); } catch (e) { } suonaBanda(); disegna(); }]),
       [tr('Spenta', 'Off'), SUONI.mutaBanda, () => { SUONI.mutaBanda = true; try { localStorage.setItem(SENZA_MUSICA, '1'); } catch (e) { } disegna(); }]]);
     if (luoghiMiei().length > 1) scelta(tr('Aeroporto', 'Airport'), luoghiMiei().map(l => [LUOGHI[l].nome, l === LUOGO, () => cambiaLuogo(l)]));
     const az = document.createElement('div'); az.className = 'azioni'; corpo.appendChild(az);

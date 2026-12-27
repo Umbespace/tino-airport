@@ -2,7 +2,7 @@
    Uno per giornata (due dalla giornata 7), annunciati qualche secondo prima da un campanello e da un'icona in alto a sinistra. Il primo
    incontro con ognuno ferma il gioco e lo spiega con una scheda.
    Quelli che si risolvono con un tocco (segnalino bianco col bordo arancione): la pista ghiacciata (spazzaneve), i gabbiani in
-   pista, la pompa a secco (cisterna). Se non li tocchi si risolvono da soli, ma ci mettono molto di più. Coi riscaldatori comprati nel
+   pista, la nebbia in pista (il ventilatore; nel codice «bruma»), la pompa a secco (cisterna). Se non li tocchi si risolvono da soli, ma ci mettono molto di più. Coi riscaldatori comprati nel
    negozio (X.caldo: 1 accanto alla pista, 2 sotto l'asfalto) il ghiaccio si scioglie da solo in pochi secondi.
    Quelli che passano da soli: il temporale e, in Montagna, la bufera di neve (non si decolla), il vento (non si atterra), la nebbia (gli aerei in cielo si
    ritrovano dalla voce: si tocca la nota ♪). E l'ospite speciale, con la coccarda: se lo servi in fretta vale il triplo.
@@ -21,6 +21,8 @@ export const ICONE_IMP = {
   temporale: S(NUVOLA + '<path d="M13 11.500l-4 6h3l-1.500 5 5-7h-3l2-4z" fill="#f2b632" stroke="#fff" stroke-width=".6"/>'),
   bufera: S(NUVOLA + '<g stroke="#4aa8d8" stroke-width="1.500" stroke-linecap="round">' + [[6.5, 18.2], [12, 20.4], [17.5, 18.2]].map(([x, y]) => [0, 60, 120].map(a => `<path transform="rotate(${a} ${x} ${y})" d="M${x} ${y - 2.1}v4.200"/>`).join('')).join('') + '</g>'),
   nebbia: S('<g stroke="#8fa3b5" stroke-width="2.400" stroke-linecap="round"><path d="M3 8h12M18 8h3M3 12h4M10 12h11M3 16h13M19 16h2"/></g>'),
+  bruma: S('<path d="M2 15.500h20v4.500H2z" fill="#6d7278"/><path d="M4 17.750h3M10.500 17.750h3M17 17.750h3" stroke="#fff" stroke-width="1.300"/><g stroke="#8fa3b5" stroke-width="2.400" stroke-linecap="round"><path d="M3 4.500h10M17 4.500h4M3 8.500h3M10 8.500h11M4 12.500h12M19.500 12.500h1"/></g>'),
+  ventilatore: S('<path d="M10.700 15h2.600l1 5H9.700z" fill="#ee8a2e"/><rect x="5.500" y="19.300" width="13" height="2.700" rx="1.300" fill="#ee8a2e"/><circle cx="12" cy="9.500" r="8" fill="#e8f3f9" stroke="#2b2a28" stroke-width="1.700"/><g fill="#4aa8d8">' + [0, 120, 240].map(r => `<path transform="rotate(${r} 12 9.500)" d="M12 9.500C9.200 8 8.900 4.300 11.800 3c2.700.6 2.600 4 .2 6.500z"/>`).join('') + '</g><circle cx="12" cy="9.500" r="1.700" fill="#f2b632" stroke="#2b2a28" stroke-width=".9"/>'),
   vento: S('<g fill="none" stroke="#4aa8d8" stroke-width="2.300" stroke-linecap="round"><path d="M2.500 9h11a3 3 0 1 0-3-3M2.500 13h16a3 3 0 1 1-3 3.200M2.500 17h7.500a2.300 2.300 0 1 1-2.300 2.500"/></g>')
 };
 
@@ -32,10 +34,10 @@ export function creaImprevisti(X) {
   // da quale giornata può capitare ognuno, in ogni aeroporto
   const SBLOCCO = luogo.imprevisti;
   const AVVISO = 3.5;   // secondi fra il campanello e l'imprevisto
-  const DURA = { ghiaccio: 28, gabbiani: 22, pompa: 28, temporale: 14, bufera: 14, nebbia: 18, vento: 12 };
+  const DURA = { ghiaccio: 28, gabbiani: 22, pompa: 28, bruma: 26, temporale: 14, bufera: 14, nebbia: 18, vento: 12 };
   const CALDO = [null, { attesa: 2.2, dura: 5 }, { attesa: 0.7, dura: 2.2 }];   // i riscaldatori: dopo quanto partono, quanto ci mettono
   const FERMA_DECOLLI = { temporale: 1, bufera: 1 };
-  const POSTO = { ghiaccio: 1, gabbiani: 1, pompa: 1 };   // quelli che bloccano un posto
+  const POSTO = { ghiaccio: 1, gabbiani: 1, pompa: 1, bruma: 1 };   // quelli che bloccano un posto
   const BLOCCO = { finto: true, nodo: null, stato: '' };
   const I = { piano: [], ora: null, quiete: 0, contati: [] };
   const CHI = 'aeroportino.imprevisti';
@@ -53,6 +55,10 @@ export function creaImprevisti(X) {
       ora: d => tr('Gabbiani sulla pista: toccali e volano via!', 'Seagulls on the runway: tap them and they fly away!'), detto: d => tr('Ci sono i gabbiani: toccali e volano via', 'There are seagulls: tap them to scare them off'),
       rimedio: () => tr('Via, via! La pista si libera…', 'Shoo! The runway is clearing…'), fine: () => tr('I gabbiani sono volati via', 'The seagulls have flown away'),
       cosa: [tr('Uno stormo di gabbiani si è seduto sulla pista: finché stanno lì, non si atterra e non si decolla.', 'A flock of seagulls is sitting on the runway: while they are there, nobody can land or take off.'), tr('<b>Toccali</b>, o tocca il segnalino bianco col bordo arancione: volano via subito.', '<b>Tap them</b>, or the white marker with the orange edge: they fly away at once.')] },
+    bruma: { titolo: tr('Nebbia in pista!', 'Fog on the runway!'), avviso: tr('Senti il corno? Una pista si copre di nebbia…', 'Hear the horn? Fog is settling on a runway…'),
+      ora: d => maiuscola(nome(d)) + tr(' è nella nebbia: tocca il ventilatore!', ' is covered in fog: tap the big fan!'), detto: d => maiuscola(nome(d)) + tr(' è nella nebbia: tocca il ventilatore', ' is covered in fog: tap the big fan'),
+      rimedio: () => tr('Arriva il ventilatore gigante…', 'Here comes the giant fan…'), fine: d => maiuscola(nome(d)) + tr(' si vede di nuovo', ' is clear again'),
+      cosa: [tr('Un banco di nebbia si è posato su una pista: finché resta lì, non si atterra e non si decolla.', 'A bank of fog has settled on a runway: while it is there, nobody can land or take off on it.'), tr('<b>Tocca il ventilatore</b>, il segnalino bianco col bordo arancione: soffia via tutto in pochi secondi. Intanto, se hai altre piste, usa quelle.', '<b>Tap the big fan</b>, the white marker with the orange edge: it blows it all away in a few seconds. Meanwhile, if you have other runways, use those.')] },
     pompa: { titolo: tr('Pompa a secco!', 'Empty fuel pump!'), avviso: tr('Una pompa sta finendo il carburante…', 'A fuel pump is running out…'),
       ora: d => maiuscola(nome(d)) + tr(' è a secco: tocca la cisterna!', ' is empty: tap the tanker!'), detto: d => maiuscola(nome(d)) + tr(' è a secco: tocca la cisterna', ' is empty: tap the tanker'),
       rimedio: () => tr('La cisterna riempie la pompa…', 'The tanker is filling the pump…'), fine: d => maiuscola(nome(d)) + tr(' è di nuovo piena', ' is full again'),
@@ -118,7 +124,7 @@ export function creaImprevisti(X) {
     const si = !!o && o.fase === 'attivo' && !!o.dove && !(o.tipo === 'ghiaccio' && caldo() > 1);
     pin.classList.toggle('si', si);
     if (si) {
-      if (pin.dataset.tipo !== o.tipo) { pin.dataset.tipo = o.tipo; pin.querySelector('b').innerHTML = ICONE_IMP[{ ghiaccio: 'spazzaneve', pompa: 'cisterna' }[o.tipo] || o.tipo]; }
+      if (pin.dataset.tipo !== o.tipo) { pin.dataset.tipo = o.tipo; pin.querySelector('b').innerHTML = ICONE_IMP[{ ghiaccio: 'spazzaneve', bruma: 'ventilatore', pompa: 'cisterna' }[o.tipo] || o.tipo]; }
       const s = STAZ[o.dove], r = RUNWAY[o.dove];
       // (sulla pista a sinistra dei segnalini dei posti, sulla pompa dall'altra parte della piazzola: non si coprono mai)
       let [x, y] = r ? schermo(r.x0 + (r.x1 - r.x0) * 0.25, 0.1, r.z) : schermo(s.x + 1.6, 0.1, s.z + 0.4);
@@ -225,6 +231,58 @@ export function creaImprevisti(X) {
       }, resta: 2.4 };
   }
 
+  /* ---- la nebbia in pista e il ventilatore gigante ---- */
+  let SFUMATA = null;
+  function sfumata() {   // una macchia bianca che sfuma ai bordi
+    if (SFUMATA) return SFUMATA;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const k = c.getContext('2d'), gr = k.createRadialGradient(64, 64, 4, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(247,250,252,1)'); gr.addColorStop(0.5, 'rgba(247,250,252,.82)'); gr.addColorStop(1, 'rgba(247,250,252,0)'); k.fillStyle = gr; k.fillRect(0, 0, 128, 128);
+    SFUMATA = new THREE.CanvasTexture(c); SFUMATA.colorSpace = THREE.SRGBColorSpace; return SFUMATA;
+  }
+  function ventilatore() {   // soffia verso est (+x)
+    const g = new THREE.Group(); gruppo.add(g);
+    mesh(new THREE.BoxGeometry(1.5, 0.4, 1.7), ARANCIO, { padre: g, y: 0.5 }); ruote(g, [-0.5, 0.5], 0.85, 0.3);
+    mesh(new THREE.CylinderGeometry(0.2, 0.32, 1.1, 14), '#c9763a', { padre: g, y: 1.1 });
+    const testa = new THREE.Group(); testa.position.y = 2.75; g.add(testa);
+    const c = mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.8, 20), ARANCIO, { padre: testa, x: -0.35 }); c.rotation.z = Math.PI / 2;
+    for (const [x, r] of [[-0.1, 0.09], [0.3, 0.12]]) { const a = mesh(new THREE.TorusGeometry(1.75, r, 10, 40), '#f3efe7', { padre: testa, x }); a.rotation.y = Math.PI / 2; }
+    for (let i = 0; i < 4; i++) { const b = mesh(new THREE.BoxGeometry(0.06, 3.5, 0.06), '#f3efe7', { padre: testa, x: -0.12, ombra: false }); b.rotation.x = i * Math.PI / 4; }
+    const pale = new THREE.Group(); pale.position.x = 0.14; testa.add(pale);
+    for (let i = 0; i < 4; i++) { const q = new THREE.Group(); q.rotation.x = i * Math.PI / 2; pale.add(q); const b = mesh(new THREE.SphereGeometry(1, 16, 10), i % 2 ? '#4aa8d8' : '#7cc4e6', { padre: q, y: 0.9 }); b.scale.set(0.07, 0.72, 0.4); b.rotation.y = 0.5; }
+    mesh(new THREE.SphereGeometry(0.36, 18, 14), '#f2c94c', { padre: testa, x: 0.3 });
+    for (const s of [-1, 1]) { mesh(new THREE.SphereGeometry(0.12, 12, 10), '#ffffff', { padre: testa, x: 0.58, y: 0.13, z: s * 0.15, ombra: false }); mesh(new THREE.SphereGeometry(0.065, 10, 8), '#2b2a28', { padre: testa, x: 0.68, y: 0.14, z: s * 0.15, ombra: false }); }
+    Object.assign(g.userData, { testa, pale }); return g;
+  }
+  function creaBruma(P) {
+    const xa = P.x0 + (P.x1 - P.x0) * 0.14, xb = P.x0 + (P.x1 - P.x0) * 0.86, r = semeCasuale(41), n = Math.round((xb - xa) / 1.7), geo = new THREE.PlaneGeometry(1, 1), F = [];
+    for (let i = 0; i <= n; i++) for (let k = 0; k < 2; k++) {   // stesa a strati, bassa sulla pista: si vede la nebbia, non un muro
+      const mt = new THREE.MeshBasicMaterial({ map: sfumata(), transparent: true, depthWrite: false, opacity: 0 }), x = xa + (xb - xa) * i / n + (r() - 0.5) * 0.9, z = P.z + (r() - 0.5) * 0.9;
+      const m = mesh(geo, mt, { padre: gruppo, x, y: 0.35 + k * 0.55 + r() * 0.2, z, ombra: false, riceve: false }); m.rotation.x = -Math.PI / 2; m.scale.set(4.6 + r() * 1.4, 3.3 + r() * 0.7, 1); m.renderOrder = 6 + k;
+      F.push({ m, mt, x, z, f: r() * 6, op: 0.62 + r() * 0.2, via: 0, vz: (r() - 0.5) * 1.6 });
+    }
+    let t = 0, m = null, tm = 0, giri = 0, chiude = 0;
+    return { fatto: false,
+      rimedio() { m = ventilatore(); m.position.set(P.x0 + (P.x1 - P.x0) * 0.09, 0, P.z); tm = 0; SUONI.suona('elicottero', { vol: 0.35, rate: 0.8, lungo: true }); SUONI.suona('vento', { vol: 0.55, rate: 1.2, lungo: true }); },
+      aggiorna(dt) {
+        t += dt; let resta = 0;
+        const fronte = m ? xa + (tm - 0.7) * (xb - xa) / 2.1 : -1e9;   // fin dove è arrivato il soffio
+        if (m) tm += dt;
+        for (const u of F) {
+          if (m && u.x < fronte) u.via += dt;
+          const e = u.via, a = clamp(t / 1.6 - u.f * 0.08, 0, 1) * clamp(1 - e / 0.9, 0, 1); if (a > 0) resta++;
+          u.m.position.set(u.x + Math.sin(t * 0.5 + u.f) * 0.35 + 5.5 * e * e + 2 * e, u.m.position.y + (e ? dt * 0.9 : 0), u.z + Math.sin(t * 0.4 + u.f * 2) * 0.15 + u.vz * e);
+          u.mt.opacity = u.op * a; u.m.visible = a > 0.01;
+        }
+        if (!m) return;
+        if (!resta && tm > 1.5 && !chiude) { chiude = tm; SUONI.smetti(); }
+        const { testa, pale } = m.userData, forzaV = chiude ? clamp(1 - (tm - chiude) / 0.5, 0, 1) : clamp((tm - 0.2) / 0.7, 0, 1);
+        giri += dt * 26 * forzaV; pale.rotation.x = giri; m.rotation.y = -0.95 + Math.sin(tm * 2.4) * 0.16; testa.rotation.z = Math.sin(tm * 31) * 0.012 * forzaV;
+        m.scale.setScalar(1.18 * Math.max(0.001, chiude ? clamp(1 - (tm - chiude - 0.25) / 0.35, 0, 1) : molla(tm)));
+        if (!chiude && forzaV > 0.5 && casoV() < dt * 30) goccia(MAT_VAPORE, V(m.position.x + 1.2, 0.8 + casoV() * 2.4, P.z + (casoV() - 0.5) * 2), V(9 + casoV() * 5, (casoV() - 0.5) * 0.8, (casoV() - 0.5) * 1.2), 0.8, 0.1, 0.3, 0);
+        if (chiude && tm - chiude > 0.62) this.fatto = true;
+      } };
+  }
+
   /* ---- la pompa a secco e la cisterna ---- */
   function cisterna() {   // guarda verso est (+x), verso il distributore
     const g = new THREE.Group(); gruppo.add(g);
@@ -263,9 +321,7 @@ export function creaImprevisti(X) {
   const gocce = Array.from({ length: NP }, () => ({ x: casoV(), y: casoV(), v: 0.9 + casoV() * 0.5 })), folate = Array.from({ length: NV }, () => ({ x: casoV(), y: casoV(), v: 0.55 + casoV() * 0.6, l: 1.5 + casoV() * 3.5, f: casoV() * 6 }));
   let bancoN = null;
   function creaNebbia() {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const k = c.getContext('2d'), gr = k.createRadialGradient(64, 64, 4, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(247,250,252,1)'); gr.addColorStop(0.5, 'rgba(247,250,252,.82)'); gr.addColorStop(1, 'rgba(247,250,252,0)'); k.fillStyle = gr; k.fillRect(0, 0, 128, 128);
-    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const r = semeCasuale(31);
+    const tx = sfumata(), r = semeCasuale(31);
     bancoN = Array.from({ length: 16 }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false, opacity: 0 })); s.renderOrder = 15; s.visible = false; scena.add(s);
       return { s, u: (i % 8) / 7 * 2 - 1, fila: i < 8 ? -1 : 1, f: r() * 6, k: 0.85 + r() * 0.4 }; });
   }
@@ -315,7 +371,7 @@ export function creaImprevisti(X) {
   function avvia(tipo, k) {
     I.ora = { tipo, k, fase: 'avviso', t: 0, dove: null }; I.ultimo = tipo; I.contati.push(tipo);
     SUONI.suona('avviso', { vol: 0.7 });
-    if (tipo === 'nebbia') SUONI.suona('corno', { vol: 0.8 }).catch(() => {});
+    if (tipo === 'nebbia' || tipo === 'bruma') SUONI.suona('corno', { vol: 0.8 }).catch(() => {});
     if (tipo === 'gabbiani') SUONI.suona('gabbiani', { vol: 0.55 });
     if (tipo === 'ospite') SUONI.suona('avviso', { vol: 0.6, rate: 1.35 });
     dire(T[tipo].avviso, AVVISO + 0.5); spiega(tipo);
@@ -328,7 +384,7 @@ export function creaImprevisti(X) {
   }
   function blocca(o, dove) {
     o.dove = dove; OCC[dove] = BLOCCO; svuota();
-    vista = o.tipo === 'ghiaccio' ? creaGhiaccio(RUNWAY[dove]) : o.tipo === 'gabbiani' ? creaGabbiani(RUNWAY[dove]) : creaSecco(STAZ[dove]);
+    vista = o.tipo === 'ghiaccio' ? creaGhiaccio(RUNWAY[dove]) : o.tipo === 'gabbiani' ? creaGabbiani(RUNWAY[dove]) : o.tipo === 'bruma' ? creaBruma(RUNWAY[dove]) : creaSecco(STAZ[dove]);
   }
   function svuota() { vista = null; for (const id of PISTE) scaldaPista(id, 0); gruppo.traverse(o => { if (o.geometry) o.geometry.dispose(); }); gruppo.clear(); }
   function rimedio() { const o = I.ora; o.fase = 'rimedio'; o.t = 0; vista.rimedio(); dire(T[o.tipo].rimedio(), 3); }
