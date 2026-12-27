@@ -12,10 +12,11 @@ function pezzo(geo, col, padre, x = 0, y = 0, z = 0) {
   m.position.set(x, y, z); m.castShadow = true; padre.add(m); return m;
 }
 // un gruppo appoggiato sulla faccia e girato verso fuori: x = destra, y = su, z = fuori
+// (27/12: la testa è più grande; f.k fa crescere con lei tutti i pezzi, così i travestimenti restano in proporzione)
 function suFaccia(f, d, r = f.R) {
   const g = new THREE.Group();
   g.position.copy(f.sulla(d[0], d[1], d[2], r)); f.corpo.add(g);
-  g.lookAt(f.sulla(d[0], d[1], d[2], r + 1));
+  g.lookAt(f.sulla(d[0], d[1], d[2], r + 1)); g.scale.setScalar(f.k || 1);
   return g;
 }
 
@@ -33,18 +34,18 @@ function sopracciglia(f, col, folte) {
 function occhiali(f, montatura, lente) {
   for (const sx of [-1, 1]) {
     const o = suFaccia(f, [sx * 0.36, 0.62, 0.7], f.R + 0.065);
-    pezzo(new THREE.TorusGeometry(0.125, 0.021, 8, 28), montatura, o);
+    pezzo(new THREE.TorusGeometry(0.142, 0.022, 8, 28), montatura, o);
     if (lente) {
-      const l = pezzo(new THREE.CylinderGeometry(0.118, 0.118, 0.02, 28), lente, o, 0, 0, 0.012); l.rotation.x = Math.PI / 2;
+      const l = pezzo(new THREE.CylinderGeometry(0.135, 0.135, 0.02, 28), lente, o, 0, 0, 0.012); l.rotation.x = Math.PI / 2;
       const r = pezzo(new THREE.BoxGeometry(0.06, 0.02, 0.01), '#ffffff', o, -0.035, 0.045, 0.026); r.rotation.z = 0.7;   // il riflesso
     }
   }
   const ponte = suFaccia(f, [0, 0.64, 0.72], f.R + 0.075);
-  pezzo(new THREE.CylinderGeometry(0.017, 0.017, 0.1, 8), montatura, ponte).rotation.z = Math.PI / 2;
+  pezzo(new THREE.CylinderGeometry(0.017, 0.017, 0.08, 8), montatura, ponte).rotation.z = Math.PI / 2;
 }
 function monocolo(f) {
   const o = suFaccia(f, [0.36, 0.62, 0.7], f.R + 0.065);
-  pezzo(new THREE.TorusGeometry(0.125, 0.022, 8, 28), '#d4a93c', o);
+  pezzo(new THREE.TorusGeometry(0.142, 0.022, 8, 28), '#d4a93c', o);
   const c = pezzo(new THREE.CylinderGeometry(0.009, 0.009, 0.36, 6), '#d4a93c', o, 0.13, -0.2, -0.03); c.rotation.z = 0.45;   // la catenella
 }
 function baffi(f, tipo, col) {
@@ -74,12 +75,13 @@ function barba(f, tipo, col) {
 function naso(f) { pezzo(new THREE.SphereGeometry(0.072, 14, 10), '#f19b7a', suFaccia(f, [0, 0.56, 0.83], f.R + 0.04)); }
 // (25/12, a tarda sera) la benda del pirata sull'occhio destro, col laccio che sale sulla testa e va dietro, dall'altra parte
 function benda(f) {
+  if (f.occhiF) f.occhiF[1].o.visible = false;   // l'occhio sotto la benda non serve (e non sbuca)
   const o = suFaccia(f, [0.36, 0.62, 0.7], f.R + 0.03);
-  const b = pezzo(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 24), '#2b2a28', o); b.rotation.x = Math.PI / 2; b.scale.set(1, 1, 0.85);
+  const b = pezzo(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 24), '#2b2a28', o); b.rotation.x = Math.PI / 2; b.scale.set(1, 1.1, 0.85);
   // il laccio: un arco sulla testa, da dove sta la benda fin dietro a sinistra
   const e = new THREE.Vector3(0.36, 0.62, 0.7).normalize(), d = new THREE.Vector3(-0.55, 0.7, -0.45).normalize();
   const n = new THREE.Vector3().crossVectors(e, d).normalize(), y = new THREE.Vector3().crossVectors(n, e);
-  const arco = new THREE.Mesh(new THREE.TorusGeometry(f.R + 0.012, 0.016, 6, 40, e.angleTo(d)), new THREE.MeshLambertMaterial({ color: '#2b2a28' }));
+  const arco = new THREE.Mesh(new THREE.TorusGeometry(f.R + 0.012, 0.016 * (f.k || 1), 6, 40, e.angleTo(d)), new THREE.MeshLambertMaterial({ color: '#2b2a28' }));
   arco.matrixAutoUpdate = false; arco.matrix.makeBasis(e, y, n).setPosition(f.sulla(0, 0, 1, 0)); f.corpo.add(arco);
 }
 function lentiggini(f) {
@@ -102,7 +104,7 @@ function sciarpa(f, col) {
 
 /* ---------------- i cappelli: in cima alla testa, un po' indietro ---------------- */
 function cappello(f, tipo, col) {
-  const t = new THREE.Group(); t.position.copy(f.sulla(0, 1, -0.2, f.R - 0.025)); t.rotation.x = -0.12; f.corpo.add(t);
+  const t = new THREE.Group(); t.position.copy(f.sulla(0, 1, -0.2, f.R - 0.025)); t.rotation.x = -0.12; t.scale.setScalar(f.k || 1); f.corpo.add(t);
   const cil = (rt, rb, h, c, y, x = 0, z = 0) => pezzo(new THREE.CylinderGeometry(rt, rb, h, 28), c, t, x, y, z);
   const cupola = (r, c, y, sx = 1, sy = 1, sz = 1, quanto = 0.5) => { const m = pezzo(new THREE.SphereGeometry(r, 22, 12, 0, Math.PI * 2, 0, Math.PI * quanto), c, t, 0, y, 0); m.scale.set(sx, sy, sz); return m; };
   switch (tipo) {
@@ -269,7 +271,8 @@ export function scegliTravestimento(caso, ok = () => true) {
 export function vesti(f, t) {
   const p = t.pezzi, out = { alto: 0, anime: [] };
   f.boccaScala = 1;
-  if (p.cappello) { const c = cappello(f, p.cappello, p.colore); out.alto = c.alto; if (c.anima) out.anime.push(c.anima); }
+  if (f.anima) out.anime.push(f.anima);   // gli occhi che si muovono (gioco.js, creaAereo)
+  if (p.cappello) { const c = cappello(f, p.cappello, p.colore); out.alto = c.alto * (f.k || 1); if (c.anima) out.anime.push(c.anima); }
   if (p.occhi === 'tondi') occhiali(f, p.montatura || '#2b2a28', null);
   if (p.occhi === 'sole') occhiali(f, p.montatura || '#2b2a28', '#2b2a28');
   if (p.occhi === 'monocolo') monocolo(f);
@@ -280,7 +283,7 @@ export function vesti(f, t) {
   if (p.lentiggini) lentiggini(f);
   if (p.rossetto) f.bocca.material = mat('#d63a55');
   if (p.sciarpa) out.anime.push(sciarpa(f, p.sciarpa));
-  // sopracciglia: quelle finte si vedono sempre; le altre spuntano solo quando si spazientisce
+  // sopracciglia: si vedono sempre (dal 27/12, per una faccia più espressiva); quelle finte sono folte e del colore del pelo
   out.sopracciglia = sopracciglia(f, p.sopracciglia ? p.pelo : '#2b2a28', !!p.sopracciglia);
   out.folte = !!p.sopracciglia;
   return out;
@@ -288,20 +291,32 @@ export function vesti(f, t) {
 
 /* ---------------- l'umore sulla faccia ---------------- */
 const ROSA = new THREE.Color('#f29bae'), ROSSO = new THREE.Color('#e5404f');
-const BOCCA = {   // [giro, larghezza, altezza, spostamento in giù]
-  felice: [Math.PI, 1.15, 1.25, 0], contento: [Math.PI, 1, 1, 0], aspetta: [Math.PI, 0.85, 0.55, 0],
-  impaziente: [Math.PI, 0.8, 0.12, -0.035], arrabbiato: [0, 0.85, 0.75, -0.1]
+const BOCCA = {   // [giro, larghezza, altezza, spostamento in giù] (felice: si apre, vedi boccaAperta)
+  felice: [Math.PI, 1.2, 1.3, 0], contento: [Math.PI, 1.15, 1.1, 0], aspetta: [Math.PI, 0.8, 0.45, 0],
+  impaziente: [Math.PI, 0.78, 0.1, -0.03], arrabbiato: [0, 0.95, 0.85, -0.1]
 };
+// (27/12) la faccia più espressiva: felice → occhi chiusi a mezzaluna e bocca aperta che ride; contento → sopracciglia su e
+// sorriso largo; aspetta → sorriso piccolo e gli occhi che guardano in giro; impaziente → occhi spalancati, pupille piccole,
+// sopracciglia preoccupate e la gocciolina di sudore; arrabbiato → palpebre giù di traverso, sopracciglia a V, broncio, guance rosse
 export function mettiUmore(f, v, umore) {
   const [giro, lx, ly, dy] = BOCCA[umore], s = f.boccaScala || 1;
   f.bocca.rotation.z = giro; f.bocca.scale.set(lx * s, ly * s, 1); f.bocca.position.y = dy * s;
-  const preoccupato = umore === 'impaziente', arrabbiato = umore === 'arrabbiato';
+  const preoccupato = umore === 'impaziente', arrabbiato = umore === 'arrabbiato', felice = umore === 'felice', contento = umore === 'contento';
+  f.umore = umore;
+  if (f.boccaAperta) { f.boccaAperta.visible = felice; f.bocca.visible = !felice; f.boccaAperta.scale.setScalar(s); }
+  if (f.occhiF) for (const e of f.occhiF) {
+    e.aperto.visible = !felice; e.chiuso.visible = felice;
+    e.bianco.scale.set(preoccupato ? 1.1 : 1, preoccupato ? 1.32 : 1.18, 0.42);
+    e.pupilla.scale.setScalar(preoccupato ? 0.72 : arrabbiato ? 0.86 : 1);
+    e.palpebra.visible = arrabbiato; e.palpebra.rotation.z = e.lato * 0.42; e.palpebra.position.y = -0.012;
+  }
+  if (f.goccia) f.goccia.visible = preoccupato;
   for (const p of v.sopracciglia) {
-    p.visible = v.folte || preoccupato || arrabbiato;
+    p.visible = true;
     const l = p.userData.lato;
     // -0.42 compensa la curva della testa vista dall'alto: così da contente sono dritte
-    p.rotation.z = -l * 0.42 + (preoccupato ? -l * 0.3 : arrabbiato ? l * 0.5 : 0);
-    p.position.y = preoccupato ? 0.02 : arrabbiato ? -0.016 : 0;
+    p.rotation.z = -l * 0.42 + (preoccupato ? -l * 0.34 : arrabbiato ? l * 0.55 : contento || felice ? -l * 0.1 : 0);
+    p.position.y = preoccupato ? 0.03 : arrabbiato ? -0.02 : contento || felice ? 0.022 : 0;
   }
   f.guance.color.copy(ROSA).lerp(ROSSO, arrabbiato ? 1 : preoccupato ? 0.35 : 0);
 }
