@@ -29,7 +29,8 @@ const FILE={
   // gli imprevisti (27/12)
   avviso:'suoni/avviso.mp3',temporale:'suoni/temporale.mp3',tuono:'suoni/tuono.mp3',vento:'suoni/vento.mp3',
   elicottero:'suoni/elicottero.mp3', // il ronzio di Elio nel video introduttivo: si ripete (vedi ciclo)
-  corno:'suoni/corno.mp3',gabbiani:'suoni/gabbiani.mp3',trattore:'suoni/trattore.mp3'
+  corno:'suoni/corno.mp3',gabbiani:'suoni/gabbiani.mp3',trattore:'suoni/trattore.mp3',
+  scoppio:'suoni/scoppio.mp3'   // i palloncini della Città
 };
 const VOCI=['allegra-1','allegra-2','allegra-3','dolce','canticchia','brontolio','impaziente','arrabbiato',
   'evviva','sbuffo-1','sbuffo-2','sbuffo-3','uiii','oh-oh'];
@@ -96,7 +97,7 @@ function sblocca(){
 
 /* la musica di sottofondo (27/12): due brani per aeroporto (si sceglie nelle impostazioni), ognuno si ripete senza stacco. I file (musica/<nome>.mp3) li prepara
    strumenti/musica/prepara.py: 0,3 secondi in più prima e dopo, e la durata del giro in DURATE. Si carica solo il brano che serve */
-const DURATE={'campagna-4':52.8271,'campagna-5':35.4838,'isola-4':41.9889,'isola-5':29.9363,'montagna-4':42.6392,'montagna-5':43.9998};
+const DURATE={'campagna-4':52.8271,'campagna-5':35.4838,'isola-4':41.9889,'isola-5':29.9363,'montagna-4':42.6392,'montagna-5':43.9998,'altri-1':39.0056,'altri-2':29.7434};
 let banda=null,volBanda=.34,mutaBanda=false;   // banda = {nome, g, s}
 async function musica(nome){
   if(banda&&banda.nome===nome)return;

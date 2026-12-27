@@ -63,7 +63,8 @@ body.film #tela{cursor:default}
 #volo .cartello .oro{background:#f2b632;color:var(--ink);font-size:20px;padding:17px 34px;box-shadow:0 5px 18px rgba(200,140,20,.4);animation:vOro 1s ease-in-out infinite alternate}
 @keyframes vOro{to{box-shadow:0 5px 18px rgba(200,140,20,.4),0 0 0 8px rgba(242,182,50,.28)}}
 #volo .cartello .chiaro{background:rgba(255,255,255,.92);color:var(--ink)}
-@media (max-aspect-ratio:1/1){#v-cartolina img[data-c=isola]{object-position:17% 50%}#v-cartolina img[data-c=montagna]{object-position:88% 50%}}
+#v-cartolina img[data-c=citta]{object-position:50% 35%}
+@media (max-aspect-ratio:1/1){#v-cartolina img[data-c=isola]{object-position:17% 50%}#v-cartolina img[data-c=montagna]{object-position:88% 50%}#v-cartolina img[data-c=citta]{object-position:73% 50%}}
 #v-fine{transition-delay:.35s}
 @media (max-width:560px){#v-dice{padding:12px 15px 13px 82px;gap:10px;border-radius:22px;min-height:84px}#v-dice .elio{width:80px;height:80px}#v-dice p{font-size:16.5px}#v-dice .che{width:36px;height:36px;border-radius:11px}#v-dice .che svg{width:26px;height:26px}}
 @media (max-height:500px){#v-dice{min-height:52px;padding:8px 16px 8px 78px;border-radius:20px;bottom:calc(max(6px,env(safe-area-inset-bottom) - 10px) + 4px)}#v-dice .elio{width:74px;height:74px}#v-dice p{font-size:15.5px;line-height:1.25}#v-dice .che{width:34px;height:34px;border-radius:10px}#v-dice .che svg{width:25px;height:25px}
@@ -98,7 +99,7 @@ export function creaVolo(X) {
   document.body.classList.add('film');
   { const s = document.createElement('style'); s.textContent = STILE; document.head.appendChild(s); }
   const D = document.createElement('div'); D.id = 'volo';
-  D.innerHTML = `<div id="v-cartolina"><img data-c="isola" alt=""><img data-c="montagna" alt=""></div><div id="v-monete"></div>
+  D.innerHTML = `<div id="v-cartolina"><img data-c="isola" alt=""><img data-c="montagna" alt=""><img data-c="citta" alt=""></div><div id="v-monete"></div>
     <div id="v-segno"><b>1</b></div><div id="v-mano"><span></span><svg viewBox="-14 -4 44 44">${MANO}</svg></div><div id="v-nuvola"></div>
     <div id="v-dice" class="via" role="status">${ELIO}<p></p><span class="che"></span></div>
     <div id="v-tasti" style="opacity:0;pointer-events:none"><button class="t" id="v-suono"></button><button class="t" id="v-pausa"></button><button id="v-salta">${tr('Salta', 'Skip')} ✕</button></div><div id="v-strada"><i></i></div>
@@ -134,7 +135,7 @@ export function creaVolo(X) {
   /* ---------------- gli attori ---------------- */
   let A = {}, fermi = new Set(), visti = new Set();
   const TUTTI = { scendi: false, pieno: false, officina: false, lavaggio: false, sali: false };
-  const DI_QUI = { mare: 'ondina', monti: 'fiocco' }[X.LUOGO];   // (nelle cartoline: al posto di Pippo il personaggio di quell'aeroporto)
+  const DI_QUI = { mare: 'ondina', monti: 'fiocco', citta: 'saetta' }[X.LUOGO];   // (nelle cartoline: al posto di Pippo il personaggio di quell'aeroporto)
   function attore(nome, tipo, trav, dove, { b = {}, pass = 10, paz = 0.95, tieni = true, ...altro } = {}) {
     if (DI_QUI && tipo === 'pippo') tipo = DI_QUI;
     const a = A[nome] = new Aereo(TIPI[tipo], { tipo, trav, b: { ...TUTTI, ...b }, pass, paz, coda: [], dove, ...altro }); a.pazFilm = paz; G.aerei.push(a);
@@ -205,9 +206,9 @@ export function creaVolo(X) {
     { d: 12.5, cam: t => { const g = 0.5 - t * 0.075, l = KV * (0.72 + 0.62 * liscio(t / 10.5)); return { p: V(Math.sin(g) * 36 * l - 3 - (KV > 1 ? 11 * liscio(t / 10) : 0), 20 * l, 8 + Math.cos(g) * 32 * l), m: V(mescola(0, KV > 1 ? -15 : -2.5, liscio(t / 10)), 0, 5.5) }; },
       testi: [[1, 'All’inizio è piccolino: <b>una pista e un gate</b>.', 'At first it is tiny: <b>one runway and one gate</b>.', 'moneta'], [4.2, 'Con i TinEuro, al <b>negozio</b>, compri piste, gate, pompe, officine…', 'With your TinEuro, at the <b>shop</b>, you buy runways, gates, pumps, workshops…', 'moneta'], [8.8, '…e perfino la fontana e la <b>gelateria</b>!', '…and even a fountain and an <b>ice-cream kiosk</b>!', 'moneta']],
       prima: nuvola, fatti: [[0.02, () => { IMPR.pulisci(); sgombra(); cresci(0, 1, null); rimbalzo = 0; }], [3.6, () => cresci({ pista: 1 }, 1)], [4.6, () => cresci({ pista: 1, gate: 1, pompa: 1 }, 1)], [5.6, () => cresci(1, 1)], [6.6, () => cresci(1, 2)], [7.6, () => cresci(2, 2)], [8.6, () => cresci(2, 3)], [9.6, () => { cresci(2, 3, true); SUONI.suona('cassa', { vol: 0.5 }); }]] },
-    { d: 11, cam: () => ({ p: V(-12, 24, 44), m: V(0, 0, 6) }), prima: nuvola,
-      testi: [[0.5, 'E con tanti TinEuro si vola lontano: all’<b>Isola</b>, con Ondina l’idrovolante…', 'And with lots of TinEuro you fly far away: to the <b>Island</b>, with Ondina the seaplane…', 'isola'], [5.9, '…e in <b>Montagna</b>, con Fiocco e i suoi sci. Brrr!', '…and to the <b>Mountains</b>, with Fiocco and his skis. Brrr!', 'montagna']],
-      fatti: [[0, () => cartolina('isola')], [4.85, nuvola], [5.45, () => cartolina('montagna')], [0.6, () => SUONI.suona('gabbiani', { vol: 0.4 })], [6, () => SUONI.suona('vento', { vol: 0.35, lungo: true })], [10.35, nuvola]] },
+    { d: 16.4, cam: () => ({ p: V(-12, 24, 44), m: V(0, 0, 6) }), prima: nuvola,
+      testi: [[0.5, 'E con tanti TinEuro si vola lontano: all’<b>Isola</b>, con Ondina l’idrovolante…', 'And with lots of TinEuro you fly far away: to the <b>Island</b>, with Ondina the seaplane…', 'isola'], [5.9, '…in <b>Montagna</b>, con Fiocco e i suoi sci. Brrr!', '…to the <b>Mountains</b>, with Fiocco and his skis. Brrr!', 'montagna'], [11.3, '…e in <b>Città</b>, fra i grattacieli, con Saetta che ha sempre fretta!', '…and to the <b>City</b>, among the skyscrapers, with Saetta who is always in a hurry!', 'citta']],
+      fatti: [[0, () => cartolina('isola')], [4.85, nuvola], [5.45, () => cartolina('montagna')], [0.6, () => SUONI.suona('gabbiani', { vol: 0.4 })], [6, () => SUONI.suona('vento', { vol: 0.35, lungo: true })], [10.3, nuvola], [10.9, () => cartolina('citta')], [11.4, () => SUONI.suona('decollo', { vol: 0.3 })], [15.75, nuvola]] },
     { d: 7, cam: t => { const g = 0.5 - t * 0.05; return { p: V(Math.sin(g) * 34 * KV, 13 * KV, 8 + Math.cos(g) * 32 * KV), m: V(-1, 3, 3) }; },
       testi: [[0.6, 'Il mio giro finisce qui. <b>Adesso tocca a te!</b>', 'My tour ends here. <b>Now it is your turn!</b>'], [4, 'Ci vediamo in cielo!', 'See you up in the sky!']],
       fatti: [[0, () => { cartolina(null); saluto(); eLoc.set(8, 6, -9); eMeta.set(-2.7, 0.9, -11.5); mettiUmore(eu.faccia, ev, 'felice'); }], [0.8, () => SUONI.suona('applauso', { vol: 0.4 })], [1.4, () => A.a.parla('evviva', { subito: true })], [2.3, () => A.b.parla('allegra-2', { subito: true })]] }
@@ -215,6 +216,7 @@ export function creaVolo(X) {
   const FINTO = { nodo: null, m: { position: V(0, 0, 999) } };
   const ICO = { ...ICONE, ...ICONE_IMP, moneta: MONETA, isola: '<svg viewBox="0 0 24 24"><path d="M2 18q3-2 5 0t5 0 5 0 5 0v4H2z" fill="#5fbcd8"/><path d="M5 18q7-5 14 0z" fill="#efd9a0"/><path d="M12 16q1-6 0-9" stroke="#a8784f" stroke-width="1.800" fill="none"/><path d="M12 7q-5-3-7 1 4-1 7-1zm0 0q5-3 7 1-4-1-7-1zm0 0q-3-5-6-4 4 1 6 4zm0 0q3-5 6-4-4 1-6 4z" fill="#4fae62"/></svg>',
     montagna: '<svg viewBox="0 0 24 24"><path d="M1.500 21 9 6l4.500 8L16 10l6.500 11z" fill="#8fa6b8"/><path d="M9 6l3.200 5.700-2 1.300-1.600-1.500-2.200 1.200zM16 10l2.700 4.600-1.700.9-1.300-1.200-1.300.4z" fill="#fff"/></svg>',
+    citta: '<svg viewBox="0 0 24 24"><rect x="1.500" y="10.500" width="6" height="11" rx=".6" fill="#eab9a0"/><rect x="8" y="3" width="7" height="18.500" rx=".6" fill="#7fa9cc"/><rect x="15.600" y="8" width="6.900" height="13.500" rx=".6" fill="#f2c94c"/><path d="M9.500 6h4M9.500 9h4M9.500 12h4M9.500 15h4M9.500 18h4" stroke="#e9f4fa" stroke-width="1.300"/><path d="M3 13.500h1.200M5 13.500h1.200M3 16.500h1.200M5 16.500h1.200M17.200 11h1.400M19.600 11h1.400M17.200 14h1.400M19.600 14h1.400M17.200 17h1.400M19.600 17h1.400" stroke="#5f7f95" stroke-width="1.500"/></svg>',
     pazienza: '<svg viewBox="0 0 24 24"><rect x="1.500" y="8" width="21" height="8" rx="2.500" fill="#34322f"/><rect x="3.200" y="9.800" width="6" height="4.400" rx="1" fill="#e5484d"/><rect x="9.200" y="9.800" width="5" height="4.400" fill="#f2c22e"/><rect x="14.200" y="9.800" width="6.600" height="4.400" rx="1" fill="#43b96a"/></svg>' };
   function cartolina(c) { $('v-cartolina').classList.toggle('si', !!c); for (const i of D.querySelectorAll('#v-cartolina img')) i.classList.toggle('si', i.dataset.c === c); }
   function saluto() {   // il finale: tutti contenti, e tre in cielo

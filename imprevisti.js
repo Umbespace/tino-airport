@@ -2,7 +2,7 @@
    Uno per giornata (due dalla giornata 7), annunciati qualche secondo prima da un campanello e da un'icona in alto a sinistra. Il primo
    incontro con ognuno ferma il gioco e lo spiega con una scheda.
    Quelli che si risolvono con un tocco (segnalino bianco col bordo arancione): la pista ghiacciata (spazzaneve), i gabbiani in
-   pista, la nebbia in pista (il ventilatore; nel codice «bruma»), la pompa a secco (cisterna). Se non li tocchi si risolvono da soli, ma ci mettono molto di più. Coi riscaldatori comprati nel
+   pista, in Città i palloncini scappati dal luna park, la nebbia in pista (il ventilatore; nel codice «bruma»), la pompa a secco (cisterna). Se non li tocchi si risolvono da soli, ma ci mettono molto di più. Coi riscaldatori comprati nel
    negozio (X.caldo: 1 accanto alla pista, 2 sotto l'asfalto) il ghiaccio si scioglie da solo in pochi secondi.
    Quelli che passano da soli: il temporale e, in Montagna, la bufera di neve (non si decolla), il vento (non si atterra), la nebbia (gli aerei in cielo si
    ritrovano dalla voce: si tocca la nota ♪). E l'ospite speciale, con la coccarda: se lo servi in fretta vale il triplo.
@@ -15,6 +15,7 @@ export const ICONE_IMP = {
   ghiaccio: S('<g stroke="#4aa8d8" stroke-width="2" stroke-linecap="round" fill="none">' + [0, 60, 120].map(r => `<path transform="rotate(${r} 12 12)" d="M12 2.800v18.400M9.300 5l2.700 2.500L14.700 5M9.300 19l2.700-2.500 2.700 2.500"/>`).join('') + '</g>'),
   spazzaneve: S('<path d="M9 6h6.500l2 5.500H21V17H8z" fill="#ee8a2e"/><path d="M10.500 7.500h4l1.300 3.800h-5.300z" fill="#cfe8f2"/><path d="M6.800 7.500C3.800 10 3 14 3 18.500h4.500z" fill="#2b2a28"/><circle cx="11" cy="18" r="2.300" fill="#2b2a28"/><circle cx="18" cy="18" r="2.300" fill="#2b2a28"/>'),
   gabbiani: S('<path d="M1.500 8C5 5.500 9 7 11 11.500c.6 1.400 1.500 1.400 2 0C15 7 19 5.500 22.500 8c-3 .8-4.600 2.600-5.300 5.200-.7 2.800-2.700 4.800-5.200 4.800s-4.500-2-5.200-4.800C6.100 10.600 4.500 8.800 1.500 8z" fill="#dfe7ee" stroke="#33424f" stroke-width="1.700" stroke-linejoin="round"/><circle cx="12" cy="13.300" r="3.300" fill="#fff" stroke="#33424f" stroke-width="1.300"/><circle cx="10.800" cy="12.800" r=".75" fill="#2b2a28"/><circle cx="13.200" cy="12.800" r=".75" fill="#2b2a28"/><path d="M11 14.200h2l-1 3z" fill="#f28a1e"/>'),
+  palloncini: S('<path d="M7 11.500q1 5 4.700 10.500M12 9.500v12.500M17 11.500q-1 5-4.700 10.500" stroke="#55606b" stroke-width="1.100" fill="none"/><ellipse cx="6.300" cy="7.800" rx="4.300" ry="5" fill="#4f9fd0"/><ellipse cx="17.700" cy="7.800" rx="4.300" ry="5" fill="#f2b632"/><ellipse cx="12" cy="6.300" rx="4.700" ry="5.500" fill="#e4574d"/><path d="M10.200 3.400q-1.300.9-1.500 2.600" stroke="#fff" stroke-width="1.300" fill="none" stroke-linecap="round"/>'),
   pompa: S('<path d="M4 20.500V6a2.500 2.500 0 0 1 2.500-2.500h5A2.500 2.500 0 0 1 14 6v14.500z" fill="#e0483c"/><rect x="6" y="6" width="6" height="4" rx="1" fill="#fff"/><path d="M14 11h2.500V17a1.700 1.700 0 0 0 3.400 0V9L17.500 6.500" stroke="#2b2a28" stroke-width="1.700" fill="none" stroke-linecap="round"/><path d="M2.500 3l19 18" stroke="#2b2a28" stroke-width="2.400" stroke-linecap="round"/>'),
   cisterna: S('<rect x="1.800" y="7" width="12.700" height="8.500" rx="4.200" fill="#e0483c"/><rect x="5" y="7" width="2.200" height="8.500" fill="#fff"/><path d="M15.500 9h3.600l3 4v3.800h-6.600z" fill="#f3efe7" stroke="#2b2a28" stroke-width="1"/><path d="M1.500 16.300h21" stroke="#2b2a28" stroke-width="1.800"/><circle cx="6" cy="18.300" r="2.300" fill="#2b2a28"/><circle cx="18" cy="18.300" r="2.300" fill="#2b2a28"/>'),
   ospite: S('<path d="M8 13l-2.500 8.500 4-1.600L12 22l2.500-2.100 4 1.600L16 13z" fill="#d0453b"/>' + `<g fill="#f2b632">${[0, 45, 90, 135, 180, 225, 270, 315].map(r => `<circle cx="12" cy="4.200" r="2.500" transform="rotate(${r} 12 9.500)"/>`).join('')}</g><circle cx="12" cy="9.500" r="4.600" fill="#fff6da"/><path d="M12 6.300l1 2.100 2.300.3-1.700 1.600.4 2.300-2-1.100-2 1.100.4-2.300-1.700-1.600 2.300-.3z" fill="#d0453b"/>`),
@@ -34,10 +35,10 @@ export function creaImprevisti(X) {
   // da quale giornata può capitare ognuno, in ogni aeroporto
   const SBLOCCO = luogo.imprevisti;
   const AVVISO = 3.5;   // secondi fra il campanello e l'imprevisto
-  const DURA = { ghiaccio: 28, gabbiani: 22, pompa: 28, bruma: 26, temporale: 14, bufera: 14, nebbia: 18, vento: 12 };
+  const DURA = { ghiaccio: 28, gabbiani: 22, palloncini: 22, pompa: 28, bruma: 26, temporale: 14, bufera: 14, nebbia: 18, vento: 12 };
   const CALDO = [null, { attesa: 2.2, dura: 5 }, { attesa: 0.7, dura: 2.2 }];   // i riscaldatori: dopo quanto partono, quanto ci mettono
   const FERMA_DECOLLI = { temporale: 1, bufera: 1 };
-  const POSTO = { ghiaccio: 1, gabbiani: 1, pompa: 1, bruma: 1 };   // quelli che bloccano un posto
+  const POSTO = { ghiaccio: 1, gabbiani: 1, palloncini: 1, pompa: 1, bruma: 1 };   // quelli che bloccano un posto
   const BLOCCO = { finto: true, nodo: null, stato: '' };
   const I = { piano: [], ora: null, quiete: 0, contati: [] };
   const CHI = 'aeroportino.imprevisti';
@@ -55,6 +56,10 @@ export function creaImprevisti(X) {
       ora: d => tr('Gabbiani sulla pista: toccali e volano via!', 'Seagulls on the runway: tap them and they fly away!'), detto: d => tr('Ci sono i gabbiani: toccali e volano via', 'There are seagulls: tap them to scare them off'),
       rimedio: () => tr('Via, via! La pista si libera…', 'Shoo! The runway is clearing…'), fine: () => tr('I gabbiani sono volati via', 'The seagulls have flown away'),
       cosa: [tr('Uno stormo di gabbiani si è seduto sulla pista: finché stanno lì, non si atterra e non si decolla.', 'A flock of seagulls is sitting on the runway: while they are there, nobody can land or take off.'), tr('<b>Toccali</b>, o tocca il segnalino bianco col bordo arancione: volano via subito.', '<b>Tap them</b>, or the white marker with the orange edge: they fly away at once.')] },
+    palloncini: { titolo: tr('Palloncini in pista!', 'Balloons on the runway!'), avviso: tr('Dal luna park sono scappati i palloncini…', 'Some balloons have escaped from the funfair…'),
+      ora: () => tr('Palloncini sulla pista: toccali e scoppiano!', 'Balloons on the runway: tap them and they pop!'), detto: () => tr('Ci sono i palloncini: toccali e scoppiano', 'There are balloons: tap them to pop them'),
+      rimedio: () => tr('Pum! Pum! La pista si libera…', 'Pop! Pop! The runway is clearing…'), fine: () => tr('Palloncini scoppiati: la pista è libera', 'Balloons popped: the runway is clear'),
+      cosa: [tr('Al luna park è scappato un mazzo di palloncini, e il vento li ha portati sulla pista: finché stanno lì, non si atterra e non si decolla.', 'A bunch of balloons has escaped from the funfair, and the breeze has carried them over the runway: while they are there, nobody can land or take off.'), tr('<b>Toccali</b>, o tocca il segnalino bianco col bordo arancione: scoppiano uno dopo l’altro.', '<b>Tap them</b>, or the white marker with the orange edge: they pop one after the other.')] },
     bruma: { titolo: tr('Nebbia in pista!', 'Fog on the runway!'), avviso: tr('Senti il corno? Una pista si copre di nebbia…', 'Hear the horn? Fog is settling on a runway…'),
       ora: d => maiuscola(nome(d)) + tr(' è nella nebbia: tocca il ventilatore!', ' is covered in fog: tap the big fan!'), detto: d => maiuscola(nome(d)) + tr(' è nella nebbia: tocca il ventilatore', ' is covered in fog: tap the big fan'),
       rimedio: () => tr('Arriva il ventilatore gigante…', 'Here comes the giant fan…'), fine: d => maiuscola(nome(d)) + tr(' si vede di nuovo', ' is clear again'),
@@ -231,6 +236,34 @@ export function creaImprevisti(X) {
       }, resta: 2.4 };
   }
 
+  /* ---- in Città: i palloncini scappati dal luna park ---- */
+  let CORIANDOLI = null;
+  function creaPalloncini(P) {
+    const xa = P.x0 + (P.x1 - P.x0) * 0.18, xb = P.x0 + (P.x1 - P.x0) * 0.72, r = semeCasuale(29), N = 13, TINTE = ['#e4574d', '#f2b632', '#4f9fd0', '#59b98d', '#ee7fb0', '#9b7fd0'];
+    if (!CORIANDOLI) CORIANDOLI = TINTE.map(c => new THREE.MeshBasicMaterial({ color: c }));
+    const L = Array.from({ length: N }, (_, i) => { const g = new THREE.Group(), k = i % TINTE.length, q = 0.5 + r() * 0.12; gruppo.add(g);
+      mesh(new THREE.SphereGeometry(q, 18, 14), TINTE[k], { padre: g }).scale.y = 1.2; mesh(new THREE.ConeGeometry(0.1, 0.14, 8), TINTE[k], { padre: g, y: -q * 1.24, ombra: false });
+      const l = mesh(new THREE.SphereGeometry(0.12, 10, 8), '#ffffff', { padre: g, x: -q * 0.4, y: q * 0.62, z: q * 0.66, ombra: false }); l.scale.set(0.7, 1.1, 0.4); l.rotation.z = -0.5;
+      mesh(new THREE.BoxGeometry(0.025, 0.95, 0.025), '#7b756c', { padre: g, y: -q * 1.24 - 0.5, ombra: false });
+      return { g, k, x: xa + (xb - xa) * (i + 0.2 + r() * 0.6) / N, z: P.z + (r() - 0.5) * 1.8, y: 1.75 + r() * 0.7, f: r() * 6, giu: r() * 0.7, su: 0, via: false }; });
+    const ordine = [...L].sort((a, b) => a.x - b.x); ordine.forEach((u, i) => { u.su = 0.05 + i * 0.085; });
+    let t = 0, tv = -1;
+    return { fatto: false, resta: 0.4,
+      rimedio() { tv = 0; },
+      aggiorna(dt) {
+        t += dt; if (tv >= 0) tv += dt;
+        for (const u of L) {
+          if (u.via) continue;
+          const f = clamp((t - u.giu) / 1.9, 0, 1), e = 1 - (1 - f) * (1 - f) * (1 - f), lontano = 1 - e;   // arrivano ballando dal parco, a sud
+          u.g.visible = f > 0; u.g.position.set(u.x + Math.sin(t * 0.7 + u.f) * 0.3 + lontano * 5 * Math.sin(u.f), u.y + Math.sin(t * 1.5 + u.f) * 0.2 + lontano * 4, u.z + Math.sin(t * 0.9 + u.f * 2) * 0.15 + lontano * 12);
+          u.g.rotation.z = Math.sin(t * 1.2 + u.f) * 0.14; u.g.rotation.x = Math.cos(t * 1.0 + u.f) * 0.1; u.g.scale.setScalar(tv >= 0 ? 1 + 0.28 * clamp(1 - (u.su - tv) / 0.12, 0, 1) : 1);
+          if (tv > u.su) { u.via = true; u.g.visible = false; SUONI.suona('scoppio', { vol: 0.55, rate: 0.85 + casoV() * 0.5 });
+            for (let i = 0; i < 6; i++) { const a = i * 1.05 + casoV(); goccia(CORIANDOLI[(u.k + i % 2) % 6], u.g.position.clone(), V(Math.cos(a) * (2 + casoV() * 1.5), 1.2 + casoV() * 2.2, Math.sin(a) * (2 + casoV() * 1.5)), 0.7, 0.14, 0.05, 6); } }
+        }
+        if (tv > 0.05 + N * 0.085 + 0.12) this.fatto = true;
+      } };
+  }
+
   /* ---- la nebbia in pista e il ventilatore gigante ---- */
   let SFUMATA = null;
   function sfumata() {   // una macchia bianca che sfuma ai bordi
@@ -384,7 +417,7 @@ export function creaImprevisti(X) {
   }
   function blocca(o, dove) {
     o.dove = dove; OCC[dove] = BLOCCO; svuota();
-    vista = o.tipo === 'ghiaccio' ? creaGhiaccio(RUNWAY[dove]) : o.tipo === 'gabbiani' ? creaGabbiani(RUNWAY[dove]) : o.tipo === 'bruma' ? creaBruma(RUNWAY[dove]) : creaSecco(STAZ[dove]);
+    vista = o.tipo === 'ghiaccio' ? creaGhiaccio(RUNWAY[dove]) : o.tipo === 'gabbiani' ? creaGabbiani(RUNWAY[dove]) : o.tipo === 'palloncini' ? creaPalloncini(RUNWAY[dove]) : o.tipo === 'bruma' ? creaBruma(RUNWAY[dove]) : creaSecco(STAZ[dove]);
   }
   function svuota() { vista = null; for (const id of PISTE) scaldaPista(id, 0); gruppo.traverse(o => { if (o.geometry) o.geometry.dispose(); }); gruppo.clear(); }
   function rimedio() { const o = I.ora; o.fase = 'rimedio'; o.t = 0; vista.rimedio(); dire(T[o.tipo].rimedio(), 3); }

@@ -31,9 +31,9 @@ const VETRINA = Q.has('vetrina');                 // la vetrina dei travestiment
 // per provare: ?lang=en). Le scritte stanno a coppie: tr('italiano', 'english')
 const EN = document.documentElement.lang === 'en';
 const tr = (it, en) => EN ? en : it;
-// (27/12 sera) DOVE SI GIOCA: 'campagna' (il primo aeroporto), 'mare' (l'Isola) o 'monti' (la Montagna, dal 27/12 notte): gli altri due
+// (27/12 sera) DOVE SI GIOCA: 'campagna' (il primo aeroporto), 'mare' (l'Isola), 'monti' (la Montagna) o 'citta' (la Città, dal 27/12 pomeriggio): gli altri
 // si comprano nel negozio, uno dopo l'altro. Ogni aeroporto ha la sua giornata, la sua partita salvata e i suoi edifici; le monete e i
-// travestimenti sono in comune. Si cambia posto salvando e ricaricando la pagina (cambiaLuogo). Nella prova: ?luogo=mare o ?luogo=monti
+// travestimenti sono in comune. Si cambia posto salvando e ricaricando la pagina (cambiaLuogo). Nella prova: ?luogo=mare, ?luogo=monti o ?luogo=citta
 // Per aggiungerne un altro: una voce qui (in ORDINE_LUOGHI l'ordine in cui si comprano), i colori, le GIORNATE, il paesaggio e l'icona.
 // caro: quanto costano gli acquisti rispetto alla Campagna · pazienza: quella di tutti gli aerei · chi: il personaggio nuovo
 const LUOGHI = {
@@ -47,15 +47,20 @@ const LUOGHI = {
   monti: { nome: tr('Montagna', 'Mountains'), in: tr('in Montagna', 'to the Mountains'), prezzo: 6000, caro: 2, pazienza: 0.9, chi: 'fiocco', imprevisti: { ghiaccio: 1, bufera: 2, ospite: 3, nebbia: 4, pompa: 5, vento: 6, bruma: 7 }, tipico: 'ghiaccio',
     la: tr('la Montagna', 'the Mountains'), uno: tr('la Montagna, il tuo terzo aeroporto', 'the Mountains, your third airport'), tua: tr('La Montagna è tua!', 'The Mountains are yours!'),
     breve: tr('il tuo terzo aeroporto, in mezzo alla neve', 'your third airport, up in the snow'), detto: tr('neve, abeti e baite: piste che gelano e bufere', 'snow, fir trees and chalets: icy runways and blizzards'),
-    lungo: tr("un terzo aeroporto in mezzo alla neve, il più difficile: piste che gelano, bufere e un personaggio nuovo, Fiocco, l'aereo con gli sci", 'a third airport up in the snow, the hardest: icy runways, blizzards and a new character, Fiocco, the plane on skis'),
-    benvenuto: tr("<b>Benvenuto in Montagna!</b> Il tuo terzo aeroporto, in mezzo alla neve: si riparte da una pista e un gate, col lavaggio già pronto. Qui le piste <b>gelano</b> spesso: tocca lo spazzaneve, e appena puoi compra i <b>riscaldatori</b>.", '<b>Welcome to the Mountains!</b> Your third airport, up in the snow: you start again from one runway and one gate, with the wash ready. Runways often <b>freeze</b> here: tap the snowplough, and buy the <b>heaters</b> as soon as you can.') }
+    lungo: tr("un terzo aeroporto in mezzo alla neve, ancora più difficile: piste che gelano, bufere e un personaggio nuovo, Fiocco, l'aereo con gli sci", 'a third airport up in the snow, harder still: icy runways, blizzards and a new character, Fiocco, the plane on skis'),
+    benvenuto: tr("<b>Benvenuto in Montagna!</b> Il tuo terzo aeroporto, in mezzo alla neve: si riparte da una pista e un gate, col lavaggio già pronto. Qui le piste <b>gelano</b> spesso: tocca lo spazzaneve, e appena puoi compra i <b>riscaldatori</b>.", '<b>Welcome to the Mountains!</b> Your third airport, up in the snow: you start again from one runway and one gate, with the wash ready. Runways often <b>freeze</b> here: tap the snowplough, and buy the <b>heaters</b> as soon as you can.') },
+  citta: { nome: tr('Città', 'City'), in: tr('in Città', 'to the City'), prezzo: 10000, caro: 2.5, pazienza: 0.88, chi: 'saetta', imprevisti: { palloncini: 1, ospite: 2, pompa: 3, temporale: 4, bruma: 5, vento: 6, nebbia: 7 }, tipico: 'palloncini',
+    la: tr('la Città', 'the City'), uno: tr('la Città, il tuo quarto aeroporto', 'the City, your fourth airport'), tua: tr('La Città è tua!', 'The City is yours!'),
+    breve: tr('il tuo quarto aeroporto, fra i grattacieli', 'your fourth airport, among the skyscrapers'), detto: tr('grattacieli, tram e luna park: tanti aerei, tutti di fretta', 'skyscrapers, trams and a funfair: lots of planes, all in a hurry'),
+    lungo: tr('un quarto aeroporto fra i grattacieli, il più affollato: palloncini scappati dal luna park e un personaggio nuovo, Saetta, il jet che ha sempre fretta ma lascia la mancia', 'a fourth airport among the skyscrapers, the busiest: balloons on the loose from the funfair and a new character, Saetta, the jet who is always in a hurry but leaves a tip'),
+    benvenuto: tr('<b>Benvenuto in Città!</b> Il tuo quarto aeroporto, fra i grattacieli: si riparte da una pista e un gate, col lavaggio già pronto. Qui hanno tutti fretta, e ogni tanto dal luna park scappano i <b>palloncini</b>: se finiscono sulla pista, toccali.', '<b>Welcome to the City!</b> Your fourth airport, among the skyscrapers: you start again from one runway and one gate, with the wash ready. Everybody is in a hurry here, and now and then some <b>balloons</b> escape from the funfair: if they end up on the runway, tap them.') }
 };
-const ORDINE_LUOGHI = ['campagna', 'mare', 'monti'];
+const ORDINE_LUOGHI = ['campagna', 'mare', 'monti', 'citta'];
 const LUOGO = (() => {
   if (TEST || VETRINA) return LUOGHI[Q.get('luogo')] ? Q.get('luogo') : 'campagna';
   try { const l = localStorage.getItem('aeroportino.luogo'); return LUOGHI[l] && (JSON.parse(localStorage.getItem('aeroportino.negozio')) || {})[l + 'Mio'] ? l : 'campagna'; } catch (e) { return 'campagna'; }
 })();
-const MARE = LUOGO === 'mare', MONTI = LUOGO === 'monti', PRIMO = LUOGO === 'campagna', QUI = LUOGHI[LUOGO];
+const MARE = LUOGO === 'mare', MONTI = LUOGO === 'monti', CITTA = LUOGO === 'citta', PRIMO = LUOGO === 'campagna', QUI = LUOGHI[LUOGO];
 const CHIAVE = PRIMO ? 'aeroportino.' : `aeroportino.${LUOGO}.`;   // le memorie di questo aeroporto
 
 /* ---------------- colori ---------------- */
@@ -79,8 +84,10 @@ const C = {
 if (MARE) Object.assign(C, { erba: '#cfe6a8', erba2: '#c1dc98', terminal: '#ffffff', tetto: '#ee9a76', recinto: '#f4f1e8', vialetto: '#efe2bf' });
 // la Montagna: prato gelato con le chiazze di neve, il terminal di legno coi tetti bianchi, lo steccato
 if (MONTI) Object.assign(C, { erba: '#cfe0c0', erba2: '#eef5f8', terminal: '#dcae80', tetto: '#fbfdff', recinto: '#a98262', vialetto: '#e3ddd2', nuvola: '#f4f8fb' });
-C.ondina = '#35b9a6'; C.fiocco = '#e4574d';
-const FUORI = MARE ? '#5fbcd8' : MONTI ? '#f6fafd' : C.erba;   // quello che c'è tutt'attorno: il mare, la neve, i campi
+// la Città: il prato curato, il terminal di vetro e cemento chiaro, la cancellata
+if (CITTA) Object.assign(C, { erba: '#c9e2ad', erba2: '#bbd89b', terminal: '#f3f5f7', tetto: '#8fb3cc', recinto: '#8e9aa5', vialetto: '#e6e2d8' });
+C.ondina = '#35b9a6'; C.fiocco = '#e4574d'; C.saetta = '#86c440';
+const FUORI = MARE ? '#5fbcd8' : MONTI ? '#f6fafd' : CITTA ? '#dedbd2' : C.erba;   // quello che c'è tutt'attorno: il mare, la neve, i marciapiedi, i campi
 // (27/12 sera: «evidenzia meglio i gates, la pulizia, le aree di sosta») ogni tipo di posto ha il suo colore: la zona a terra, l'insegna,
 // l'icona nel fumetto. Così si vede a colpo d'occhio dove deve andare l'aereo
 const ZONE = { gate: '#eda91c', officina: '#7a5cc4', lavaggio: '#18a9d6', pompa: '#e0483c', sosta: '#3b6fd4' };
@@ -108,7 +115,7 @@ const SBIECO = 0.05, ELEV = [0.56, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8];   // (27/1
 const DIR_CAM = V(VETRINA ? 0.22 : SBIECO, 1, 1).normalize();   // di sbieco dall'alto, come guardare un plastico
 const VERSO_DI_NOI = Math.atan2(DIR_CAM.x, DIR_CAM.z);   // la direzione in cui un aereo ci guarda in faccia
 
-const emisfero = new THREE.HemisphereLight(0xffffff, MONTI ? 0xb4c3d2 : 0x9fbf86, 1.25); scena.add(emisfero);
+const emisfero = new THREE.HemisphereLight(0xffffff, MONTI ? 0xb4c3d2 : CITTA ? 0xb3b8b4 : 0x9fbf86, 1.25); scena.add(emisfero);
 const sole = new THREE.DirectionalLight(MONTI ? 0xf6f8ff : 0xfff3df, 2.0);
 sole.position.set(-14, 30, 16); sole.target.position.set(0, 0, -3);
 sole.castShadow = true; sole.shadow.mapSize.set(2048, 2048);
@@ -151,8 +158,9 @@ const GIORNATE = [null,
   { piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 1, tipi: ['pippo', 'lilla', 'bruno', 'gigia'], aerei: 11, insieme: 5, ogni: 14 },
 ];
 // l'Isola è per chi ha già imparato: il lavaggio dal primo giorno, più aerei e più fitti, meno pazienza (PAZIENTI)
-// la Montagna è la più difficile: ancora un aereo in più, ancora meno pazienza, e le piste che gelano
+// la Montagna è più difficile: ancora un aereo in più, ancora meno pazienza, e le piste che gelano; la Città è la più affollata
 if (!PRIMO) GIORNATE.splice(1, GIORNATE.length - 1, ...(MARE ? [[8, 3, 18, 'pippo lilla ondina'], [9, 3, 17, 'pippo lilla ondina bruno'], [10, 4, 16.5], [11, 4, 15.5], [12, 5, 14.5], [13, 5, 13.5], [14, 6, 12.5]]
+  : CITTA ? [[9, 3, 20, 'pippo lilla saetta'], [10, 3, 18.5, 'pippo saetta bruno lilla'], [11, 4, 16.5], [13, 4, 15], [14, 5, 13.5], [15, 5, 12.5], [16, 6, 11.5]]
   : [[8, 3, 21, 'pippo pippo fiocco'], [9, 3, 19.5, 'pippo bruno fiocco lilla'], [10, 4, 17], [12, 4, 15.5], [13, 5, 14], [14, 5, 13], [15, 6, 12]])
   .map(([aerei, insieme, ogni, tipi]) => ({ piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 1, tipi: (tipi || `pippo lilla ${QUI.chi} bruno gigia`).split(' '), aerei, insieme, ogni })));
 const PAZIENTI = QUI.pazienza;
@@ -167,13 +175,13 @@ const NEGOZIO = 'aeroportino.negozio';
 // (27/12, a tarda sera) prima le piste arrivavano da sole: chi le aveva già se le ritrova come comprate, e non sparisce niente
 function pisteDiPrima() {
   let d = 1; try { d = Math.max(Number(localStorage.getItem(CHIAVE + 'giornata')) || 1, (JSON.parse(localStorage.getItem(CHIAVE + 'partita')) || {}).giorno || 1); } catch (e) { }
-  return MARE ? (d >= 5 ? 2 : 1) : MONTI ? 0 : d >= 6 ? 2 : d >= 3 ? 1 : 0;
+  return MARE ? (d >= 5 ? 2 : 1) : MONTI || CITTA ? 0 : d >= 6 ? 2 : d >= 3 ? 1 : 0;
 }
 const NEG = (() => {
   const base = { miei: {}, altri: {}, monete: 0, livelli: { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0, riscaldo: 0 }, extra: { pista: 0, gate: 0, pompa: 0, officina: 0, lavaggio: 0, sosta: 0 }, belli: {}, trav: [] };
   // (27/12 sera) monete e travestimenti sono di tutti gli aeroporti; livelli, extra e belli di quello dove si gioca; quelli degli altri
   // restano in «altri» e si riscrivono uguali (salvaNegozio). In memoria la Campagna sta dov'è sempre stata, l'Isola in «mare» e la
-  // Montagna in «monti»; miei: gli aeroporti comprati (in memoria mareMio, montiMio)
+  // Montagna in «monti»; miei: gli aeroporti comprati (in memoria mareMio, montiMio, cittaMio)
   try {
     const n = !TEST && JSON.parse(localStorage.getItem(NEGOZIO));
     if (n && n.livelli) {
@@ -238,7 +246,7 @@ const BELLI = [
   { k: 'fontana', prezzo: 300, nome: tr('Fontana', 'Fountain'), cosa: tr("una fontana con gli zampilli d'acqua", 'a fountain with jets of water'), uno: tr('la fontana', 'a fountain'), fatto: tr('Già comprata', 'Bought') },
   { k: 'lucine', prezzo: 350, plur: true, nome: tr('Lucine', 'Fairy lights'), cosa: tr('lucine colorate sul terminal e sulla torre, che si accendono a turno', 'coloured lights on the terminal and the tower, lighting up in turn'), uno: tr('le lucine', 'the fairy lights'), fatto: tr('Già comprate', 'Bought') },
 ];
-// all'Isola tutto costa una volta e mezza, in Montagna il doppio (i travestimenti no: valgono dappertutto)
+// all'Isola tutto costa una volta e mezza, in Montagna il doppio, in Città due volte e mezza (i travestimenti no: valgono dappertutto)
 if (!PRIMO) { const caro = p => Math.round(p * QUI.caro / 10) * 10; for (const m of MERCE) { if (m.piu) m.piu = m.piu.map(caro); m.prezzi = m.prezzi.map(caro); } for (const b of BELLI) b.prezzo = caro(b.prezzo); }
 const TRAV_NUOVI = TRAVESTIMENTI.filter(t => t.prezzo);
 let TRAV_NUOVO = null;   // il travestimento appena comprato: lo porta il prossimo aereo che arriva
@@ -664,6 +672,164 @@ function aggiornaMonti(dt) {
   ALPI.camini.forEach(([x, y, z], i) => { for (let k = 0; k < 3; k++) { const u = (t * 0.22 + k / 3 + i * 0.37) % 1, q = (0.1 + 0.26 * u) * Math.min(1, (1 - u) * 3, u * 8); oM.position.set(x + u * u * 1.1, y + u * 1.9, z); oM.rotation.set(0, 0, 0); oM.scale.setScalar(Math.max(0.001, q)); oM.updateMatrix(); ALPI.fumo.setMatrixAt(i * 3 + k, oM.matrix); } });
   ALPI.fumo.instanceMatrix.needsUpdate = true;
 }
+/* ---------------- la Città: il paesaggio del quarto aeroporto (27/12 pomeriggio) ----------------
+   Attorno al prato dell'aeroporto le strade coi palazzi: bassi vicino, i grattacieli in fondo a nord (così non coprono niente e gli aerei
+   non ci passano in mezzo); la metropolitana sul viadotto, il viale col tram, a sud il parco col laghetto e la ruota panoramica, ai lati
+   il campo da calcio e la piscina. In fila con le piste solo cose basse: lì si decolla e si atterra. */
+const CITTA3D = { ruota: null, cabine: [], treno: null, tram: null, gru: null, auto: [], corpi: null, tetti: null, gente: [], busti: null, teste: null, palla: null, giocatori: [], mazzo: null, t: 0 };
+function paesaggioCitta({ X0, X1, zS, t0, t1, piste }) {
+  const r = semeCasuale(57), Q = [], fx0 = X0 - 1.2, fx1 = X1 + 1.2, fz0 = -10.6, fz1 = zS + 2.4, zR = -14.6, zV = fz1 + 2.25;   // zV: il viale col tram
+  const cx = (fx0 + fx1) / 2, a = (fx1 - fx0) / 2, LX0 = cx - a - 46, LX1 = cx + a + 46, xO = fx0 - 2.0, xE = fx1 + 2.0;   // xO, xE: le vie ai due lati
+  const p0 = t0 - 0.6, p1 = t1 + 1.6, ex = t1 + 0.55, zB = Math.min(...piste.map(p => p.z)) - 2.6;   // da zB in giù, ai lati, solo cose basse
+  const un = l => l[Math.floor(r() * l.length)], ASF = C.asfalto, RIGA = '#f4f4ef', PRATO = '#bfdd9f', PRATO2 = '#b2d38f', SENT = '#efe4cb';
+  Object.assign(CITTA3D, { cabine: [], auto: [], gente: [], giocatori: [] });
+  // le vie: tre a nord, una per lato, il viale a sud; i trattini in mezzo e le strisce agli incroci
+  const zN = [-21.2, -27.0], zP = zV + 13.4, vieX = [xO - 11.5, xO, xE, xE + 11.5];
+  const via = z => { Q.push([LX0, z - 0.75, LX1, z + 0.75, 0.018, ASF]); for (let x = LX0; x < LX1; x += 1.5) if (!vieX.some(v => Math.abs(x + 0.3 - v) < 1.6)) Q.push([x, z - 0.03, x + 0.6, z + 0.03, 0.021, RIGA]); };
+  Q.push([LX0, zR - 0.75, LX1, zR + 0.75, 0.018, ASF]); for (let x = LX0; x < LX1; x += 1.5) if (!vieX.some(v => Math.abs(x + 0.3 - v) < 1.6)) Q.push([x, zR - 0.03, x + 0.6, zR + 0.03, 0.021, RIGA]);
+  zN.forEach(via); via(zP);
+  for (const x of vieX) { Q.push([x - 0.75, -40, x + 0.75, fz1 + 40, 0.0172, ASF]); for (let z = -40; z < fz1 + 40; z += 1.5) if (![zR, ...zN, zV, zP].some(v => Math.abs(z + 0.3 - v) < 2.0)) Q.push([x - 0.03, z, x + 0.03, z + 0.6, 0.0205, RIGA]);
+    for (const z of [zR, ...zN, zP]) for (const s of [-1, 1]) for (let k = -2; k <= 2; k++) Q.push([x + k * 0.27 - 0.075, z + s * 1.12 - 0.27, x + k * 0.27 + 0.075, z + s * 1.12 + 0.27, 0.0215, RIGA]); }
+  // il viale: due corsie, in mezzo l'erba coi binari del tram
+  Q.push([LX0, zV - 1.45, LX1, zV + 1.45, 0.018, ASF], [LX0, zV - 0.52, LX1, zV + 0.52, 0.0225, PRATO2]);
+  for (const s of [-0.27, 0.27]) Q.push([LX0, zV + s - 0.035, LX1, zV + s + 0.035, 0.025, '#8b9096']);
+  // il prato dell'aeroporto, con le macchie; il parcheggio e il vialetto, come negli altri aeroporti
+  Q.push([fx0 - 0.3, fz0 - 0.25, fx1 + 0.3, fz1 + 0.3, 0.012, C.erba]);
+  Q.push([p0, -13.8, p1, -11.0, 0.017, ASF], [p1 - 0.05, -14.0, p1 + 1.25, -11.0, 0.0172, ASF], [ex - 0.26, -11.0, ex + 0.26, -7.0, 0.0185, C.vialetto]);
+  for (let x = p0 + 0.1; x <= p1 - 0.05; x += 0.72) Q.push([x, -12.02, x + 0.05, -11.05, 0.019, C.strisce], [x, -13.75, x + 0.05, -12.78, 0.019, C.strisce]);
+  // il parco: il prato, i sentieri, il laghetto con la riva
+  const zp0 = zV + 2.1, zp1 = zP - 1.4, zc = (zp0 + zp1) / 2, lx = cx - a * 0.34, lz = zc + 0.5, la = Math.min(4.6, a * 0.42), lb = 2.1, rx = cx + a * 0.44, rz = zp1 - 1.7;   // rx, rz: la ruota panoramica
+  for (const [da, al] of [[LX0, vieX[0] - 1.3], [vieX[0] + 1.3, xO - 1.3], [xO + 1.3, xE - 1.3], [xE + 1.3, vieX[3] - 1.3], [vieX[3] + 1.3, LX1]]) Q.push([da, zp0, al, zp1, 0.01, PRATO]);
+  Q.push([xO + 1.3, zc - 2.9, xE - 1.3, zc - 2.35, 0.0135, SENT], [cx - 0.3, zp0, cx + 0.3, zp1, 0.0136, SENT], [rx - 3.2, rz - 1.5, rx + 3.2, rz + 1.4, 0.0137, SENT]);
+  // ai lati, in fila con le piste: a est il campo da calcio, a ovest la piscina
+  const campo = { x: xE + 5.9, z: (zB + fz1) / 2 + 0.5, w: 4.2, d: 2.7 };
+  { const { x, z, w, d } = campo, L = 0.05, y = 0.0165; Q.push([x - w - 0.5, z - d - 0.45, x + w + 0.5, z + d + 0.45, 0.0135, '#9fce7f']);
+    for (let i = 0; i < 7; i++) if (i % 2) Q.push([x - w + i * 2 * w / 7, z - d, x - w + (i + 1) * 2 * w / 7, z + d, 0.0145, '#92c472']);
+    for (const s of [-1, 1]) Q.push([x - w, z + s * d - L, x + w, z + s * d + L, y, RIGA], [x + s * w - L, z - d, x + s * w + L, z + d, y, RIGA], [x + s * (w - 1.1) - L, z - 1.2, x + s * (w - 1.1) + L, z + 1.2, y, RIGA], [Math.min(x + s * w, x + s * (w - 1.1)), z - 1.2 - L, Math.max(x + s * w, x + s * (w - 1.1)), z - 1.2 + L, y, RIGA], [Math.min(x + s * w, x + s * (w - 1.1)), z + 1.2 - L, Math.max(x + s * w, x + s * (w - 1.1)), z + 1.2 + L, y, RIGA]);
+    Q.push([x - L, z - d, x + L, z + d, y, RIGA]); }
+  const vasca = { x: xO - 5.6, z: campo.z, w: 3.3, d: 1.75 };
+  { const { x, z, w, d } = vasca; Q.push([x - w - 1.0, z - d - 0.95, x + w + 1.0, z + d + 0.95, 0.0135, '#f3e7cf'], [x - w - 0.14, z - d - 0.14, x + w + 0.14, z + d + 0.14, 0.0145, '#ffffff'], [x - w, z - d, x + w, z + d, 0.0155, '#7fd3ea']);
+    for (const k of [-0.5, 0, 0.5]) Q.push([x - w + 0.1, z + k * d - 0.025, x + w - 0.1, z + k * d + 0.025, 0.0165, '#e4574d']); }
+  tappeto(Q);
+  { const g = new THREE.CircleGeometry(1, 20); g.rotateX(-Math.PI / 2); g.translate(0, 0.0142, 0); const m = [];
+    for (let i = 0; i < 24; i++) m.push({ x: fx0 + 1.6 + r() * (fx1 - fx0 - 3.2), z: fz0 + 1.4 + r() * (fz1 - fz0 - 2.8), sx: 0.9 + r() * 1.5, sy: 1, sz: 0.6 + r() * 0.9, ry: r() * 3, col: C.erba2 });
+    inSerie(g, m, { ombra: false }); }
+  isola(lx, lz, la + 0.3, lb + 0.28, 0.0145, '#e8dcb6', 3); isola(lx, lz, la, lb, 0.0155, '#8fd0e4', 3); isola(lx - 0.3, lz - 0.2, la * 0.62, lb * 0.55, 0.0165, '#a8dfee', 6);
+  { const m = am(new THREE.RingGeometry(0.62, 0.7, 28), RIGA, { x: campo.x, y: 0.0168, z: campo.z, ombra: false }); m.rotation.x = -Math.PI / 2; }
+  // i palazzi: il corpo, il bordo del tetto, le finestre (una striscia che passa da parte a parte vale per le due facciate)
+  const corpi = [], vetri = [], tondi = [], anelli = [], punte = [], cilindri = [];
+  const tenue = l => l.map(q => '#' + new THREE.Color(q).lerp(new THREE.Color(FUORI), 0.2).getHexString());   // (smorzati: in risalto ci sta l'aeroporto)
+  const TINTE = tenue(['#f2d5b8', '#eab9a0', '#f4e6cc', '#e6c6cb', '#d3dfcf', '#cfdbe6', '#f0cf9a', '#dccbe2']), VETRI = tenue(['#8fb9d6', '#a3c6dc', '#7fa9cc', '#9fb6dd', '#8cc4c9', '#b3a9d8']), LUCE = '#ffe7ab', BLU = '#8aa3b6';
+  const palazzo = (x, z, w, d, h) => {
+    const col = un(TINTE), piani = Math.max(2, Math.round(h / 0.62)), ph = h / piani, nw = Math.max(2, Math.round(w / 0.62)), nd = Math.max(2, Math.round(d / 0.7));
+    corpi.push({ x, z, y: h / 2, sx: w, sy: h, sz: d, col }, { x, z, y: h + 0.04, sx: w + 0.14, sy: 0.12, sz: d + 0.14, col: '#fbf7ee' });
+    for (let p = 0; p < piani; p++) { const y = (p + 0.56) * ph, giu = p === 0;
+      for (let i = 0; i < nw; i++) vetri.push({ x: x - w / 2 + (i + 0.5) * w / nw, z, y: giu ? 0.24 : y, sx: w / nw * (giu ? 0.72 : 0.5), sy: giu ? 0.42 : ph * 0.5, sz: d + 0.03, col: giu ? un(['#7f98a8', '#e39a8f', '#86b8a4', '#7f98a8']) : r() < 0.2 ? LUCE : BLU });
+      if (!giu) for (let i = 0; i < nd; i++) vetri.push({ x, z: z - d / 2 + (i + 0.5) * d / nd, y, sx: w + 0.03, sy: ph * 0.5, sz: d / nd * 0.5, col: r() < 0.2 ? LUCE : BLU }); }
+    const q = r();   // sul tetto: il serbatoio dell'acqua, il giardino, i condizionatori
+    if (q < 0.3) { cilindri.push({ x: x + w * 0.2, z: z - d * 0.12, y: h + 0.52, sx: 0.32, sy: 0.55, col: '#cdb196' }); punte.push({ x: x + w * 0.2, z: z - d * 0.12, y: h + 0.93, sx: 0.4, sy: 0.3, col: '#ab917a' }); corpi.push({ x: x + w * 0.2, z: z - d * 0.12, y: h + 0.17, sx: 0.4, sy: 0.2, col: '#8a857c' }); }
+    else if (q < 0.6) { corpi.push({ x, z, y: h + 0.1, sx: w * 0.8, sy: 0.08, sz: d * 0.72, col: '#a9d18a' }); for (let i = 0; i < 4; i++) tondi.push({ x: x + (r() - 0.5) * w * 0.65, z: z + (r() - 0.5) * d * 0.5, y: h + 0.27, sx: 0.17 + r() * 0.1, col: un([C.foglia, C.foglia2, C.foglia3]) }); }
+    else for (let i = 0; i < 2; i++) corpi.push({ x: x + (i - 0.5) * w * 0.42, z: z + (r() - 0.5) * d * 0.4, y: h + 0.2, sx: 0.42, sy: 0.26, sz: 0.34, col: '#dfe3e6' });
+  };
+  const torre = (x, z, w, d, h, tipo) => {
+    const col = un(VETRI), righe = Math.floor(h / 0.72), fascia = (y, sw, sd, tondo) => (tondo ? anelli : vetri).push({ x, z, y, sx: sw + 0.05, sy: 0.26, sz: sd + 0.05, col: '#e9f4fa' });
+    if (tipo === 'tonda') { cilindri.push({ x, z, y: h / 2, sx: w / 2, sy: h, col }, { x, z, y: h + 0.2, sx: w * 0.36, sy: 0.4, col: '#eef3f6' }); for (let i = 1; i < righe; i++) fascia(i * 0.72, w / 2, w / 2, true); }
+    else if (tipo === 'gradini') { let y = 0; for (const [k, q] of [[1, 0.5], [0.76, 0.3], [0.52, 0.2]]) { corpi.push({ x, z, y: y + h * q / 2, sx: w * k, sy: h * q, sz: d * k, col }); for (let v = y + 0.5; v < y + h * q - 0.2; v += 0.72) fascia(v, w * k, d * k); y += h * q; } cilindri.push({ x, z, y: h + 0.8, sx: 0.06, sy: 1.6, col: '#e4574d' }); }
+    else { corpi.push({ x, z, y: h / 2, sx: w, sy: h, sz: d, col }); for (let i = 1; i < righe; i++) fascia(i * 0.72, w, d);
+      if (tipo === 'punta') { punte.push({ x, z, y: h + w * 0.5, sx: w * 0.7, sy: w, sz: d * 0.7, ry: Math.PI / 4, col: '#f0d27a' }); cilindri.push({ x, z, y: h + w + 0.5, sx: 0.05, sy: 1.2, col: '#f4f6f8' }); }
+      else { corpi.push({ x, z, y: h + 0.06, sx: w + 0.14, sy: 0.14, sz: d + 0.14, col: '#eef3f6' }); cilindri.push({ x: x + w * 0.05, z, y: h + 0.17, sx: w * 0.36, sy: 0.05, col: '#6d7278' }); for (const s of [-1, 1]) corpi.push({ x: x + w * 0.05 + s * 0.2, z, y: h + 0.21, sx: 0.1, sy: 0.03, sz: 0.62, col: '#ffffff' }); corpi.push({ x: x + w * 0.05, z, y: h + 0.21, sx: 0.4, sy: 0.03, sz: 0.1, col: '#ffffff' }); } }   // la piazzola dell'elicottero, con la H
+  };
+  const incrocia = (x, m) => vieX.some(v => Math.abs(x - v) < m + 1.15);
+  const fila = (z, d, da, al, wa, wb, fai) => { for (let x = da; x < al;) { const w = wa + r() * (wb - wa); if (incrocia(x + w / 2, w / 2)) { x += 0.35; continue; } fai(x + w / 2, z, w, d); x += w + 0.25 + (r() < 0.2 ? 0.7 : 0); } };
+  const TT = ['piatta', 'punta', 'tonda', 'gradini']; let nt = 0;
+  fila(-19.1, 2.0, LX0 + 20, LX1 - 20, 1.9, 3.1, (x, z, w, d) => palazzo(x, z, w, d, 1.7 + r() * 1.5));
+  fila(-24.1, 2.7, LX0 + 18, LX1 - 18, 2.2, 3.4, (x, z, w, d) => r() < 0.45 ? torre(x, z, w * 0.86, d * 0.9, 4.2 + r() * 1.6, TT[nt++ % 4]) : palazzo(x, z, w, d, 3 + r() * 1.7));
+  fila(-31.0, 3.4, LX0 + 8, LX1 - 8, 2.8, 4.0, (x, z, w, d) => torre(x, z - r() * 1.5, w, d, 7.5 + r() * 5.5, TT[nt++ % 4]));
+  const giardini = [];
+  // ai lati: palazzi, e qualche giardinetto, fra il parcheggio e l'altezza delle piste, più alti man mano che ci si allontana
+  for (const l of [-1, 1]) for (const [k, h0] of [[2.5, 1.5], [5.4, 2.2], [8.6, 2.8]]) for (let z = -11.7; z < zB - 0.6; z += 3.1) { const x = (l < 0 ? xO : xE) + l * k, w = 2.1 + r() * 0.4; if (r() < 0.16) giardini.push([x, z]); else palazzo(x, z, w, 2.1 + r() * 0.4, h0 + r() * 1.1); }
+  for (const l of [-1, 1]) for (let k = 11.8; k < 25; k += 3.2) for (let z = -11.7; z < zB - 0.6; z += 3.3) palazzo((l < 0 ? xO : xE) + l * k, z, 2.2, 2.2, 2.2 + r() * 2.6);
+  // a sud, oltre il parco, le case basse
+  fila(zP + 2.3, 1.9, LX0 + 22, LX1 - 22, 1.7, 2.6, (x, z, w, d) => palazzo(x, z, w, d, 1.25 + r() * 0.7));
+  fila(zP + 5.6, 2.0, LX0 + 22, LX1 - 22, 1.9, 2.8, (x, z, w, d) => palazzo(x, z, w, d, 1.6 + r() * 1.2));
+  // il viadotto della metropolitana, davanti ai palazzi a nord
+  const zM = zR - 2.0, hM = 1.35;
+  box(LX1 - LX0, 0.16, 0.92, '#c9ced3', { x: cx, y: hM, z: zM }); for (const s of [-1, 1]) box(LX1 - LX0, 0.16, 0.06, '#eceff1', { x: cx, y: hM + 0.14, z: zM + s * 0.46, ombra: false });
+  for (let x = LX0; x < LX1; x += 3.4) if (!incrocia(x, 0.1)) corpi.push({ x, z: zM, y: hM / 2, sx: 0.3, sy: hM, sz: 0.5, col: '#b7bdc3' });
+  { const g = CITTA3D.treno = new THREE.Group(); g.position.set(cx - a - 14, hM + 0.12, zM); AERO.add(g);
+    for (let i = 0; i < 3; i++) { mesh(new THREE.BoxGeometry(2.1, 0.62, 0.62), '#f4f6f8', { padre: g, x: i * 2.22, y: 0.4 }); mesh(new THREE.BoxGeometry(2.12, 0.14, 0.64), '#e4574d', { padre: g, x: i * 2.22, y: 0.18, ombra: false }); mesh(new THREE.BoxGeometry(1.8, 0.22, 0.64), '#54728a', { padre: g, x: i * 2.22, y: 0.48, ombra: false }); } }
+  // il tram sul viale
+  { const g = CITTA3D.tram = new THREE.Group(); g.position.set(cx + a * 0.4, 0.02, zV); AERO.add(g);
+    for (const x of [-1.02, 1.02]) { mesh(new THREE.BoxGeometry(1.95, 0.62, 0.66), '#f2b632', { padre: g, x, y: 0.46 }); mesh(new THREE.BoxGeometry(1.7, 0.24, 0.68), '#4d6a80', { padre: g, x, y: 0.56, ombra: false }); mesh(new THREE.BoxGeometry(1.8, 0.07, 0.5), '#fbf7ee', { padre: g, x, y: 0.8, ombra: false }); }
+    mesh(new THREE.BoxGeometry(0.14, 0.5, 0.5), '#6d6a66', { padre: g, y: 0.44, ombra: false }); const p = mesh(new THREE.BoxGeometry(0.03, 0.44, 0.4), '#6d6a66', { padre: g, x: -0.7, y: 1.0, ombra: false }); p.rotation.z = 0.5; }
+  // la gru di un cantiere, che gira piano
+  { const x = cx + a * 0.1, z = -23.0, h = 6.6; cil(0.14, 0.18, h, 6, '#f2b632', { x, y: h / 2, z }); const g = CITTA3D.gru = new THREE.Group(); g.position.set(x, h, z); AERO.add(g);
+    mesh(new THREE.BoxGeometry(4.4, 0.16, 0.18), '#f2b632', { padre: g, x: 1.2 }); mesh(new THREE.BoxGeometry(0.5, 0.4, 0.4), '#8a857c', { padre: g, x: -0.9, y: -0.1 }); mesh(new THREE.BoxGeometry(0.4, 0.42, 0.4), '#e4574d', { padre: g, y: 0.1 });
+    mesh(new THREE.BoxGeometry(0.03, 1.5, 0.03), '#55606b', { padre: g, x: 2.9, y: -0.8, ombra: false }); mesh(new THREE.BoxGeometry(0.6, 0.12, 0.4), '#c98f6d', { padre: g, x: 2.9, y: -1.55 }); }
+  // la ruota panoramica
+  { const R = 2.05, y = R + 0.62, T = ['#e4574d', '#f2b632', '#59b98d', '#4f9fd0', '#b06fc4']; const g = CITTA3D.ruota = new THREE.Group(); g.position.set(rx, y, rz); AERO.add(g);
+    for (const z of [-0.26, 0.26]) mesh(new THREE.TorusGeometry(R, 0.05, 6, 40), '#ffffff', { padre: g, z });
+    for (let i = 0; i < 10; i++) { const s = mesh(new THREE.BoxGeometry(0.045, R * 2, 0.045), '#f3b9c4', { padre: g, z: i % 2 ? -0.26 : 0.26, ombra: false }); s.rotation.z = i * Math.PI / 10; }
+    const m = mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.75, 16), '#f2b632', { padre: g }); m.rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) for (const z of [-0.5, 0.5]) { const p = box(0.11, y * 1.1, 0.11, '#e8ecef', { x: rx + s * 0.52, y: y / 2, z: rz + z }); p.rotation.z = s * 0.42; }
+    for (let i = 0; i < 10; i++) { const c = new THREE.Group(); AERO.add(c); mesh(new THREE.BoxGeometry(0.44, 0.24, 0.42), T[i % 5], { padre: c, y: -0.3 }); mesh(new THREE.BoxGeometry(0.52, 0.1, 0.5), T[i % 5], { padre: c, y: -0.02, ombra: false }); mesh(new THREE.BoxGeometry(0.03, 0.3, 0.03), '#8a857c', { padre: c, y: -0.15, ombra: false }); CITTA3D.cabine.push({ g: c, a: i * Math.PI / 5, R, x: rx, y, z: rz }); } }
+  // l'omino dei palloncini, accanto alla ruota
+  { const x = rx - 3.0, z = rz + 0.3, o = omino('#4f8fd0', '#e4574d'); o.position.set(x, 0, z); o.rotation.y = -1.2; const g = CITTA3D.mazzo = new THREE.Group(); g.position.set(x + 0.28, 0.6, z); AERO.add(g);
+    [['#e4574d', 0, 1.35], ['#f2c94c', 0.3, 1.2], ['#59b98d', -0.28, 1.22], ['#4f9fd0', 0.1, 1.66], ['#ee7fb0', -0.2, 1.6]].forEach(([c, dx, dy]) => { const b = mesh(new THREE.SphereGeometry(0.2, 14, 12), c, { padre: g, x: dx, y: dy }); b.scale.y = 1.18; const f = mesh(new THREE.BoxGeometry(0.015, dy - 0.2, 0.015), '#8a857c', { padre: g, x: dx / 2, y: dy / 2, ombra: false }); f.rotation.z = -Math.atan2(dx, dy); }); }
+  // le porte del campo, gli ombrelloni e i lettini della piscina
+  for (const s of [-1, 1]) { const x = campo.x + s * campo.w; for (const z of [-0.6, 0.6]) corpi.push({ x, z: campo.z + z, y: 0.25, sx: 0.06, sy: 0.5, col: '#ffffff' }); corpi.push({ x, z: campo.z, y: 0.5, sx: 0.06, sy: 0.06, sz: 1.26, col: '#ffffff' }); }
+  { const omb = []; for (let i = 0; i < 6; i++) { const x = vasca.x - vasca.w + 0.4 + i * 1.18, z = vasca.z - vasca.d - 0.58; omb.push({ x, z, y: 0.86, sx: 0.46, sy: 0.24, col: un(['#e4574d', '#f2b632', '#4f9fd0', '#59b98d']) }); corpi.push({ x, z, y: 0.4, sx: 0.04, sy: 0.8, col: '#ffffff' }, { x: x + 0.4, z: z + 0.05, y: 0.1, sx: 0.24, sy: 0.08, sz: 0.62, col: '#ffffff' }); } inSerie(new THREE.ConeGeometry(1, 1, 12), omb); }
+  // gli alberi, nei viali e nel parco; i lampioni
+  const tronchi = [], fusti = [], lampade = [], vicini = [];
+  const albero = (x, z, s) => { tronchi.push({ x, z, y: 0.24 * s, sx: s, sy: s, col: C.tronco }); const c = un([C.foglia, C.foglia2, C.foglia3]); tondi.push({ x, z, y: 0.78 * s, sx: 0.44 * s, sy: 0.5 * s, col: c }, { x: x + 0.14 * s, z: z + 0.1 * s, y: 1.08 * s, sx: 0.3 * s, col: c }); vicini.push([x, z]); };
+  const lampione = (x, z) => { fusti.push({ x, z, y: 0.62, col: '#77808a' }); lampade.push({ x, z, y: 1.28, sx: 0.12, col: '#fff3c4' }); };
+  for (let x = xO + 1.9, i = 0; x < xE - 1.6; x += 1.55, i++) { if (i % 3 === 1) lampione(x, zV + 1.85); else albero(x, zV + 1.95, 0.8 + r() * 0.2); }
+  for (const l of [-1, 1]) for (let x = (l < 0 ? xO : xE) + l * 2; Math.abs(x - cx) < a + 22; x += l * 1.7) if (!incrocia(x, 0.1)) { if (r() < 0.75) albero(x, zV + 1.95, 0.8 + r() * 0.25); if (r() < 0.6) albero(x, zV - 1.95, 0.7 + r() * 0.2); }
+  for (const [x, z] of giardini) { corpi.push({ x, z, y: 0.02, sx: 2.3, sy: 0.04, sz: 2.4, col: PRATO }, { x, z: z + 0.1, y: 0.03, sx: 0.4, sy: 0.04, sz: 2.4, col: SENT }); for (const [dx, dz] of [[-0.75, -0.7], [0.75, -0.6], [-0.7, 0.75], [0.8, 0.7]]) albero(x + dx, z + dz, 0.7 + r() * 0.35); }
+  for (const x of [xO + 1.15, xE - 1.15, xO - 1.15, xE + 1.15]) for (let z = fz0 + 0.4, i = 0; z < zB - 0.4; z += 1.7, i++) { if (i % 2) lampione(x, z); else albero(x, z, 0.72 + r() * 0.15); }
+  const libero = (x, z) => Math.abs(z - (zc - 2.62)) > 0.75 && Math.abs(x - cx) > 0.8 && !(Math.abs(x - lx) < la + 0.7 && Math.abs(z - lz) < lb + 0.7) && !(Math.abs(x - rx) < 3.9 && z > rz - 2.4) && !incrocia(x, 0.6) && !vicini.some(p => Math.hypot(x - p[0], z - p[1]) < 1.15);
+  for (let i = 0; i < 170; i++) { const x = cx + (r() - 0.5) * 2 * (a + 22), z = zp0 + 0.7 + r() * (zp1 - zp0 - 1.1); if (libero(x, z)) albero(x, z, 0.85 + r() * 0.45); }
+  inSerie(new THREE.CylinderGeometry(0.07, 0.09, 0.5, 6), tronchi); inSerie(new THREE.CylinderGeometry(0.03, 0.045, 1.24, 6), fusti);
+  inSerie(new THREE.SphereGeometry(1, 10, 8), lampade, { ombra: false, luce: true });
+  const facciate = new THREE.BoxGeometry(1, 1, 1), ix = [...facciate.index.array]; facciate.setIndex([...ix.slice(0, 12), ...ix.slice(24, 30)]);   // (le finestre sono tantissime: solo le tre facce che si vedono)
+  inSerie(new THREE.BoxGeometry(1, 1, 1), corpi); inSerie(facciate, vetri, { ombra: false });
+  inSerie(new THREE.IcosahedronGeometry(1, 1), tondi); inSerie(new THREE.CylinderGeometry(1, 1, 1, 20), cilindri); inSerie(new THREE.CylinderGeometry(1, 1, 1, 20), anelli, { ombra: false }); inSerie(new THREE.ConeGeometry(1, 1, 4), punte);
+  // le automobili ferme lungo le vie ai lati, quelle che girano (viale e vie a nord: mai su una via che ne incrocia un'altra col traffico), i taxi e gli autobus
+  const ferme = []; for (const x of [xO, xE]) for (const s of [-1, 1]) for (let z = fz0; z < fz1; z += 1.15) if (r() < 0.45) ferme.push({ x: x + s * 0.5, z, col: un(COLORI_AUTO) });
+  inSerie(new THREE.BoxGeometry(0.4, 0.2, 0.84), ferme.map(p => ({ ...p, y: 0.14 }))); inSerie(new THREE.BoxGeometry(0.35, 0.16, 0.46), ferme.map(p => ({ ...p, y: 0.32, col: C.vetroAuto })));
+  const corsia = (z, v, n, passo) => { for (let i = 0; i < n; i++) { const bus = r() < 0.2; CITTA3D.auto.push({ x: LX0 + (i + r() * 0.5) * (LX1 - LX0) / n, z, v, l: bus ? 1.95 : 0.86, h: bus ? 0.52 : 0.2, col: bus ? '#e4574d' : r() < 0.3 ? '#f2c21e' : un(COLORI_AUTO) }); } };
+  corsia(zV - 0.98, 1.7, 8); corsia(zV + 0.98, -1.55, 8); corsia(zN[0] + 0.36, 1.4, 5); corsia(zN[0] - 0.36, -1.5, 5); corsia(zP + 0.36, 1.35, 5); corsia(zP - 0.36, -1.45, 5);
+  Object.assign(CITTA3D, { x0: LX0, x1: LX1, corpi: inSerie(new THREE.BoxGeometry(1, 1, 0.44), CITTA3D.auto.map(q => ({ ...q, y: 0.2 }))), tetti: inSerie(new THREE.BoxGeometry(1, 1, 0.38), CITTA3D.auto.map(q => ({ ...q, y: 0.3, col: q.l > 1 ? '#cfe4ee' : C.vetroAuto }))) });
+  // la gente a passeggio: nel parco, sui marciapiedi, attorno alla ruota
+  const passeggia = (n, z, da, al) => { for (let i = 0; i < n; i++) CITTA3D.gente.push({ x: da + r() * (al - da), z: z + (r() - 0.5) * 0.3, v: (r() < 0.5 ? -1 : 1) * (0.35 + r() * 0.3), da, al, f: r() * 6 }); };
+  passeggia(9, zc - 2.62, xO + 1.5, xE - 1.5); passeggia(6, rz + 1.1, rx - 2.4, rx + 3.0); passeggia(8, zR - 1.05, cx - a - 6, cx + a + 6); passeggia(5, fz1 + 0.55, xO + 1.4, xE - 1.4); passeggia(5, vasca.z + vasca.d + 0.55, vasca.x - vasca.w, vasca.x + vasca.w);
+  const VEST = ['#e4574d', '#4f8fd0', '#f2b632', '#59b98d', '#b06fc4', '#ee7fb0', '#ffffff'], PEL = ['#f3cda6', '#d9a679', '#8d5b3f', '#f0c39a'];
+  CITTA3D.busti = inSerie(new THREE.CapsuleGeometry(0.11, 0.24, 3, 8), CITTA3D.gente.map(q => ({ ...q, y: 0.26, col: un(VEST) }))); CITTA3D.teste = inSerie(new THREE.SphereGeometry(0.115, 10, 8), CITTA3D.gente.map(q => ({ ...q, y: 0.6, col: un(PEL) })), { ombra: false });
+  // la partita: due squadre e il pallone
+  for (let i = 0; i < 6; i++) { const o = omino(i % 2 ? '#4f8fd0' : '#e4574d', i % 2 ? '#ffffff' : '#f2c94c'); o.scale.setScalar(0.72); CITTA3D.giocatori.push({ g: o, x: campo.x + (i - 2.5) * 1.15, z: campo.z + (i % 3 - 1) * 1.2, f: r() * 6 }); }
+  CITTA3D.palla = am(new THREE.SphereGeometry(0.12, 12, 10), '#ffffff', { x: campo.x, y: 0.12, z: campo.z }); Object.assign(CITTA3D, { campo });
+  dentroRecinto({ r, fx0, fx1, fz0, fz1, ex, piste, p0, p1, zR, LX0, LX1 });
+  aggiornaCitta(0);
+}
+function aggiornaCitta(dt) {
+  const K = CITTA3D; if (!CITTA || !K.ruota) return; const t = (K.t += dt);
+  K.ruota.rotation.z = t * 0.16; for (const c of K.cabine) { const q = c.a + t * 0.16; c.g.position.set(c.x + Math.cos(q) * c.R, c.y + Math.sin(q) * c.R, c.z); c.g.rotation.z = Math.sin(t * 1.3 + c.a * 3) * 0.06; }
+  { const p = K.treno.position; p.x += 4.2 * dt; if (p.x > K.x1) p.x = K.x0 - 16; }
+  { const p = K.tram.position; p.x -= 1.9 * dt; if (p.x < K.x0) p.x = K.x1; }
+  K.gru.rotation.y = 0.9 + Math.sin(t * 0.13) * 1.3; K.mazzo.rotation.z = Math.sin(t * 1.1) * 0.07; K.mazzo.rotation.x = Math.sin(t * 0.8 + 1) * 0.05;
+  oM.rotation.set(0, 0, 0);
+  K.auto.forEach((c, i) => { c.x += c.v * dt; if (c.x > K.x1) c.x = K.x0; if (c.x < K.x0) c.x = K.x1;
+    oM.position.set(c.x, 0.06 + c.h / 2, c.z); oM.scale.set(c.l, c.h, 1); oM.updateMatrix(); K.corpi.setMatrixAt(i, oM.matrix);
+    if (c.l > 1) { oM.position.y = 0.06 + c.h * 0.66; oM.scale.set(c.l * 0.92, c.h * 0.34, 1.18); } else { oM.position.y = 0.33; oM.scale.set(0.46, 0.16, 1); } oM.updateMatrix(); K.tetti.setMatrixAt(i, oM.matrix); });
+  K.corpi.instanceMatrix.needsUpdate = K.tetti.instanceMatrix.needsUpdate = true;
+  oM.scale.setScalar(1);
+  K.gente.forEach((q, i) => { q.x += q.v * dt; if (q.x > q.al) { q.x = q.al; q.v = -q.v; } if (q.x < q.da) { q.x = q.da; q.v = -q.v; } const y = Math.abs(Math.sin(t * 5 + q.f)) * 0.035;
+    oM.position.set(q.x, 0.26 + y, q.z); oM.updateMatrix(); K.busti.setMatrixAt(i, oM.matrix); oM.position.y = 0.6 + y; oM.updateMatrix(); K.teste.setMatrixAt(i, oM.matrix); });
+  K.busti.instanceMatrix.needsUpdate = K.teste.instanceMatrix.needsUpdate = true;
+  // il pallone va di qua e di là, chi è più vicino gli corre dietro
+  const C0 = K.campo, bx = C0.x + Math.sin(t * 0.62) * C0.w * 0.8, bz = C0.z + Math.sin(t * 0.97 + 1) * C0.d * 0.72; K.palla.position.set(bx, 0.12 + Math.abs(Math.sin(t * 2.6)) * 0.22, bz);
+  for (const g of K.giocatori) { const mx = g.x + (bx - g.x) * 0.55 + Math.sin(t * 0.9 + g.f) * 0.35, mz = g.z + (bz - g.z) * 0.5 + Math.cos(t * 0.8 + g.f) * 0.3, p = g.g.position; p.set(mx, Math.abs(Math.sin(t * 6 + g.f)) * 0.05, mz); g.g.rotation.y = Math.atan2(-(bz - mz), bx - mx); }
+}
 function aggiornaTraffico(dt) {   // le automobili sulla strada vanno avanti e, uscite da una parte, rientrano dall'altra
   const T = TRAFFICO; if (!T) return;
   const o = new THREE.Object3D();
@@ -1062,7 +1228,7 @@ function costruisci(L) {
   { const m = am(new THREE.ConeGeometry(0.22, 0.9, 12, 1, true), new THREE.MeshLambertMaterial({ color: C.manica, side: THREE.DoubleSide }), { x: mx + 0.45, y: 1.68, z: mz }); m.rotation.z = Math.PI / 2 + 0.25; }
 
   // il paesaggio attorno
-  (MARE ? paesaggioMare : MONTI ? paesaggioMonti : paesaggio)({ X0: D.xa, X1: Math.max(D.xb, X1), zS: D.zS, t0: TERM.t0, t1: TERM.t1, piste });
+  (MARE ? paesaggioMare : MONTI ? paesaggioMonti : CITTA ? paesaggioCitta : paesaggio)({ X0: D.xa, X1: Math.max(D.xb, X1), zS: D.zS, t0: TERM.t0, t1: TERM.t1, piste });
 
   // il cielo: il giro d'attesa sopra il terminal (gli aerei entrano da punti a caso del bordo: puntoAlBordo)
   CENTRO.x = 0;
@@ -1141,6 +1307,9 @@ const TIPI = {
   // (27/12 notte) il personaggio della Montagna
   fiocco: { nome: 'Fiocco', colore: C.fiocco, scala: 1.85, posti: [12, 20], serbatoio: 1.6, pazienza: 50, voce: 0.98, sempre: ['pieno', 'officina'],
            canti: { arrivo: ['allegra-3', 'canticchia'], attesa: 'canticchia' }, chi: tr("l'aereo rosso con gli sci: arriva dal ghiacciaio infreddolito, e vuole sempre il pieno e l'officina per scaldare il motore", 'the red plane on skis: he comes in freezing from the glacier, and always wants fuel and the workshop to warm up his engine') },
+  // (27/12 pomeriggio) il personaggio della Città. mancia: paga il doppio
+  saetta: { nome: 'Saetta', colore: C.saetta, scala: 1.85, posti: [8, 14], serbatoio: 1.5, pazienza: 40, voce: 1.05, sempre: ['lavaggio'], mancia: true,
+           canti: { arrivo: ['allegra-1', 'canticchia'], attesa: 'canticchia' }, chi: tr('il jet degli affari: pochi passeggeri e tanta fretta. Vuole sempre il lavaggio, per farsi bella, ma lascia la mancia: con lei i TinEuro valgono doppio', 'the business jet: few passengers and always in a hurry. She always wants a wash, to look her best, but she leaves a tip: her TinEuro count double') },
 };
 for (const k in TIPI) TIPI[k].id = k;
 // (27/12) ogni aereo ha il suo nome: il primo di ogni famiglia della giornata è il personaggio (Pippo, Lilla…), gli altri si chiamano
@@ -1148,11 +1317,12 @@ for (const k in TIPI) TIPI[k].id = k;
 const NOMI = {
   pippo: 'Pepe Pallino Poldo Pino Pablo Puccio Peppino Pongo Paco Pico Pastello Pinolo', lilla: 'Lola Lulù Luna Lia Lucilla Loretta Lisetta Libellula Lavinia Lucciola Leandra Lallina',
   bruno: 'Bobo Bartolo Berto Biagio Baldo Bastiano Beppe Bernardo Bombo Brando Biscotto Baffo', gigia: 'Gina Greta Gilda Ginevra Gaia Geltrude Gemma Giuditta Gisella Ginestra Guendalina Gelsomina',
-  ondina: 'Olivia Ortensia Ottavia Ofelia Odetta Orsola Oriana Ornella Olimpia Onda Ondetta Orchidea', fiocco: 'Felix Furio Fausto Fedro Fritz Fulvio Febo Ferruccio Folletto Frizzo Frullo Fiordo'
+  ondina: 'Olivia Ortensia Ottavia Ofelia Odetta Orsola Oriana Ornella Olimpia Onda Ondetta Orchidea', fiocco: 'Felix Furio Fausto Fedro Fritz Fulvio Febo Ferruccio Folletto Frizzo Frullo Fiordo',
+  saetta: 'Sofia Susi Stella Selene Serena Sibilla Silvia Samanta Scintilla Smeralda Stellina Sissi'
 };
 const casoNomi = TEST ? semeCasuale(11) : Math.random;   // (a parte, così le prove restano uguali)
 // gli accordi in italiano: Lisetta è atterrata, Paco è atterrato
-const FEMMINE = ['lilla', 'gigia', 'ondina'], oa = a => FEMMINE.includes(a.tipo.id) ? 'a' : 'o';
+const FEMMINE = ['lilla', 'gigia', 'ondina', 'saetta'], oa = a => FEMMINE.includes(a.tipo.id) ? 'a' : 'o';
 function nuovoNome(tipo) {
   const usati = G.nomi || (G.nomi = []), tutti = [tipo.nome, ...(NOMI[tipo.id] || '').split(' ')]; let n = tipo.nome;
   if (usati.includes(n)) {
@@ -1166,7 +1336,7 @@ function nuovoNome(tipo) {
 // (27/12: «la testa ancora più grande ed espressiva e il corpo più piccolo»: testa +19%, corpo più magro del 15% e più corto del 13%)
 // (27/12 sera: «grandi fino a praticamente il doppio») ali e code più corte, corpo appena più corto: a parità di spazio in piazzola
 // (5,4 di apertura) l'aereo, e soprattutto la faccia, è più grande di un terzo; il resto lo fa la disposizione nuova dell'aeroporto
-const FORME = { elio: { R: 0.62, rb: 0.36, Lf: 0.95, Y: 0.98 }, pippo: { R: 0.57, rb: 0.3, Lf: 1.0, Y: 0.86 }, lilla: { R: 0.57, rb: 0.3, Lf: 1.45, Y: 0.88 }, bruno: { R: 0.66, rb: 0.38, Lf: 1.25, Y: 0.98 }, gigia: { R: 0.63, rb: 0.35, Lf: 1.85, Y: 0.94 }, ondina: { R: 0.58, rb: 0.33, Lf: 1.3, Y: 1.08 }, fiocco: { R: 0.58, rb: 0.33, Lf: 1.2, Y: 1.0 } };
+const FORME = { elio: { R: 0.62, rb: 0.36, Lf: 0.95, Y: 0.98 }, pippo: { R: 0.57, rb: 0.3, Lf: 1.0, Y: 0.86 }, lilla: { R: 0.57, rb: 0.3, Lf: 1.45, Y: 0.88 }, bruno: { R: 0.66, rb: 0.38, Lf: 1.25, Y: 0.98 }, gigia: { R: 0.63, rb: 0.35, Lf: 1.85, Y: 0.94 }, ondina: { R: 0.58, rb: 0.33, Lf: 1.3, Y: 1.08 }, fiocco: { R: 0.58, rb: 0.33, Lf: 1.2, Y: 1.0 }, saetta: { R: 0.58, rb: 0.31, Lf: 1.45, Y: 0.9 } };
 // quanto è grosso il corpo a una distanza z dal centro (il muso verso +z): la testa tonda, il collo che si stringe, poi il corpo
 // che si assottiglia fino a metà verso la coda, che finisce tonda
 function raggioCorpo(F, z) {
@@ -1266,6 +1436,18 @@ function creaAereo(tipo) {
       const g = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 6), C.scuro, { padre: corpo, x: sx * 0.4, y: 0.45, z: 0.62 }); g.rotation.z = sx * 0.42;
     }
     ruote = [[-0.52, -0.05, 0.13], [0.52, -0.05, 0.13], [0, CODA - 0.3, 0.09]];
+  } else if (tipo.id === 'saetta') {   // il jet degli affari: ali basse a freccia con le alette colorate in punta, due motori accanto alla coda, la coda a T col fulmine
+    for (const sx of [-1, 1]) {
+      const a = mesh(new THREE.BoxGeometry(1.2, 0.08, 0.6), ALI, { padre: corpo, x: sx * 0.74, y: Y - 0.15, z: -0.02 }); a.rotation.y = sx * 0.3;
+      const w = mesh(new THREE.BoxGeometry(0.07, 0.4, 0.4), col, { padre: corpo, x: sx * 1.33, y: Y + 0.03, z: -0.24 }); w.rotation.set(-0.3, 0, -sx * 0.22);
+      motore(sx * 0.46, Y + 0.17, CODA + 0.02, 0.18, 0.62, false); mesh(new THREE.BoxGeometry(0.3, 0.07, 0.34), ALI, { padre: corpo, x: sx * 0.26, y: Y + 0.14, z: CODA + 0.02 });
+    }
+    finestrini(4, -0.42, 0.34, Y + 0.05);
+    const cima = deriva(0.62, 0.6, CODA - 0.24, -0.5);
+    mesh(new THREE.BoxGeometry(1.15, 0.07, 0.36), ALI, { padre: corpo, y: cima - 0.05, z: CODA - 0.5 });
+    const s = new THREE.Shape([[0.05, 0.2], [-0.13, -0.03], [-0.01, -0.03], [-0.06, -0.2], [0.13, 0.04], [0.01, 0.04]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const f = mesh(new THREE.ExtrudeGeometry(s, { depth: 0.13, bevelEnabled: false }).translate(0, 0, -0.065), '#ffe14a', { padre: corpo, y: cima - 0.3, z: CODA - 0.3, ombra: false }); f.rotation.y = Math.PI / 2;
+    ruote = [[-0.46, -0.05, 0.14], [0.46, -0.05, 0.14], [0, NASO + 0.1, 0.13]];
   } else if (tipo.id === 'elio') {   // (27/12) Elio, l'elicottero che guida il video introduttivo: niente ali, il rotore, la trave di coda e i pattini
     const trave = mesh(new THREE.CylinderGeometry(0.13, 0.06, 1.5, 14), PELLE, { padre: corpo, y: Y + 0.05, z: CODA - 0.95 }); trave.rotation.x = Math.PI / 2;
     mesh(new THREE.BoxGeometry(0.07, 0.62, 0.34), col, { padre: corpo, y: Y + 0.3, z: CODA - 1.62 }).rotation.x = -0.35;
@@ -1363,7 +1545,7 @@ function creaAereo(tipo) {
   // la pazienza: una barretta colorata sull'ala, accanto alla carlinga, che si accorcia verso la fusoliera e passa dal verde al rosso
   // (richiesta del 25/12 mattina: prima stava in fondo al fumetto). Gigia ha le ali a freccia: la barretta segue l'ala.
   const SU_ALA = { elio: [0, Y, 0, 0, rAt(0), 0.4], pippo: [0, Y - 0.08, 0.05, 0, rAt(0.05) + 0.06, 0.86], lilla: [0, Y + rAt(0.3) - 0.02, 0.3, 0, rAt(0.3) + 0.07, 0.9],
-                   ondina: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], fiocco: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], bruno: [0, Y + rAt(0.2) - 0.03, 0.2, 0, rAt(0.2) + 0.06, 0.88], gigia: [0.8, Y - 0.14, -0.15, 0.32, -0.42, 1.0] }[tipo.id];
+                   ondina: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], fiocco: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], saetta: [0.74, Y - 0.15, -0.02, 0.3, -0.42, 0.94], bruno: [0, Y + rAt(0.2) - 0.03, 0.2, 0, rAt(0.2) + 0.06, 0.88], gigia: [0.8, Y - 0.14, -0.15, 0.32, -0.42, 1.0] }[tipo.id];
   // (27/12: «evidenzia meglio la barra sull'ala, usa un colore anche più vivido») su tutte e due le ali, più spessa, su un binario
   // scuro col bordo bianco (si vede su qualunque colore), e coi colori accesi: verde, giallo, arancio, rosso
   const LB = SU_ALA[5], BARRA = new THREE.MeshBasicMaterial({ color: 0x22dd55 });
@@ -2503,7 +2685,7 @@ class Aereo {
       this.paz = Math.min(1, this.paz + PAZ.premio);   // ogni lavoro fatto gli ridà un po' di pazienza
       s.ico.classList.remove('incorso'); s.ico.classList.add('fatto'); const ico = s.ico; setTimeout(() => ico.remove(), 350);
       if (s.k === 'lavaggio') this.splende();
-      if (s.k === 'scendi' || s.k === 'sali') { if (this.tipo.merci) G.pacchi += this.pass; else G.passeggeri += this.pass; NEG.monete += this.pass; if (this.ospite) { NEG.monete += this.pass * 2; G.extra += this.pass * 2; flash(tr(`Ospite speciale: ${this.pass * 3} TinEuro, il triplo!`, `Special guest: ${this.pass * 3} TinEuro, three times as much!`)); G.flash = 3; SUONI.suona('cassa', { vol: 0.6 }); } salvaNegozio(); aggiornaConti(); }
+      if (s.k === 'scendi' || s.k === 'sali') { if (this.tipo.merci) G.pacchi += this.pass; else G.passeggeri += this.pass; NEG.monete += this.pass; if (this.tipo.mancia) { NEG.monete += this.pass; G.extra += this.pass; G.mance += this.pass; if (!this.ospite) flash(tr(`${this.nome} lascia la mancia: ${this.pass * 2} TinEuro, il doppio!`, `${this.nome} leaves a tip: ${this.pass * 2} TinEuro, double!`)); } if (this.ospite) { NEG.monete += this.pass * 2; G.extra += this.pass * 2; flash(tr(`Ospite speciale: ${this.pass * 3} TinEuro, il triplo!`, `Special guest: ${this.pass * 3} TinEuro, three times as much!`)); G.flash = 3; SUONI.suona('cassa', { vol: 0.6 }); } salvaNegozio(); aggiornaConti(); }
       this.prossimoServizio();
     }
   }
@@ -3237,12 +3419,12 @@ function consiglio() {
     const v = G.sel === x ? x.scelte().map(n => nome(n)) : []; if (!v.length) return '';
     return x.inViaggio() ? x.nome + tr(' va ', ' is going ') + nome(x.meta(), 1) + tr(' · per cambiare o prenotare tocca ', ' · to change or book, tap ') + elenco(v) : tr('Prenota la prossima tappa di ', 'Book the next stop for ') + x.nome + tr(': tocca ', ': tap ') + elenco(v);
   };
-  if (VETRINA) t = Q.get('vetrina') === 'umori' ? tr('Gli umori: contento, aspetta, impaziente, arrabbiato', 'The moods: happy, waiting, impatient, angry') : Q.get('vetrina') === 'tipi' ? tr('Gli aeroplanini: Pippo, Lilla, Bruno, Gigia, Ondina e Fiocco', 'The little planes: Pippo, Lilla, Bruno, Gigia, Ondina and Fiocco') : tr('La vetrina dei travestimenti', 'The costume parade');
+  if (VETRINA) t = Q.get('vetrina') === 'umori' ? tr('Gli umori: contento, aspetta, impaziente, arrabbiato', 'The moods: happy, waiting, impatient, angry') : Q.get('vetrina') === 'tipi' ? tr('Gli aeroplanini: Pippo, Lilla, Bruno, Gigia, Ondina, Fiocco e Saetta', 'The little planes: Pippo, Lilla, Bruno, Gigia, Ondina, Fiocco and Saetta') : tr('La vetrina dei travestimenti', 'The costume parade');
   else if (G.flash > 0) t = G.flashTesto;
   else if (G.sel && G.sel === a && prossimaTappa(a)) t = prossimaTappa(a);
   else if (!a) t = G.fine ? '' : G.partiti + G.persi === 0 ? tr('Arriva un aeroplanino…', 'A little plane is coming…') : G.ultimoPerso ? tr('Peccato… arriva il prossimo', 'Too bad… here comes the next one') : tr('Buon viaggio! Arriva il prossimo…', 'Have a good trip! Here comes the next one…');
   else switch (a.stato) {
-    case 'arriva': t = a.coda.length ? (IMPR.detto(a.coda[0]) ? IMPR.detto(a.coda[0]) + ': ' + chi + tr(' aspetta…', ' waits…') : chi + tr(' aspetta che si liberi la pista…', ' is waiting for the runway to clear…')) : G.sel === a ? tr('Ora tocca ', 'Now tap ') + elenco(PISTE.map(p => nome(p))) + tr(' (o tocca due volte l’aereo)', ' (or tap the plane twice)') : EN ? chi + ' is coming, ' + a.trav.dettoEn + ': tap it, then the runway' : 'Arriva ' + chi + ' ' + a.trav.detto + ': toccalo, poi la pista'; break;
+    case 'arriva': t = a.coda.length ? (IMPR.detto(a.coda[0]) ? IMPR.detto(a.coda[0]) + ': ' + chi + tr(' aspetta…', ' waits…') : chi + tr(' aspetta che si liberi la pista…', ' is waiting for the runway to clear…')) : G.sel === a ? tr('Ora tocca ', 'Now tap ') + elenco(PISTE.map(p => nome(p))) + tr(' (o tocca due volte l’aereo)', ' (or tap the plane twice)') : EN ? chi + ' is coming, ' + a.trav.dettoEn + ': tap it, then the runway' : 'Arriva ' + chi + ' ' + a.trav.detto + `: toccal${oa(a)}, poi la pista`; break;
     case 'cerchio': t = a.coda.length ? (IMPR.detto(a.coda[0]) ? IMPR.detto(a.coda[0]) + ': ' + chi + tr(' aspetta…', ' waits…') : chi + tr(' aspetta che si liberi la pista…', ' is waiting for the runway to clear…')) : G.sel === a ? tr('Ora tocca ', 'Now tap ') + elenco(PISTE.map(p => nome(p))) + tr(' (o tocca due volte l’aereo)', ' (or tap the plane twice)') : EN ? 'Tap ' + chi + ' in the sky · two taps: it lands by itself' : 'Tocca ' + chi + ' in cielo · due tocchi: atterra da solo'; break;
     case 'atterra': t = prenota(a) || (a.toccato ? chi + tr(` è atterrat${oa(a)}: tocca il posto dove deve andare`, ' has landed: tap the place where it must go') : chi + tr(' atterra…', ' is landing…')); break;
     case 'gira': case 'rulla': t = a.tratto && !a.tratto.via && a.fermoDa > 1.5 ? chi + tr(' aspetta che la via di rullaggio si liberi…', ' is waiting for the taxiway to clear…') : a.perso ? tr(`${chi} se ne va arrabbiat${oa(a)}… peccato!`, 'Leaving angry… too bad!') : a.finito ? tr('Tutto a posto: va verso la pista…', 'All done: heading for the runway…') : prenota(a) || chi + tr(' in rullaggio…', ' is taxiing…'); break;
@@ -3250,7 +3432,7 @@ function consiglio() {
       const v = (G.sel === a ? a.scelte() : a.prenotabili()).map(n => nome(n)), ora = possibili(a.b), merci = a.tipo.merci;
       if (a.inAttesaPista) t = IMPR.dettoDecollo() ? IMPR.dettoDecollo() + ': ' + chi + tr(' aspetta…', ' waits…') : chi + tr(' aspetta che si liberi la pista per decollare…', ' is waiting for the runway to clear for take-off…');
       else if (G.sel === a && v.length) t = tr('Ora tocca ', 'Now tap ') + elenco(v);
-      else if (a.suPista()) t = chi + tr(' è fermo sulla pista e la blocca: mandalo dove deve andare', ' is stopped on the runway and blocks it: send it where it must go');
+      else if (a.suPista()) t = chi + tr(` è ferm${oa(a)} sulla pista e la blocca: mandal${oa(a)} dove deve andare`, ' is stopped on the runway and blocks it: send it where it must go');
       else if (a.aspettaPosto) t = occupatoDetto(a.aspettaPosto) + ': ' + chi + tr(' aspetta il suo turno…', ' is waiting for its turn…');
       else if (!v.length) t = '';
       else if (G.sel === a) t = tr('Ora tocca ', 'Now tap ') + elenco(v);
@@ -3293,7 +3475,8 @@ const MUTO = 'aeroportino.muto', SENZA_MUSICA = 'aeroportino.senzamusica';
 const MUSICHE = {
   campagna: [['campagna-4', tr('Ukulele', 'Ukulele')], ['campagna-5', tr('In punta di piedi', 'On tiptoe')]],
   mare: [['isola-4', tr('A piedi nudi', 'Barefoot')], ['isola-5', tr('Ondine', 'Little waves')]],
-  monti: [['montagna-4', tr('Carillon', 'Music box')], ['montagna-5', tr('Il pinguino', 'The penguin')]]
+  monti: [['montagna-4', tr('Carillon', 'Music box')], ['montagna-5', tr('Il pinguino', 'The penguin')]],
+  citta: [['altri-1', tr('Città', 'City')], ['altri-2', tr('Anni Sessanta', 'The Sixties')]]
 };
 const QUALE = 'aeroportino.musica.' + LUOGO, unaMusica = Q.get('musica') && Q.get('musica') !== 'si' ? Q.get('musica') : '';
 let quale = 0; try { quale = localStorage.getItem(QUALE) === '1' ? 1 : 0; } catch (e) { }
@@ -3343,7 +3526,7 @@ function carta(titolo, righe, bottoni, tipo = '', disegno = tipo) {
 function iniziaGiornata(n) {
   if (!TEST) cancellaPartita();
   for (const a of [...G.aerei]) a.sparisci(true);
-  Object.assign(G, { giorno: n, arrivati: 0, partiti: 0, persi: 0, passeggeri: 0, pacchi: 0, prossimo: 1.2, fine: false, sel: null, inizio: G.t, ultimoPerso: false, primoNuovo: null, extra: 0, nomi: [] }); IMPR.pulisci(); nuovaAttesa();
+  Object.assign(G, { giorno: n, arrivati: 0, partiti: 0, persi: 0, passeggeri: 0, pacchi: 0, prossimo: 1.2, fine: false, sel: null, inizio: G.t, ultimoPerso: false, primoNuovo: null, extra: 0, mance: 0, nomi: [] }); IMPR.pulisci(); nuovaAttesa();
   Object.assign(FOLLA, { arrivi: 0, partenze: 0, verso: 0 });
   INVITO.visto = null; G.flash = 0; { const c = invitoPossibile(); INVITO.detto = c && c.id; }   // lo dice la scheda: niente riga in basso in più
   costruisci(n); adatta(); IMPR.crea(n); aggiornaConti();
@@ -3399,7 +3582,7 @@ function mostraFine(nuovo) {   // nuovo: appena finita (col premio che suona); s
     ...(premioG ? [`<span class="premio">${MONETA} ` + tr(`Premio della giornata ${G.giorno}: `, `Day ${G.giorno} bonus: `) + `<b id="premio-n">${nuovo ? '+0' : '+' + premioG}</b></span>`] : []),
     tr(`Partiti contenti: <b>${G.partiti} su ${tot}</b>`, `Left happy: <b>${G.partiti} of ${tot}</b>`) + (G.persi ? tr(` · andati via arrabbiati: ${G.persi}`, ` · left angry: ${G.persi}`) : '') + '.',
     tr(`Passeggeri: <b>${G.passeggeri}</b>`, `Passengers: <b>${G.passeggeri}</b>`) + (G.pacchi ? tr(` · pacchi: <b>${G.pacchi}</b>`, ` · parcels: <b>${G.pacchi}</b>`) : '') + '.',
-    `${MONETA} ` + tr('TinEuro guadagnati: ', 'TinEuro earned: ') + `<b>${G.passeggeri + G.pacchi + premio + premioG + (G.extra || 0)}</b>` + (premio ? tr(` (di cui ${premio} per i timbri${G.extra ? `, ${G.extra} per l’ospite speciale` : ''} e ${premioG} di premio)`, ` (${premio} of them for the stamps${G.extra ? `, ${G.extra} for the special guest` : ''} and ${premioG} bonus)`) : '') + tr(' · in tasca: ', ' · in your pocket: ') + `<b>${NEG.monete}</b>.`,
+    `${MONETA} ` + tr('TinEuro guadagnati: ', 'TinEuro earned: ') + `<b>${G.passeggeri + G.pacchi + premio + premioG + (G.extra || 0)}</b>` + (premio ? tr(` (di cui ${premio} per i timbri${G.extra > G.mance ? `, ${G.extra - G.mance} per l’ospite speciale` : ''}${G.mance ? `, ${G.mance} di mance` : ''} e ${premioG} di premio)`, ` (${premio} of them for the stamps${G.extra > G.mance ? `, ${G.extra - G.mance} for the special guest` : ''}${G.mance ? `, ${G.mance} in tips` : ''} and ${premioG} bonus)`) : '') + tr(' · in tasca: ', ' · in your pocket: ') + `<b>${NEG.monete}</b>.`,
     timbri === 3 ? tr('Bravissimo: tutti contenti!', 'Well done: everybody happy!') : timbri ? tr('Bene! Puoi andare avanti, o rifarla per prendere tutti i timbri.', 'Good! You can go on, or play it again to get all the stamps.') : tr('Troppi aerei arrabbiati: rifacciamola. Usa le piazzole di sosta e prenota le tappe in anticipo.', 'Too many angry planes: let\'s try again. Use the parking spots and book the stops in advance.')];
   const invito = rigaInvito(); if (invito) righe.splice(righe.length - 1, 0, invito);
   if (nuovo && G.giorno <= 3 && daHome()) { let v = '1'; try { v = localStorage.getItem('aeroportino.home'); localStorage.setItem('aeroportino.home', '1'); } catch (e) { } if (!v) righe.push(RIGA_HOME()); }
@@ -3429,7 +3612,8 @@ const ICONA_BELLI = {
 const ICONA_LUOGHI = {
   campagna: '<svg viewBox="0 0 24 24"><circle cx="17.5" cy="6" r="3" fill="#f2c94c"/><path d="M1.500 17q5-6 10.500-3.500T22.500 13v8.500h-21z" fill="#8cc46c"/><path d="M6 16.500V11" stroke="#a8784f" stroke-width="1.600"/><ellipse cx="6" cy="8.300" rx="2.200" ry="4.300" fill="#5f9a61"/></svg>',
   mare: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5.500" r="2.800" fill="#f2c94c"/><path d="M1.500 16.500q2.600-1.800 5.200 0t5.300 0 5.300 0 5.200 0V22h-21z" fill="#5fbcd8"/><path d="M4.500 16.800q5.500-5 11.500 0z" fill="#f0dca4"/><path d="M10 14.500q-.300-4 1-7" stroke="#a8784f" stroke-width="1.600" fill="none"/><path d="M11 7.500q-4-2.500-6 1M11 7.500q-2-4-5.500-3.500M11 7.500q3.500-3 6 .5M11 7.500q1.500-3.500 4-3.500" stroke="#4fa85c" stroke-width="1.900" fill="none" stroke-linecap="round"/></svg>',
-  monti: '<svg viewBox="0 0 24 24"><path d="M.800 20.500L8 6.500l4.200 7.300L15.500 9l7.700 11.500z" fill="#8a9bad"/><path d="M8 6.500L5 12.300l1.900-.9 1.300 1.500 1.500-1.300 1.500.5zM15.500 9l-2.300 3.300 1.500 1 1.200-.9 1.500 1.100 1-.7z" fill="#fff"/><path d="M1 22q5.500-3.200 11-1.500T23 21v1.500H1z" fill="#fff" stroke="#cfdde8" stroke-width=".6"/><path d="M4.800 11.800l3 4.600H6.400l2.300 3.600H1l2.300-3.600H1.900z" fill="#3f8a63"/></svg>'
+  monti: '<svg viewBox="0 0 24 24"><path d="M.800 20.500L8 6.500l4.200 7.300L15.500 9l7.700 11.500z" fill="#8a9bad"/><path d="M8 6.500L5 12.300l1.900-.9 1.300 1.500 1.500-1.300 1.500.5zM15.500 9l-2.300 3.300 1.500 1 1.200-.9 1.500 1.100 1-.7z" fill="#fff"/><path d="M1 22q5.500-3.200 11-1.500T23 21v1.500H1z" fill="#fff" stroke="#cfdde8" stroke-width=".6"/><path d="M4.800 11.800l3 4.600H6.400l2.300 3.600H1l2.300-3.600H1.900z" fill="#3f8a63"/></svg>',
+  citta: '<svg viewBox="0 0 24 24"><rect x="1.500" y="10.500" width="6" height="11" rx=".6" fill="#eab9a0"/><rect x="8" y="3.500" width="7" height="18" rx=".6" fill="#7fa9cc"/><path d="M11.500.600v3" stroke="#e4574d" stroke-width="1.300" stroke-linecap="round"/><rect x="15.600" y="8" width="6.900" height="13.500" rx=".6" fill="#f2c94c"/><path d="M9.500 6.300h4M9.500 9.200h4M9.500 12.100h4M9.500 15h4" stroke="#e9f4fa" stroke-width="1.300"/><path d="M3 13.200h1.200M5 13.200h1.200M3 16h1.200M5 16h1.200M17.200 11h1.400M19.600 11h1.400M17.200 14h1.400M19.600 14h1.400M17.200 17h1.400M19.600 17h1.400" stroke="#5f7f95" stroke-width="1.500"/><path d="M1 21.600h22" stroke="#8cc46c" stroke-width="2.200" stroke-linecap="round"/></svg>'
 };
 const ICONA_TRAV = {
   natale: SVG('<path d="M5 17c1-6 4-11 9-11 3 0 5 3 5.5 6"/><circle cx="19.5" cy="14.5" r="1.9" fill="#2b2a28"/><rect x="3.5" y="16.5" width="14" height="4" rx="2"/>'),
@@ -3584,7 +3768,7 @@ function fotografa() {
     aerei.push(r);
   }
   return { v: 1, quando: Date.now(), giorno: G.giorno, durata: +(G.t - G.inizio).toFixed(1), arrivati: G.arrivati, partiti, persi,
-    passeggeri: G.passeggeri, pacchi: G.pacchi, prossimo: G.prossimo, primoNuovo: G.primoNuovo, ultimaCombinazione, aerei, nomi: (G.nomi || []).slice(), extra: G.extra || 0, imp: IMPR.fotografa() };
+    passeggeri: G.passeggeri, pacchi: G.pacchi, prossimo: G.prossimo, primoNuovo: G.primoNuovo, ultimaCombinazione, aerei, nomi: (G.nomi || []).slice(), extra: G.extra || 0, mance: G.mance || 0, imp: IMPR.fotografa() };
 }
 function salvaPartita() {
   if (TEST || VETRINA || versoVolo || G.fine || !G.giorno) return;
@@ -3598,7 +3782,7 @@ function riprendiPartita(p) {
   IMPR.pulisci();
   for (const a of [...G.aerei]) a.sparisci(true);
   Object.assign(G, { giorno: p.giorno, arrivati: p.arrivati, partiti: p.partiti, persi: p.persi, passeggeri: p.passeggeri, pacchi: p.pacchi,
-    prossimo: p.prossimo, fine: false, sel: null, inizio: G.t - (p.durata || 0), ultimoPerso: false, primoNuovo: p.primoNuovo || null, extra: p.extra || 0, nomi: Array.isArray(p.nomi) ? p.nomi.slice() : p.aerei.map(r => TIPI[r.tipo] && TIPI[r.tipo].nome) });
+    prossimo: p.prossimo, fine: false, sel: null, inizio: G.t - (p.durata || 0), ultimoPerso: false, primoNuovo: p.primoNuovo || null, extra: p.extra || 0, mance: p.mance || 0, nomi: Array.isArray(p.nomi) ? p.nomi.slice() : p.aerei.map(r => TIPI[r.tipo] && TIPI[r.tipo].nome) });
   if (p.ultimaCombinazione) ultimaCombinazione = p.ultimaCombinazione;
   costruisci(p.giorno); adatta();
   for (const r of p.aerei) if (TIPI[r.tipo]) G.aerei.push(new Aereo(TIPI[r.tipo], r));
@@ -3666,10 +3850,10 @@ function vetrina() {
   const tn = Number(Q.get('t') || 0), solo = Q.get('solo'), quale = Q.get('vetrina');
   const lista = quale === 'umori'
     ? ['contento', 'aspetta', 'impaziente', 'arrabbiato'].map(u => ({ t: TRAVESTIMENTI[tn], umore: u, scritta: u }))
-    : quale === 'tipi' ? Object.values(TIPI).map((tp, i) => ({ tipo: tp, t: TRAVESTIMENTI[[0, 10, 3, 6, 11, 4][i]], umore: 'contento', scritta: tp.nome }))
+    : quale === 'tipi' ? Object.values(TIPI).map((tp, i) => ({ tipo: tp, t: TRAVESTIMENTI[[0, 10, 3, 6, 11, 4, 8][i]], umore: 'contento', scritta: tp.nome }))
     : solo !== null ? [{ t: TRAVESTIMENTI[Number(solo)], umore: 'contento', scritta: EN ? TRAVESTIMENTI[Number(solo)].nomeEn : TRAVESTIMENTI[Number(solo)].nome }]
     : TRAVESTIMENTI.map(t => ({ t, umore: 'contento', scritta: EN ? t.nomeEn : t.nome }));
-  const col = Math.min(quale === null || quale === '' ? 6 : quale === 'tipi' ? 6 : 4, lista.length), righe = Math.ceil(lista.length / col), passoX = quale === 'tipi' ? 8.4 : 6.4, passoZ = 7.8;
+  const col = Math.min(quale === null || quale === '' ? 6 : quale === 'tipi' ? 7 : 4, lista.length), righe = Math.ceil(lista.length / col), passoX = quale === 'tipi' ? 8.4 : 6.4, passoZ = 7.8;
   lista.forEach((x, i) => {
     const tipo = x.tipo || TIPI.pippo, m = creaAereo(tipo), v = vesti(m.userData.faccia, x.t); mettiUmore(m.userData.faccia, v, x.umore);
     m.scale.setScalar(tipo.scala); m.rotation.y = VERSO_DI_NOI;
@@ -3720,7 +3904,7 @@ function giro(ora) {
   if (TEST && !Q.has('mano')) { autopilota(); IMPR.autopilota(); }   // (con «mano» nella prova si gioca a mano: serve a provare i tocchi)
   if ((traSalva -= dtReale) <= 0) { traSalva = 4; if (!G.pausa) salvaPartita(); }   // si salva da sola ogni 4 secondi di gioco
   for (const a of [...G.aerei]) a.aggiorna(dt);
-  aggiornaGocce(dt); aggiornaLavaggi(dt); aggiornaTraffico(dt); aggiornaMare(dt); aggiornaMonti(dt);
+  aggiornaGocce(dt); aggiornaLavaggi(dt); aggiornaTraffico(dt); aggiornaMare(dt); aggiornaMonti(dt); aggiornaCitta(dt);
   if (!VETRINA) { aggiornaImbarchi(dt); aggiornaPedoni(dt); aggiornaFolla(dt); aggiornaParcheggio(dt); aggiornaOfficine(dt); aggiornaBelli(dt); }
 
   // posti che si accendono quando un aeroplanino è scelto: luce e bollino che pulsa sulla prossima tappa
@@ -3841,7 +4025,7 @@ const ICONE_AIUTO = {
   tocca: `<svg viewBox="-13 -3 38 38">${MANO}</svg>`,
   segnalino: '<svg viewBox="0 0 24 24"><circle cx="12" cy="9.5" r="7.5" fill="#f2b632"/><path d="M12 5.6v6.4M9.4 9.6 12 12.3l2.6-2.7" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 16.4h6L12 21z" fill="#f2b632"/></svg>',
   scegli: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="10" ry="6.5" fill="none" stroke="#f2b632" stroke-width="2"/><rect x="3.5" y="11" width="17" height="3.4" rx="1.7" fill="#d9d1c2"/><circle cx="12" cy="12" r="4.6" fill="#f4c542"/><circle cx="10.5" cy="11.3" r=".9" fill="#2b2a28"/><circle cx="13.5" cy="11.3" r=".9" fill="#2b2a28"/></svg>',
-  isola: ICONA_LUOGHI.mare, montagna: ICONA_LUOGHI.monti, imprevisti: ICONE_IMP.temporale,
+  isola: ICONA_LUOGHI.mare, montagna: ICONA_LUOGHI.monti, citta: ICONA_LUOGHI.citta, imprevisti: ICONE_IMP.temporale,
   pista: ICONE.pista, decollo: ICONE.decollo, sosta: ICONE.sosta, lavaggio: ICONE.lavaggio, ordine: ICONE.scendi,
   zoom: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#2b2a28" stroke-width="2.2"/><path d="M15.4 15.4l5.2 5.2M7.6 10.5h5.8M10.5 7.6v5.8" stroke="#2b2a28" stroke-width="2.2" stroke-linecap="round"/></svg>',
   fumetto: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12" rx="6" fill="#fff" stroke="#2b2a28" stroke-width="1.6"/><path d="M10 15.6l2 3.4 2-3.4" fill="#fff" stroke="#2b2a28" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8" cy="10" r="2" fill="#e0606f"/><circle cx="12" cy="10" r="2" fill="#5ea7d8"/><circle cx="16" cy="10" r="2" fill="#3a9c74"/></svg>',
