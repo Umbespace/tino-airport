@@ -1291,6 +1291,7 @@ function nome(id, k = 0) {
             : p.replace(/(pista|gate|pompa|officina|lavaggio)/, '$1 ' + n);
 }
 const daPista = id => EN ? nome(id, 1).replace(/^to (the )?/, 'from ') : nome(id, 1).replace(/^alla /, 'dalla ');   // «dalla pista 2»
+const PAUSA = 6, PAUSA_MAX = 25;   // secondi: quanto resta in una piazzola chi ce l'hai mandato tu; quanto lascia passare gli altri, al massimo
 const eSosta = id => !!STAZ[id] && STAZ[id].tipo === 'sosta';
 
 /* ---------------- gli aeroplanini: quattro tipi ----------------
@@ -2227,7 +2228,7 @@ class Aereo {
     this.b = rip ? { ...rip.b } : { scendi: true, sali: true, ...(TEST && Q.has('tutto') ? { pieno: true, officina: true, lavaggio: (giornata(G.giorno).lavaggi || 0) > 0 } : bisogniACaso()) };
     if (!rip) for (const k of tipo.sempre || []) this.b[k] = true;
     const [p0, p1] = tipo.posti; this.pass = rip ? rip.pass : p0 + Math.floor(caso() * (p1 - p0 + 1));
-    this.coda = []; this.dest = null; this.cambio = null; this.da = null; this.rotta = []; this.paz = 1; this.umore = ''; this.perso = false; this.finito = false; this.aspettaPosto = null; this.sbuffo = 0;
+    this.coda = []; this.dest = null; this.cambio = null; this.da = null; this.rotta = []; this.paz = 1; this.umore = ''; this.perso = false; this.finito = false; this.aspettaPosto = null; this.sbuffo = 0; this.parcheggio = null; this.riposa = 0;
     this.nodo = null; this.serv = null; this.t = 0; this.giri = 1.3; this.rollio = 0; this.fermoDa = 0;
     this.battito = 0; this.prossimoBattito = 1 + caso() * 3; this.rimb = 0; this.no = 0; this.toccato = false; this.inPista = false;
     this.timbro = tipo.voce * (0.96 + caso() * 0.08); this.zitto = 0; this.canzone = 0.6;   // ogni aereo ha la voce un filo diversa
@@ -2250,7 +2251,7 @@ class Aereo {
   ripristina(r) {
     const d = r.dove || { k: 'cielo', ang: 0 }, m = this.m;
     this.zitto = G.t + 2;   // appena ripreso non parla subito
-    this.coda = (r.coda || []).filter(x => STAZ[x] || RUNWAY[x]);
+    this.coda = (r.coda || []).filter(x => STAZ[x] || RUNWAY[x]); this.parcheggio = eSosta(r.parcheggio) ? r.parcheggio : null; this.riposa = G.t;
     const aTerra = (nodo, rot) => { this.nodo = nodo; m.position.copy(punto(nodo)); m.rotation.y = rot; this.giri = 0; };
     if ((d.k === 'servizio' || d.k === 'posto' || d.k === 'contento' || d.k === 'fermo') && STAZ[d.st || d.nodo] && OCC[d.st || d.nodo]) d.k = 'cielo';   // (non dovrebbe succedere)
     if (d.k === 'servizio' || d.k === 'posto') {
@@ -2451,11 +2452,16 @@ class Aereo {
     // tappe). Mai una piazzola occupata: aspettare di entrarci lo teneva fermo dov'era, e tre aerei potevano bloccarsi a vicenda
     const occ = x => (OCC[x] && OCC[x] !== this) || G.aerei.some(o => o !== this && o.inPiazzola(x));
     if (eSosta(P) && occ(P)) return null;
+    // (27/12 pomeriggio: «non riesco a deviare in corsa gli aerei nella piazzola di sosta, è come se gli facessi il solletico») prima
+    // chi stava già andando, e chi aveva la tappa libera, rifiutava. Adesso una piazzola libera va sempre bene: ci va, ci resta un
+    // momento (vedi inPausa) e la tappa dopo resta sua. voluta: la tappa era libera, ce l'hai mandato apposta
     if (eSosta(P) && L.length) {
-      if (this.inViaggio() || (eSosta(this.nodo) && !this.serv)) return null;   // sta già andando, o è già in una piazzola
-      if (eSosta(L[0])) return { i: 0 };                                         // andava ad aspettare in un'altra piazzola
-      return occ(L[0]) || this.aspettaPosto === L[0] ? { i: 0, prima: true } : null;
+      if (L[0] === P || (eSosta(this.nodo) && !this.inViaggio())) return null;   // ci sta già andando, o è già in una piazzola
+      if (eSosta(L[0])) return { i: 0, voluta: true };                            // andava ad aspettare in un'altra piazzola
+      return { i: 0, prima: true, voluta: !(occ(L[0]) || this.aspettaPosto === L[0]) };
     }
+    // è fermo nella piazzola dove l'hai mandato tu: toccando la sua prossima tappa, se è libera, ci va subito
+    if (L[0] === P && this.parcheggio && this.parcheggio === this.nodo && !occ(P)) return { i: 0, subito: true };
     // un posto che va bene come tappa successiva si aggiunge in fondo: così le tappe si toccano una dopo l'altra
     if (this.prenotabili().includes(P)) return { i: -1 };
     if (L.includes(P)) return null;   // è già una sua tappa (toccato due volte): non cambia niente
@@ -2475,6 +2481,7 @@ class Aereo {
     if (c.partenza) {
       this.pistaVoluta = P; flash(this.nome + tr(' partirà ', ' will take off ') + daPista(P)); this.aggiornaFumetto(); return true;
     }
+    if (c.subito) { this.parcheggio = null; this.provaPrenotazione(); flash(this.nome + tr(' va ', ' goes ') + nome(P, 1)); return true; }
     if (c.auto) { const p = PISTE.find(liberaPerAtterrare) || PISTE[0]; this.pistaAuto = p; this.prenota(p); }   // la pista la sceglie da solo, poi il posto toccato
     if (c.i < 0) { if (RUNWAY[P]) this.pistaAuto = null; this.prenota(P); return true; }
     if (RUNWAY[P]) { this.coda[0] = P; this.pistaAuto = null; this.aspettaPosto = null; flash(this.nome + tr(' cambia pista: va ', ' changes runway: goes ') + nome(P, 1)); this.provaPrenotazione(); this.aggiornaFumetto(); return true; }
@@ -2486,6 +2493,7 @@ class Aereo {
         else { this.motivoNo = eSosta(P) ? tr('Le piazzole di sosta sono tutte occupate', 'All parking spots are busy') : occupatoDetto(P) + tr(': scegline uno libero', ': choose a free one'); return false; }
       }
     }
+    if (c.i === 0) this.parcheggio = c.voluta ? P : null;
     if (c.prima) L.splice(c.i, 0, P); else L[c.i] = P;   // la piazzola si mette prima della tappa che aspetta
     if (c.toglie) L.splice(c.i + 1, 1);                 // il posto nuovo prende anche il posto di quello che aspettava
     // le tappe dopo restano solo se hanno ancora senso
@@ -2557,6 +2565,7 @@ class Aereo {
   }
   prenota(st) {
     const prima = G.flashTesto;
+    if (!this.coda.length) this.parcheggio = null;   // (era in sosta senza una meta: adesso ce l'ha, e ci va subito)
     this.coda.push(st);
     if (this.stato === 'fermo' || this.stato === 'cerchio' || this.stato === 'arriva') this.provaPrenotazione();
     // se non ci va subito, il messaggio dice dove andrà (e se adesso quel posto è occupato)
@@ -2566,8 +2575,15 @@ class Aereo {
     }
     this.aggiornaFumetto();
   }
+  // è nella piazzola dove l'hai mandato tu: ci resta almeno qualche secondo, e lascia passare chi ha prenotato lo stesso posto (al
+  // massimo per un po', così non si aspetta mai a vicenda). Poi riparte da solo
+  inPausa() {
+    if (!this.parcheggio || this.nodo !== this.parcheggio) return false;
+    const st = this.coda.find(x => STAZ[x]), da = G.t - this.riposa;
+    return da < PAUSA || (da < PAUSA_MAX && G.aerei.some(o => o !== this && !o.perso && !o.finito && !o.parcheggio && o.coda.find(x => STAZ[x] && !eSosta(x)) === st));
+  }
   provaPrenotazione() {
-    let st = this.coda[0]; if (!st) return;
+    let st = this.coda[0]; if (!st || this.inPausa()) return;
     const occupato = x => (OCC[x] && OCC[x] !== this) || (RUNWAY[x] && (RUNWAY[x].via || IMPR.niente.atterraggi()));
     // (27/12) il posto che hai scelto tu resta quello: prima, se era occupato, l'aereo andava da solo in un altro uguale (un'altra
     // pista, un altro gate…) e sembrava che il gioco cambiasse la destinazione. Si cambia da solo solo la pista che ha scelto lui
@@ -2578,7 +2594,7 @@ class Aereo {
     }
     // (27/12) una piazzola serve solo per aspettare: se la tappa dopo è già libera ci va dritto; e se la piazzola è occupata
     // non aspetta di entrarci (resterebbe fermo dov'è, magari su un posto che serve a un altro): aspetta la tappa dopo
-    if (eSosta(st) && STAZ[this.coda[1]] && (occupato(st) || !occupato(this.coda[1]))) { this.coda.shift(); st = this.coda[0]; }
+    if (eSosta(st) && STAZ[this.coda[1]] && (occupato(st) || (st !== this.parcheggio && !occupato(this.coda[1])))) { this.coda.shift(); st = this.coda[0]; }
     if (occupato(st)) {   // il posto è occupato: aspetta il suo turno (e si spazientisce), senza scontrarsi
       if (this.aspettaPosto !== st) { this.aspettaPosto = st; this.aspettaDa = G.t; flash(occupatoDetto(st) + ': ' + this.nome + (IMPR.detto(st) ? tr(' aspetta', ' waits') : tr(' aspetta il suo turno', ' waits for its turn'))); }
       if (this.suPista()) this.vaiInSosta();   // non resta sulla pista: va ad aspettare in una piazzola
@@ -2597,6 +2613,7 @@ class Aereo {
   vai(dove) {
     if (dove === this.nodo) { OCC[dove] = this; this.dest = dove; this.arrivato(dove); return; }   // è già lì (ha cambiato idea prima di partire)
     const nodi = strada(this.nodo, dove);
+    if (dove !== this.parcheggio) this.parcheggio = null;
     this.libera(); OCC[dove] = this; this.dest = dove; this.da = this.nodo;
     const wps = conRampe(nodi.map((n, i) => ({ p: punto(n), v: i === nodi.length - 1 ? 0.3 : V_TAXI, r: 1.2 })), V_TAXI);
     this.nodo = null;
@@ -2643,7 +2660,7 @@ class Aereo {
 
   /* ---- i servizi ---- */
   inizia(st, ripresa) {   // ripresa: partita ripresa o aeroporto ricostruito dopo un acquisto (niente pazienza in regalo)
-    this.dest = null; this.serv = { st };
+    this.dest = null; this.serv = { st }; this.riposa = G.t;
     if (!ripresa && this.paz < 0.6) { this.paz = Math.min(1, this.paz + PAZ.arrivo); this.cambiaUmore(); }   // (anche nelle piazzole di sosta, dal 27/12)
     if (caso() < 0.4) this.parla('sbuffo-2', { vol: 0.6 });
     this.stato = 'servizio'; this.prossimoServizio();
@@ -2831,9 +2848,7 @@ class Aereo {
     const b = this.bisogniFuturi();
     if (eSosta(st)) {
       if (eSosta(this.nodo) && !this.inViaggio()) return tr('È già in una piazzola di sosta', 'It is already in a parking spot');
-      if (this.inViaggio() && eSosta(this.da)) return tr('Esce adesso da una piazzola di sosta', 'It is just leaving a parking spot');
       if ((OCC[st] && OCC[st] !== this) || G.aerei.some(o => o !== this && o.inPiazzola(st))) return tr('Questa piazzola di sosta è occupata', 'This parking spot is busy');
-      if (this.tappe().length) return tr('La sua prossima tappa è libera: non serve aspettare', 'Its next stop is free: no need to wait');
       return tr('Dopo ha finito: non serve aspettare', 'After that it is done: no need to wait');
     }
     if (!STAZ[st].bisogni.some(k => b[k])) return tr('Lì non gli serve', 'It does not need that');
@@ -3801,7 +3816,7 @@ function fotografa() {
     if (a.perso) { persi++; continue; }        // se ne stava già andando arrabbiato
     if (a.inPista) { partiti++; continue; }    // stava già decollando
     const pistaMia = PISTE.find(p => OCC[p] === a);
-    const r = { tipo: a.tipo.id, nome: a.nome, trav: TRAVESTIMENTI.indexOf(a.trav), b: { ...a.b }, pass: a.pass, paz: +a.paz.toFixed(4), finito: a.finito, timbro: a.timbro, coda: a.coda.slice(), pistaVoluta: a.pistaVoluta || null, ...(a.ospite ? { ospite: true } : {}) };
+    const r = { tipo: a.tipo.id, nome: a.nome, trav: TRAVESTIMENTI.indexOf(a.trav), b: { ...a.b }, pass: a.pass, paz: +a.paz.toFixed(4), finito: a.finito, timbro: a.timbro, coda: a.coda.slice(), pistaVoluta: a.pistaVoluta || null, parcheggio: a.parcheggio, ...(a.ospite ? { ospite: true } : {}) };
     if (a.serv) r.dove = { k: 'servizio', st: a.serv.st, sk: a.serv.k, t: +(a.serv.t || 0).toFixed(2) };
     else if (a.finito) r.dove = a.stato === 'contento' && STAZ[a.nodo] ? { k: 'contento', st: a.nodo } : { k: 'pista' };
     else if (a.meta()) r.dove = { k: 'posto', st: a.meta() };

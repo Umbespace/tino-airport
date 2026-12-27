@@ -13,7 +13,9 @@ let AC=null, CTX=null;
 const BUF={}, attese={};
 function live(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume();return AC}
 function C(){return CTX||live()}
-const base=(document.currentScript&&document.currentScript.src||location.href).replace(/[^/]*$/,'');
+const mio=document.currentScript&&document.currentScript.src||location.href, base=mio.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
+// (27/12 pomeriggio) lo stesso numero di versione di suoni.js: se no, cambiato un suono, il browser poteva far sentire quello vecchio
+const VERS=(mio.match(/suoni\.js(\?v=[^&#]*)/)||['',''])[1];
 
 /* nome → file. Scelti il 24/12/2026 fra più versioni
    (atterraggio B, decollo A, pieno C, officina A; il lavaggio B il 25/12); la ricetta è in strumenti/effetti.py */
@@ -40,7 +42,7 @@ function carica(nome){
   if(!FILE[nome])return Promise.resolve(null);
   if(!attese[nome]){
     const Off=window.OfflineAudioContext||window.webkitOfflineAudioContext, dec=new Off(1,1,44100);
-    attese[nome]=fetch(base+FILE[nome]).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})
+    attese[nome]=fetch(base+FILE[nome]+VERS).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})
       .then(ab=>new Promise((ok,ko)=>dec.decodeAudioData(ab,ok,ko))).then(b=>BUF[nome]=b)
       .catch(()=>{delete attese[nome];return null});   // non è arrivato: si riprova la prossima volta che serve
   }
