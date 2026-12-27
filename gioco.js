@@ -12,7 +12,7 @@ import * as THREE from './vendor/three.module.js';
 import { TRAVESTIMENTI, scegliTravestimento, vesti, mettiUmore } from './travestimenti.js';
 import { apriTutorial, tutorialAperto, disegnoCarta, MANO } from './tutorial.js';
 import { creaImprevisti, ICONE_IMP } from './imprevisti.js';
-import { creaVolo, creaArrivo } from './volo.js';
+import { creaVolo, creaArrivo, creaLontano } from './volo.js';
 
 const Q = new URLSearchParams(location.search);
 // (27/12) il video introduttivo: ?volo. È il gioco vero, con gli attori messi in scena e la camera che vola come un elicottero
@@ -2906,7 +2906,7 @@ class Aereo {
     if (!this.m.parent) return;   // è appena sparito
     this.aggiornaFumetto();
     // la pazienza: il timer nel fumetto
-    if (!this.perso && !this.finito && this.stato !== 'arriva') {
+    if (!this.perso && !this.finito && this.stato !== 'arriva' && !guarda()) {   // (chi guarda il panorama non fa spazientire nessuno)
       const aspetta = this.stato === 'cerchio' || this.stato === 'fermo';
       let v = aspetta ? 1 / (this.tipo.pazienza * PAZIENTI) : 1 / PAZ.lavoro;
       if (aspetta && NEG.livelli.sala) v *= 0.85;
@@ -2916,7 +2916,7 @@ class Aereo {
       if (aspetta && this.ospite) v *= 1.35;   // l'ospite speciale ha fretta
       this.paz = Math.max(0, this.paz - v * dt);
     }
-    segnaAttesa(this, dt);
+    if (!guarda()) segnaAttesa(this, dt);
     this.cambiaUmore();
     // canta: arriva allegro; mentre aspetta (in cielo o fermo) ogni tanto canticchia
     const inAttesa = this.stato === 'arriva' || this.stato === 'cerchio' || (this.stato === 'fermo' && !this.finito);
@@ -3105,14 +3105,14 @@ function comanda(h) {
 tela.addEventListener('pointerdown', e => {
   if (G.pausa || VETRINA) return;
   SUONI.sblocca();
-  if (e.pointerType === 'mouse' && ZOOM.k <= 1) { if (e.button === 0) toccoSulGioco(e.clientX, e.clientY); return; }
+  if (e.pointerType === 'mouse' && ZOOM.k <= 1 && !PAN.p) { if (e.button === 0) toccoSulGioco(e.clientX, e.clientY); return; }
   prendiDito(e);
 });
 // un dito (o il mouse, con lo zoom) che tocca il gioco; fai: cosa succede se è un tocco senza trascinare (se no si guarda cosa c'è sotto)
 function prendiDito(e, fai) {
   // (27/12, tarda sera) il primo dito che tocca: non ce ne sono altri. Se di uno di prima non si è saputo che si è alzato, si dimentica
   // qui: se no restava «appoggiato» per sempre e ogni tocco dopo sembrava uno zoom con due dita
-  if (e.isPrimary) ZOOM.dita.clear();
+  if (e.isPrimary) { ZOOM.dita.clear(); panoramaLascia(false); }
   try { tela.setPointerCapture(e.pointerId); } catch (er) { }
   ZOOM.dita.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), fai });
   iniziaPresa(ZOOM.dita.size === 1);
@@ -3149,6 +3149,28 @@ function toccoSulPrato(x, y) {
 }
 // il tocco (non trascinato) sul gioco: l'aereo, il posto, o il prato
 function toccoSulGioco(x, y) { const h = colpisci(x, y); if (!h || (!h.aereo && (!h.bersaglio || !G.sel))) toccoSulPrato(x, y); else ZOOM.vuoto = null; comanda(h); }
+/* ---------------- il panorama (27/12 pomeriggio: «aggiungi anche lo zoom con due dita per vedere il panorama») ----------------
+   Dalla vista intera, due dita che si stringono ancora (o la rotellina) allontanano e abbassano la camera, fino a vedere l'orizzonte:
+   il mare attorno all'isola, le montagne, la città. Un dito gira la vista; un tocco, le due dita che si allargano o la lente tornano al
+   gioco. Intanto gli aeroplanini si muovono, ma la pazienza è ferma e non ne arrivano altri: si guarda con calma.
+   p = quanto si è lontani adesso (0 il gioco, 1 il panorama); m = dove si sta andando; dita = lo stanno decidendo le dita */
+const PAN = { p: 0, m: 0, az: innerWidth < innerHeight * 0.8 ? 0.14 : 0.3, el: 0.3, dita: false, acceso: false, L: null, mira: V(0, 0, 0), rot: { t: 0, z0: 1, fine: 0 } }, PAN_VISTO = 'aeroportino.panorama';
+const guarda = () => PAN.p > 0.15 || PAN.m === 1;
+const panoramaDa = z => clamp((0.96 - z) / 0.42, 0, 1);   // z: di quanto si sono strette le dita (1 = la vista intera)
+function panoramaDito(p) { PAN.dita = true; PAN.p = PAN.m = p; }
+function panoramaLascia(era) { if (!PAN.dita) return; PAN.dita = false; PAN.m = PAN.p > (era ? 0.72 : 0.28) ? 1 : 0; if (PAN.m) try { localStorage.setItem(PAN_VISTO, '1'); } catch (e) { } }
+function panoramaVia() { Object.assign(PAN, { p: 0, m: 0, dita: false }); aggiornaPanorama(0); }   // subito, senza movimento
+function aggiornaPanorama(dt) {
+  if (!PAN.dita && PAN.p !== PAN.m) { const d = PAN.m - PAN.p, passo = Math.max(Math.abs(d) * (1 - Math.exp(-dt * 6)), dt * 0.4); PAN.p = Math.abs(d) <= passo ? PAN.m : PAN.p + Math.sign(d) * passo; }
+  const si = PAN.acceso = PAN.p > 0; document.body.classList.toggle('panorama', PAN.p > 0.03);
+  if (!si) { if (PAN.L) PAN.L.accendi(false); if (!PAN.m) { PAN.az = innerWidth < innerHeight * 0.8 ? 0.14 : 0.3; PAN.el = 0.3; } return; }
+  if (!PAN.L) PAN.L = creaLontano({ THREE, V, clamp, scena, camera, terra: TERRA, mesh, FUORI, LUOGO, MIRA, DIR_CAM });
+  const B = ZOOM.base || camera, piedi = innerWidth < innerHeight * 0.8, H = B.top - B.bottom; PAN.L.accendi(true);
+  PAN.mira.set(DISP ? (DISP.xa + DISP.xb) / 2 : 0, 0, ((DISP ? DISP.zS : 8) - (piedi ? 6 : 14)) / 2);
+  // (in verticale più lontano, se no l'aeroporto esce dai lati, e più dall'alto; girando ci si alza ancora un po', sopra a quello che c'è davanti)
+  PAN.L.punta(1 - PAN.p, { az: PAN.az, el: Math.min(0.95, PAN.el + (piedi ? 0.12 : 0) + 0.2 * Math.max(0, Math.abs(PAN.az) - 0.3)), vede: piedi ? Math.max(88, H * 1.75) : Math.max(44, H * 1.25), fov: piedi ? 58 : 44, mira: PAN.mira });
+  PAN.L.cielo.material.color.setScalar(clamp(emisfero.intensity / 1.25, 0.5, 1.1));   // col temporale si scurisce anche il cielo
+}
 const ZOOM_VISTO = 'aeroportino.zoom';
 function zoomUsato() { try { localStorage.setItem(ZOOM_VISTO, '1'); } catch (e) { } }
 function vistaDa(px, py) {   // il punto dello schermo nella vista della camera
@@ -3179,7 +3201,7 @@ function iniziaPresa(tocco) {   // la presa riparte ogni volta che cambia il num
   if (!d.length) { ZOOM.presa = null; return; }
   if (d.length > 1) { ZOOM.meta = null; zoomUsato(); }
   const mx = d.reduce((t, f) => t + f.x, 0) / d.length, my = d.reduce((t, f) => t + f.y, 0) / d.length;
-  ZOOM.presa = { tocco: tocco && d.length === 1, k0: ZOOM.k, d0: d.length > 1 ? Math.max(20, Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y)) : 0, p: vistaDa(mx, my) };
+  ZOOM.presa = { era: PAN.p > 0, z0: PAN.p > 0 ? 0.96 - 0.42 * PAN.p : ZOOM.k, az0: PAN.az, el0: PAN.el, mx, my, tocco: tocco && d.length === 1, k0: ZOOM.k, d0: d.length > 1 ? Math.max(20, Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y)) : 0, p: vistaDa(mx, my) };
 }
 // (27/12, tarda sera) il dito si segue su tutta la pagina, non sulla tela: con Safari un dito appoggiato su un fumetto o su un segnalino
 // resta loro anche dopo setPointerCapture, e alla tela non arrivava mai che si era alzato: sull'iPhone non si sceglieva più niente
@@ -3187,26 +3209,40 @@ window.addEventListener('pointermove', e => {
   const f = ZOOM.dita.get(e.pointerId), P = ZOOM.presa; if (!f || !P) return;
   f.x = e.clientX; f.y = e.clientY;
   // quanto può scivolare il dito ed essere ancora un tocco: poco solo se con lo zoom si può trascinare la vista
-  if (P.tocco && Math.hypot(f.x - f.x0, f.y - f.y0) > (ZOOM.k <= 1 ? 28 : f.fai ? 20 : 10)) P.tocco = false;
+  if (P.tocco && Math.hypot(f.x - f.x0, f.y - f.y0) > (ZOOM.k <= 1 && !PAN.p ? 28 : f.fai ? 20 : 10)) P.tocco = false;
   if (P.tocco) return;
   const d = [...ZOOM.dita.values()], mx = d.reduce((t, q) => t + q.x, 0) / d.length, my = d.reduce((t, q) => t + q.y, 0) / d.length;
+  // il panorama: solo se le dita partono dalla vista intera (chi torna indietro da vicino si ferma lì, senza finirci per sbaglio)
+  if (d.length > 1 && (P.era || P.z0 < 1.03)) {
+    const z = P.z0 * Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y) / P.d0, p = panoramaDa(z);
+    if (P.era || p > 0 || PAN.p > 0) { panoramaDito(p); return; }
+  }
+  if (P.era) { if (d.length === 1 && PAN.m) { PAN.az = clamp(P.az0 - (mx - P.mx) / tela.clientWidth * 1.9, -1, 1); PAN.el = clamp(P.el0 + (my - P.my) / tela.clientHeight * 0.9, 0.17, 0.85); } return; }
   zoomA(d.length > 1 ? P.k0 * Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y) / P.d0 : ZOOM.k, P.p, mx, my);
 });
 function finePresa(e) {
   const f = ZOOM.dita.get(e.pointerId); if (!f) return;
   const P = ZOOM.presa; ZOOM.dita.delete(e.pointerId);
-  if (P && P.tocco && e.type === 'pointerup' && !G.pausa && (f.fai || performance.now() - f.t0 < 800)) { if (f.fai) f.fai(); else toccoSulGioco(f.x, f.y); }
+  if (P && ZOOM.dita.size === 1) panoramaLascia(P.era);
+  if (P && P.tocco && PAN.p > 0) { if (e.type === 'pointerup' && !G.pausa) PAN.m = 0; }   // un tocco nel panorama: si torna a giocare
+  else if (P && P.tocco && e.type === 'pointerup' && !G.pausa && (f.fai || performance.now() - f.t0 < 800)) { if (f.fai) f.fai(); else toccoSulGioco(f.x, f.y); }
   iniziaPresa(false);   // con le dita che restano si continua a trascinare, mai un tocco
 }
 window.addEventListener('pointerup', finePresa); window.addEventListener('pointercancel', finePresa);
 tela.addEventListener('wheel', e => {
   if (VETRINA || G.pausa) return; e.preventDefault();
+  // il panorama anche con la rotellina: solo se si comincia a girarla dalla vista intera
+  const o = performance.now(), R = PAN.rot; if (o - R.t > 220) R.z0 = PAN.p > 0 ? 0 : ZOOM.k <= 1.001 ? 1 : 2; R.t = o;
+  if (R.z0 === 0 || PAN.p > 0 || (R.z0 === 1 && ZOOM.k <= 1 && e.deltaY > 0)) {
+    panoramaDito(clamp(PAN.p + e.deltaY * (e.ctrlKey ? 0.02 : 0.0034), 0, 1)); clearTimeout(R.fine); R.fine = setTimeout(() => panoramaLascia(R.z0 === 0), 170); return;
+  }
   zoomA(ZOOM.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0018)), vistaDa(e.clientX, e.clientY), e.clientX, e.clientY);
 }, { passive: false });
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault());   // (Safari: niente zoom della pagina)
 // la lente: col più si vede da vicino l'aereo scelto (o quello che aspetta te), col meno di nuovo tutto
 document.getElementById('b-zoom').addEventListener('click', () => {
   if (G.pausa || VETRINA) return;
+  if (PAN.p > 0) { PAN.m = 0; return; }
   if (ZOOM.k > 1 || (ZOOM.meta && ZOOM.meta.k > 1)) { vistaTutta(); return; }
   const a = piuUrgente(); tmpP.copy(a ? a.m.position : MIRA).applyMatrix4(camera.matrixWorldInverse); vistaSu({ x: tmpP.x, y: tmpP.y });
 });
@@ -3425,6 +3461,7 @@ function consiglio() {
     return x.inViaggio() ? x.nome + tr(' va ', ' is going ') + nome(x.meta(), 1) + tr(' · per cambiare o prenotare tocca ', ' · to change or book, tap ') + elenco(v) : tr('Prenota la prossima tappa di ', 'Book the next stop for ') + x.nome + tr(': tocca ', ': tap ') + elenco(v);
   };
   if (VETRINA) t = Q.get('vetrina') === 'umori' ? tr('Gli umori: contento, aspetta, impaziente, arrabbiato', 'The moods: happy, waiting, impatient, angry') : Q.get('vetrina') === 'tipi' ? tr('Gli aeroplanini: Pippo, Lilla, Bruno, Gigia, Ondina, Fiocco e Saetta', 'The little planes: Pippo, Lilla, Bruno, Gigia, Ondina, Fiocco and Saetta') : tr('La vetrina dei travestimenti', 'The costume parade');
+  else if (PAN.m === 1 || PAN.p > 0.3) t = tr('Trascina per guardarti intorno, tocca per tornare a giocare', 'Drag to look around, tap to go back to the game');
   else if (G.flash > 0) t = G.flashTesto;
   else if (G.sel && G.sel === a && prossimaTappa(a)) t = prossimaTappa(a);
   else if (!a) t = G.fine ? '' : G.partiti + G.persi === 0 ? tr('Arriva un aeroplanino…', 'A little plane is coming…') : G.ultimoPerso ? tr('Peccato… arriva il prossimo', 'Too bad… here comes the next one') : tr('Buon viaggio! Arriva il prossimo…', 'Have a good trip! Here comes the next one…');
@@ -3531,6 +3568,7 @@ function carta(titolo, righe, bottoni, tipo = '', disegno = tipo) {
   $('giorno').querySelector('.scorre').scrollTop = 0;
 }
 function iniziaGiornata(n) {
+  panoramaVia();
   if (!TEST) cancellaPartita();
   for (const a of [...G.aerei]) a.sparisci(true);
   Object.assign(G, { giorno: n, arrivati: 0, partiti: 0, persi: 0, passeggeri: 0, pacchi: 0, prossimo: 1.2, fine: false, sel: null, inizio: G.t, ultimoPerso: false, primoNuovo: null, extra: 0, mance: 0, nomi: [] }); IMPR.pulisci(); nuovaAttesa();
@@ -3700,7 +3738,7 @@ function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cam
   disegna();
 }
 // dopo un acquisto a metà giornata: l'aeroporto si ricostruisce e ogni aereo torna dov'era (come quando si riprende una partita salvata)
-function ricostruisci() { riprendiPartita(fotografa()); }
+function ricostruisci() { panoramaVia(); riprendiPartita(fotografa()); }
 
 // su iPhone e iPad, aperto in Safari: come metterlo sulla schermata Home (lì è a tutto schermo e funziona anche senza rete)
 const daHome = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? !navigator.standalone && !matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches : false;
@@ -3894,15 +3932,15 @@ function giro(ora) {
   misuraFatica(ora - ultimo);
   const dtReale = G.corri ? 0.05 : Math.min(0.05, (ora - ultimo) / 1000); ultimo = ora;   // (corri: nelle prove del video, per arrivare prima al punto da guardare)
   const dt = G.pausa ? 0 : dtReale * VEL;
-  G.t += dt; G.flash -= dtReale; aggiornaZoom(dtReale);
+  G.t += dt; G.flash -= dtReale; aggiornaZoom(dtReale); if (PAN.p > 0 || PAN.m || PAN.acceso) aggiornaPanorama(dtReale);
 
   // gli arrivi della giornata: uno ogni tanto, mai più di «insieme» nello stesso momento
   if (!VETRINA && !FILM && !G.fine && !G.pausa) {
     const cfg = giornata(G.giorno);
     if (G.arrivati < cfg.aerei) {
-      G.prossimo -= dt;
+      if (!guarda()) G.prossimo -= dt;
       if (!G.aerei.length) G.prossimo = Math.min(G.prossimo, 2.5);
-      if (G.prossimo <= 0 && G.aerei.length < cfg.insieme) {
+      if (G.prossimo <= 0 && !guarda() && G.aerei.length < cfg.insieme) {
         G.aerei.push(new Aereo(sceltaTipo(cfg))); G.arrivati++; IMPR.arrivato(G.aerei[G.aerei.length - 1]); aggiornaConti();
         G.prossimo = cfg.ogni * (0.8 + caso() * 0.4);
       }
@@ -3911,6 +3949,11 @@ function giro(ora) {
   if (TEST && !Q.has('mano')) { autopilota(); IMPR.autopilota(); }   // (con «mano» nella prova si gioca a mano: serve a provare i tocchi)
   if ((traSalva -= dtReale) <= 0) { traSalva = 4; if (!G.pausa) salvaPartita(); }   // si salva da sola ogni 4 secondi di gioco
   for (const a of [...G.aerei]) a.aggiorna(dt);
+  // nel panorama si vede oltre il bordo da cui gli aerei entrano ed escono: lì rimpiccioliscono, come chi si perde in lontananza
+  for (const a of G.aerei) if (PAN.p > 0 || a.piccolo) {
+    const q = PAN.p > 0 && a.p && a.m.position.y > 5 ? a.stato === 'decolla' ? clamp((a.p.L - a.p.s) / 9, 0.01, 1) : a.stato === 'arriva' ? clamp(a.p.s / 5, 0.01, 1) : 1 : 1;
+    a.piccolo = q < 1; a.m.scale.setScalar(a.scala * q);
+  }
   const dp = ARRIVO ? dtReale : dt;   // (nel volo d'arrivo il gioco è in pausa ma il panorama si muove)
   aggiornaGocce(dt); aggiornaLavaggi(dt); aggiornaTraffico(dp); aggiornaMare(dp); aggiornaMonti(dp); aggiornaCitta(dp);
   if (!VETRINA) { aggiornaImbarchi(dt); aggiornaPedoni(dt); aggiornaFolla(dt); aggiornaParcheggio(dt); aggiornaOfficine(dt); aggiornaBelli(dt); }
@@ -3942,13 +3985,19 @@ function giro(ora) {
   if (ARRIVO) ARRIVO.aggiorna(dtReale);
   IMPR.aggiorna(dt);
   // in pausa il campo è fermo dietro la finestra: si ridisegna 5 volte al secondo invece di 60, e la batteria dura di più
-  if (!G.pausa || TEST || FILM || ARRIVO || VETRINA || ora - disegnato > 200) { renderer.render(scena, ARRIVO ? ARRIVO.cam : camera); disegnato = ora; }
+  if (!G.pausa || TEST || FILM || ARRIVO || VETRINA || PAN.p !== PAN.m || ora - disegnato > 200) { renderer.render(scena, ARRIVO ? ARRIVO.cam : PAN.p > 0 ? PAN.L.cam : camera); disegnato = ora; }
   aggiornaBollini(ok, prossimi); suggerisci(dt);
   aggiornaManina(prossimi);
   // (27/12 sera) una volta sola, dalla giornata 2, sugli schermi da toccare: il suggerimento dello zoom
   if (!G.pausa && !G.fine && G.giorno > 1 && G.t - G.inizio > 6 && G.flash <= 0 && !G.zoomDetto && !TEST && !VETRINA) {
     G.zoomDetto = true; let visto = '1'; try { visto = localStorage.getItem(ZOOM_VISTO); } catch (e) { }
     if (!visto && matchMedia('(pointer: coarse)').matches) { flash(tr('Allarga due dita per vedere da vicino', 'Spread two fingers to look closer')); G.flash = 6; zoomUsato(); }
+  }
+
+  // e una volta sola il panorama, più avanti nella stessa giornata
+  if (!G.pausa && !G.fine && G.giorno > 1 && G.t - G.inizio > 28 && G.flash <= 0 && !G.panDetto && !G.sel && ZOOM.k <= 1 && !TEST && !VETRINA) {
+    G.panDetto = true; let visto = '1'; try { visto = localStorage.getItem(PAN_VISTO); } catch (e) { }
+    if (!visto && matchMedia('(pointer: coarse)').matches) { flash(tr('Stringi due dita: si vede il panorama', 'Pinch two fingers to see the view')); G.flash = 6; try { localStorage.setItem(PAN_VISTO, '1'); } catch (e) { } }
   }
 
   // fumetti sopra gli aerei
@@ -4015,7 +4064,7 @@ if (TEST) window.addEventListener('error', e => { document.title = 'TEST KO ' + 
 
 /* ---------------- gli imprevisti (27/12): vedi imprevisti.js ---------------- */
 const IMPR = creaImprevisti({ THREE, V, clamp, tr, TEST, Q, VETRINA, G, OCC, STAZ, RUNWAY, PISTE, CENTRO, scena, camera, tela, strato, mesh, goccia, MAT_LUCE, MAT_SPRUZZO, sole, emisfero, SUONI,
-  semeCasuale, nome, carta, giornata, raggioGiro: () => RAGGIO, base: { sole: sole.intensity, emisfero: emisfero.intensity }, luogo: QUI, caldo: () => NEG.livelli.riscaldo || 0, scaldaPista, vistaIntera: () => ZOOM.base || camera, disegno: d => { $('g-disegno').innerHTML = d; } });
+  semeCasuale, nome, carta, giornata, raggioGiro: () => RAGGIO, base: { sole: sole.intensity, emisfero: emisfero.intensity }, luogo: QUI, caldo: () => NEG.livelli.riscaldo || 0, scaldaPista, vistaIntera: () => ZOOM.base || camera, lontano: () => PAN.p > 0 && PAN.L ? PAN.L.cam : null, disegno: d => { $('g-disegno').innerHTML = d; } });
 
 /* ---------------- si parte ---------------- */
 G.giorno = Math.max(1, Number(Q.get('giorno')) || Number(localStorage.getItem(SALVA)) || 1);
@@ -4062,5 +4111,5 @@ if (primaVolta || Q.has('tutorial')) apriGuida(primaVolta, Math.max(0, (Number(Q
 // la manina: la prima giornata, finché non ha fatto il suo lavoro (per provarla: ?manina)
 if ((G.giorno === 1 && !TEST && !VETRINA && !localStorage.getItem('aeroportino.manina')) || Q.has('manina')) avviaManina();
 requestAnimationFrame(giro);
-window.GIOCO = { VOLO, arrivo: () => ARRIVO, IMPR, ATTESE, AIUTO, acquistoUtile, acquistoConsigliato, disposizione: () => DISP, ZOOM, IN_VETRINA, MANINA: () => MANINA, apriGuida, avviaManina, NODI, ARCHI, aggiornaConti, quanti, INVITO, PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
+window.GIOCO = { VOLO, arrivo: () => ARRIVO, IMPR, ATTESE, AIUTO, acquistoUtile, acquistoConsigliato, disposizione: () => DISP, ZOOM, PAN, IN_VETRINA, MANINA: () => MANINA, apriGuida, avviaManina, NODI, ARCHI, aggiornaConti, quanti, INVITO, PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
   persone: () => ({ folla: { ...FOLLA }, pedoni: PEDONI.length, auto: PARCHEGGIO ? PARCHEGGIO.mobili.filter(m => m.attiva).length : -1, finestre: TERM ? TERM.finestre.length : -1, officine: Object.values(OFFICINE).map(o => +o.att.toFixed(2)) }) };

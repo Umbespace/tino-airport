@@ -368,8 +368,9 @@ export function creaImprevisti(X) {
     const pi = clamp((tp - 0.3) / 0.7, 0, 1), fi = clamp((bu - 0.15) / 0.85, 0, 1), vv = clamp((ve - 0.3) / 0.7, 0, 1);
     davanti.visible = pi > 0 || fi > 0 || vv > 0; pioggia.visible = pi > 0; fiocchi.visible = fi > 0; raffiche.visible = vv > 0;
     if (davanti.visible) {
-      davanti.position.copy(camera.position); davanti.quaternion.copy(camera.quaternion);
-      const Z = X.vistaIntera(), W = Z.right - Z.left, H = Z.top - Z.bottom, k = Math.min(W, H * 1.4) / 34;   // k: le gocce hanno la stessa grandezza su ogni schermo
+      const Z = X.vistaIntera(), W = Z.right - Z.left, H = Z.top - Z.bottom, lon = X.lontano(), oc = lon || camera; davanti.position.copy(oc.position); davanti.quaternion.copy(oc.quaternion); davanti.scale.set(1, 1, 1);
+      if (lon) { const q = 80 * Math.tan(lon.fov * Math.PI / 360) / H; davanti.scale.set(q, q, 1); davanti.translateX(-(Z.left + Z.right) / 2 * q); davanti.translateY(-(Z.top + Z.bottom) / 2 * q); }   // (nel panorama: a 40 unità dall'occhio, grande quanto lo schermo)
+      const k = Math.min(W, H * 1.4) / 34;   // k: le gocce hanno la stessa grandezza su ogni schermo
       if (pi > 0) { QR.setFromAxisAngle(V(0, 0, 1), -0.16); pioggia.material.opacity = 0.8 * pi;
         gocce.forEach((g, i) => { g.y -= dt * g.v * 1.25; g.x -= dt * g.v * 0.2 * H / W; if (g.y < 0) { g.y += 1; g.x = casoV(); } if (g.x < 0) g.x += 1; SC.set(k, k, 1); M4.compose(P1.set(Z.left + g.x * W, Z.bottom + g.y * H, -40), QR, SC); pioggia.setMatrixAt(i, M4); }); pioggia.instanceMatrix.needsUpdate = true; }
       if (fi > 0) { QR.identity(); fiocchi.material.opacity = 0.95 * Math.min(1, fi * 1.6);   // la neve scende di traverso, fiocchi grandi e piccoli; all'inizio pochi

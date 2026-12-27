@@ -305,6 +305,36 @@ export function creaVolo(X) {
   return { aggiorna, adatta: adattaCamera, vede: a => visti.has(a), parti, pausa, S, TOT, stato: () => ({ stato, n, t: +t.toFixed(2), T: +T.toFixed(2) }), attori: () => A, elio };
 }
 
+/* ---------------- il mondo lontano ----------------
+   Il cielo, la terra che sfuma verso l'orizzonte, le colline o le isole lontane, e la camera che va dalla vista di gioco (k = 1) al
+   panorama (k = 0). Lo usano il volo d'arrivo e, dal 27/12 pomeriggio, lo zoom con due dita (gioco.js, PAN). */
+const liscio = (u, clamp) => { u = clamp(u, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); }, mescola = (a, b, u) => a + (b - a) * u;
+export function creaLontano({ THREE, V, clamp, scena, camera, terra, mesh, FUORI, LUOGO, MIRA, DIR_CAM }) {
+  const NEBBIA = LUOGO === 'monti' ? '#e6f0f7' : '#d9edf4', MIO = new THREE.Group(); MIO.visible = false; scena.add(MIO);
+  // il cielo, la terra che sfuma verso l'orizzonte, le colline o le isole lontane
+  const colora = (g, f) => { const p = g.attributes.position, c = new Float32Array(p.count * 3), q = new THREE.Color(); for (let i = 0; i < p.count; i++) { f(q, p, i); c.set([q.r, q.g, q.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
+  const lontano = new THREE.Color(NEBBIA), alto = new THREE.Color('#7cc0e6'), vicino = new THREE.Color(FUORI);
+  const cielo = new THREE.Mesh(colora(new THREE.SphereGeometry(700, 32, 20), (q, p, i) => q.copy(lontano).lerp(alto, liscio(p.getY(i) / 330, clamp))), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false })); MIO.add(cielo);
+  { const g = new THREE.RingGeometry(0.01, 690, 48, 40); g.rotateX(-Math.PI / 2); colora(g, (q, p, i) => q.copy(vicino).lerp(lontano, liscio((Math.hypot(p.getX(i), p.getZ(i)) - 110) / 330, clamp)));
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; MIO.add(m); }
+  if (LUOGO !== 'monti') { const mare = LUOGO === 'mare', n = mare ? 7 : 26, colori = (mare ? ['#8fc48a', '#a3cf98'] : ['#a4d08a', '#93c582', '#b2d896', '#86bb7f']).map(c => '#' + new THREE.Color(c).lerp(lontano, 0.4).getHexString());
+    for (let i = 0; i < n; i++) { const an = -Math.PI * (0.04 + 0.92 * (i + 0.5) / n) + Math.sin(i * 7.3) * 0.05, d = (mare ? 210 : 150) + 70 * Math.abs(Math.sin(i * 3.7)), r = 16 + 18 * Math.abs(Math.sin(i * 5.1));
+      const m = mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshLambertMaterial({ color: colori[i % colori.length] }), { x: Math.cos(an) * d * 1.3, y: -2, z: Math.sin(an) * d, ombra: false, riceve: false, padre: MIO }); m.scale.set(r * 1.9, r * 0.55, r); } }
+  const cam = new THREE.PerspectiveCamera(45, 1, 1, 1500), P = V(0, 0, 0), M = V(0, 0, 0), DX = V(0, 0, 0), SU = V(0, 0, 0);
+  return { MIO, cam, cielo,
+    accendi(si) { if (MIO.visible === si) return; MIO.visible = si; terra.visible = !si; },
+    // k: quanto si è vicini alla vista di gioco; az, el, vede (l'altezza che si vede, in unità), fov, mira: il panorama
+    punta(k, { az, el, vede, fov, mira }) {
+      // la vista di gioco: il centro dell'inquadratura riportato a terra, la direzione, l'altezza che si vede
+      const H = camera.top - camera.bottom; DX.setFromMatrixColumn(camera.matrixWorld, 0); SU.setFromMatrixColumn(camera.matrixWorld, 1);
+      P.copy(MIRA).addScaledVector(DX, (camera.left + camera.right) / 2).addScaledVector(SU, (camera.top + camera.bottom) / 2);
+      M.copy(mira).lerp(P, k); az = mescola(az, Math.atan2(DIR_CAM.x, DIR_CAM.z), k); el = mescola(el, Math.asin(DIR_CAM.y), k);
+      vede = Math.exp(mescola(Math.log(vede), Math.log(H), k)); fov = Math.exp(mescola(Math.log(fov), Math.log(6), k));
+      const d = vede / 2 / Math.tan(fov * Math.PI / 360), c = Math.cos(el);
+      cam.aspect = innerWidth / innerHeight; cam.fov = fov; cam.near = Math.max(0.5, d * 0.05); cam.updateProjectionMatrix();
+      cam.position.set(M.x + Math.sin(az) * c * d, M.y + Math.sin(el) * d, M.z + Math.cos(az) * c * d); cam.up.set(0, 1, 0); cam.lookAt(M); cam.updateMatrixWorld();
+    } };
+}
 /* ---------------- il volo d'arrivo (27/12 pomeriggio) ----------------
    Richiesta: «un veloce volo d'arrivo in elicottero per ogni nuovo aeroporto… con la visione di insieme». La prima volta che si entra in un
    aeroporto nuovo: si arriva da lontano, col panorama intero, si gira attorno e si finisce proprio sulla vista di gioco, senza stacchi
@@ -318,17 +348,7 @@ const ARRIVI = {
 };
 export function creaArrivo(X) {
   const { THREE, V, clamp, tr, G, scena, camera, terra, tela, mesh, FUORI, LUOGO, MIRA, DIR_CAM, SUONI, TRAVESTIMENTI, creaAereo, vesti, mettiUmore, adatta, icona, fine } = X;
-  const liscio = u => { u = clamp(u, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); }, mescola = (a, b, u) => a + (b - a) * u;
-  const NEBBIA = LUOGO === 'monti' ? '#e6f0f7' : '#d9edf4', MIO = new THREE.Group(), sfondo = scena.background, eraFermo = G.pausa; scena.add(MIO);
-  // il cielo, la terra che sfuma verso l'orizzonte, le colline o le isole lontane
-  const colora = (g, f) => { const p = g.attributes.position, c = new Float32Array(p.count * 3), q = new THREE.Color(); for (let i = 0; i < p.count; i++) { f(q, p, i); c.set([q.r, q.g, q.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
-  const lontano = new THREE.Color(NEBBIA), alto = new THREE.Color('#7cc0e6'), vicino = new THREE.Color(FUORI);
-  MIO.add(new THREE.Mesh(colora(new THREE.SphereGeometry(700, 32, 20), (q, p, i) => q.copy(lontano).lerp(alto, liscio(p.getY(i) / 330))), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false })));
-  { const g = new THREE.RingGeometry(0.01, 690, 48, 40); g.rotateX(-Math.PI / 2); colora(g, (q, p, i) => q.copy(vicino).lerp(lontano, liscio((Math.hypot(p.getX(i), p.getZ(i)) - 110) / 330)));
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; MIO.add(m); terra.visible = false; }
-  if (LUOGO !== 'monti') { const mare = LUOGO === 'mare', n = mare ? 7 : 26, colori = (mare ? ['#8fc48a', '#a3cf98'] : ['#a4d08a', '#93c582', '#b2d896', '#86bb7f']).map(c => '#' + new THREE.Color(c).lerp(lontano, 0.4).getHexString());
-    for (let i = 0; i < n; i++) { const an = -Math.PI * (0.04 + 0.92 * (i + 0.5) / n) + Math.sin(i * 7.3) * 0.05, d = (mare ? 210 : 150) + 70 * Math.abs(Math.sin(i * 3.7)), r = 16 + 18 * Math.abs(Math.sin(i * 5.1));
-      const m = mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshLambertMaterial({ color: colori[i % colori.length] }), { x: Math.cos(an) * d * 1.3, y: -2, z: Math.sin(an) * d, ombra: false, riceve: false, padre: MIO }); m.scale.set(r * 1.9, r * 0.55, r); } }
+  const LON = creaLontano(X), { MIO, cam } = LON, sfondo = scena.background, eraFermo = G.pausa; LON.accendi(true);
   // Elio, che ci fa strada
   const elio = creaAereo({ id: 'elio', colore: '#ee6f9e' }), eu = elio.userData, ev = vesti(eu.faccia, TRAVESTIMENTI[1]); mettiUmore(eu.faccia, ev, 'contento'); elio.scale.setScalar(1.35); MIO.add(elio);
   for (const b of [...eu.pazienza.binari, ...eu.pazienza.barre]) b.visible = false; elio.traverse(o => { if (o.isMesh) o.castShadow = false; });
@@ -344,25 +364,16 @@ export function creaArrivo(X) {
   SUONI.ciclo('elicottero', { vol: 0.3 }).then(r => { if (chiuso) { if (r) r.stop(); } else ronzio = r; }).catch(() => { });
 
   const TOT = 9, GIU = 6.2;   // secondi: tutto il volo; da quando si scende sulla vista di gioco
-  const cam = new THREE.PerspectiveCamera(45, 1, 1, 1500), P = V(0, 0, 0), M = V(0, 0, 0), DX = V(0, 0, 0), SU = V(0, 0, 0);
-  function inquadra() {
-    const asp = innerWidth / innerHeight, piedi = asp < 0.8, k = liscio((T - GIU) / (TOT - GIU)), u = clamp(T / GIU, 0, 1.25), q = 1 - Math.pow(1 - Math.min(1, T / (GIU + 1.4)), 2);
-    // la vista di gioco: il centro dell'inquadratura riportato a terra, la direzione, l'altezza che si vede
-    const H = camera.top - camera.bottom; DX.setFromMatrixColumn(camera.matrixWorld, 0); SU.setFromMatrixColumn(camera.matrixWorld, 1);
-    P.copy(MIRA).addScaledVector(DX, (camera.left + camera.right) / 2).addScaledVector(SU, (camera.top + camera.bottom) / 2);
-    const az1 = Math.atan2(DIR_CAM.x, DIR_CAM.z), el1 = Math.asin(DIR_CAM.y);
-    // il panorama: da lontano e bassi, girando attorno all'aeroporto
-    M.set(0, 0, piedi ? -5 : -3).lerp(P, k);   // (la scena un po' in su: in basso c'è il fumetto)
-    const az = mescola(mescola(-0.85, 0.42, q), az1, k), el = mescola(mescola(0.2, 0.36, q), el1, k);
-    const vede = Math.exp(mescola(Math.log(mescola(piedi ? 92 : 62, piedi ? 66 : 42, q)), Math.log(H), k)), fov = Math.exp(mescola(Math.log(piedi ? 58 : 44), Math.log(6), k));
-    const d = vede / 2 / Math.tan(fov * Math.PI / 360), c = Math.cos(el);
-    cam.aspect = asp; cam.fov = fov; cam.near = Math.max(0.5, d * 0.05); cam.updateProjectionMatrix();
-    cam.position.set(M.x + Math.sin(az) * c * d, M.y + Math.sin(el) * d, M.z + Math.cos(az) * c * d); cam.up.set(0, 1, 0); cam.lookAt(M); cam.updateMatrixWorld();
+  const P = V(0, 0, 0), M = V(0, 0, 0), liscia = u => liscio(u, clamp);
+  function inquadra() {   // da lontano e bassi, girando attorno all'aeroporto; poi giù sulla vista di gioco
+    const piedi = innerWidth / innerHeight < 0.8, k = liscia((T - GIU) / (TOT - GIU)), q = 1 - Math.pow(1 - Math.min(1, T / (GIU + 1.4)), 2);
+    M.set(0, 0, piedi ? -5 : -3);   // (la scena un po' in su: in basso c'è il fumetto)
+    LON.punta(k, { az: mescola(-0.85, 0.42, q), el: mescola(0.2, 0.36, q), vede: mescola(piedi ? 92 : 62, piedi ? 66 : 42, q), fov: piedi ? 58 : 44, mira: M });
     return k;
   }
   function chiudi() {
     if (chiuso) return; chiuso = true; if (ronzio) ronzio.stop(); window.removeEventListener('keydown', tasto, true);
-    D.remove(); stile.remove(); document.body.classList.remove('film', 'arrivo'); terra.visible = true; scena.background = sfondo; scena.remove(MIO);
+    D.remove(); stile.remove(); document.body.classList.remove('film', 'arrivo'); LON.accendi(false); scena.background = sfondo; scena.remove(MIO);
     MIO.traverse(o => { if (o.isMesh && !o.parent.userData.faccia) { o.geometry.dispose(); } });
     G.pausa = eraFermo; adatta(); fine();
   }
