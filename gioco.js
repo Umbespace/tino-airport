@@ -2660,6 +2660,9 @@ tela.addEventListener('pointerdown', e => {
 });
 // un dito (o il mouse, con lo zoom) che tocca il gioco; fai: cosa succede se è un tocco senza trascinare (se no si guarda cosa c'è sotto)
 function prendiDito(e, fai) {
+  // (27/12, tarda sera) il primo dito che tocca: non ce ne sono altri. Se di uno di prima non si è saputo che si è alzato, si dimentica
+  // qui: se no restava «appoggiato» per sempre e ogni tocco dopo sembrava uno zoom con due dita
+  if (e.isPrimary) ZOOM.dita.clear();
   try { tela.setPointerCapture(e.pointerId); } catch (er) { }
   ZOOM.dita.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), fai });
   iniziaPresa(ZOOM.dita.size === 1);
@@ -2728,10 +2731,13 @@ function iniziaPresa(tocco) {   // la presa riparte ogni volta che cambia il num
   const mx = d.reduce((t, f) => t + f.x, 0) / d.length, my = d.reduce((t, f) => t + f.y, 0) / d.length;
   ZOOM.presa = { tocco: tocco && d.length === 1, k0: ZOOM.k, d0: d.length > 1 ? Math.max(20, Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y)) : 0, p: vistaDa(mx, my) };
 }
-tela.addEventListener('pointermove', e => {
+// (27/12, tarda sera) il dito si segue su tutta la pagina, non sulla tela: con Safari un dito appoggiato su un fumetto o su un segnalino
+// resta loro anche dopo setPointerCapture, e alla tela non arrivava mai che si era alzato: sull'iPhone non si sceglieva più niente
+window.addEventListener('pointermove', e => {
   const f = ZOOM.dita.get(e.pointerId), P = ZOOM.presa; if (!f || !P) return;
   f.x = e.clientX; f.y = e.clientY;
-  if (P.tocco && Math.hypot(f.x - f.x0, f.y - f.y0) > 10) P.tocco = false;
+  // quanto può scivolare il dito ed essere ancora un tocco: poco solo se con lo zoom si può trascinare la vista
+  if (P.tocco && Math.hypot(f.x - f.x0, f.y - f.y0) > (ZOOM.k <= 1 ? 28 : f.fai ? 20 : 10)) P.tocco = false;
   if (P.tocco) return;
   const d = [...ZOOM.dita.values()], mx = d.reduce((t, q) => t + q.x, 0) / d.length, my = d.reduce((t, q) => t + q.y, 0) / d.length;
   zoomA(d.length > 1 ? P.k0 * Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y) / P.d0 : ZOOM.k, P.p, mx, my);
@@ -2739,10 +2745,10 @@ tela.addEventListener('pointermove', e => {
 function finePresa(e) {
   const f = ZOOM.dita.get(e.pointerId); if (!f) return;
   const P = ZOOM.presa; ZOOM.dita.delete(e.pointerId);
-  if (P && P.tocco && e.type === 'pointerup' && !G.pausa && performance.now() - f.t0 < 800) { if (f.fai) f.fai(); else toccoSulGioco(f.x, f.y); }
+  if (P && P.tocco && e.type === 'pointerup' && !G.pausa && (f.fai || performance.now() - f.t0 < 800)) { if (f.fai) f.fai(); else toccoSulGioco(f.x, f.y); }
   iniziaPresa(false);   // con le dita che restano si continua a trascinare, mai un tocco
 }
-tela.addEventListener('pointerup', finePresa); tela.addEventListener('pointercancel', finePresa);
+window.addEventListener('pointerup', finePresa); window.addEventListener('pointercancel', finePresa);
 tela.addEventListener('wheel', e => {
   if (VETRINA || G.pausa) return; e.preventDefault();
   zoomA(ZOOM.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0018)), vistaDa(e.clientX, e.clientY), e.clientX, e.clientY);

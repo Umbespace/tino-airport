@@ -67,6 +67,9 @@ html[lang=en] [data-l=it],html[lang=it] [data-l=en]{display:none!important}
 .fumetto.scelto{box-shadow:0 0 0 2.5px #f2b632,0 2px 8px rgba(0,0,0,.14)}
 .fumetto.via{opacity:0;pointer-events:none}
 .fumetto{pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* (27/12, tarda sera) il dito tocca il fumetto o il segnalino intero, mai un'icona dentro che può cambiare mentre è appoggiato */
+#tela,#strato,.fumetto,.bollino .dentro{touch-action:none}
+.fumetto *,.bollino .dentro *{pointer-events:none}
 .ico{position:relative;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#f3efe7;transition:transform .3s,opacity .3s}
 /* le tappe in fila, nell'ordine in cui le farà; su quelle prenotate il numero del posto (gate 2, pompa 1…), se ce n'è più d'uno */
 .ico[data-n]::after{content:attr(data-n);position:absolute;top:-5px;right:-5px;min-width:12px;height:12px;border-radius:99px;background:#2b2a28;color:#f2c94c;font:700 8.5px/12px var(--ui);text-align:center;box-shadow:0 0 0 1.5px #fff}
