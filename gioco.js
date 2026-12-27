@@ -81,11 +81,13 @@ const C = {
 };
 
 // l'Isola: mare, sabbia, case bianche coi tetti di coppi
-if (MARE) Object.assign(C, { erba: '#cfe6a8', erba2: '#c1dc98', terminal: '#ffffff', tetto: '#ee9a76', recinto: '#f4f1e8', vialetto: '#efe2bf' });
+// (27/12 pomeriggio: «non si capisce la differenza tra un gioco e l'altro») il terreno dentro la recinzione è diverso in ogni aeroporto:
+// il prato in Campagna, la sabbia all'Isola, la neve in Montagna, il piazzale a lastre con le aiuole in Città
+if (MARE) Object.assign(C, { erba: '#f2e2b6', erba2: '#e8d5a0', terminal: '#ffffff', tetto: '#ee9a76', recinto: '#f4f1e8', vialetto: '#efe2bf' });
 // la Montagna: prato gelato con le chiazze di neve, il terminal di legno coi tetti bianchi, lo steccato
-if (MONTI) Object.assign(C, { erba: '#cfe0c0', erba2: '#eef5f8', terminal: '#dcae80', tetto: '#fbfdff', recinto: '#a98262', vialetto: '#e3ddd2', nuvola: '#f4f8fb' });
+if (MONTI) Object.assign(C, { erba: '#eaf1f6', erba2: '#d9e6ef', terminal: '#dcae80', tetto: '#fbfdff', recinto: '#a98262', vialetto: '#e3ddd2', nuvola: '#f4f8fb' });
 // la Città: il prato curato, il terminal di vetro e cemento chiaro, la cancellata
-if (CITTA) Object.assign(C, { erba: '#c9e2ad', erba2: '#bbd89b', terminal: '#f3f5f7', tetto: '#8fb3cc', recinto: '#8e9aa5', vialetto: '#e6e2d8' });
+if (CITTA) Object.assign(C, { erba: '#e3dfd5', erba2: '#b5d692', terminal: '#f3f5f7', tetto: '#8fb3cc', recinto: '#8e9aa5', vialetto: '#e6e2d8' });
 C.ondina = '#35b9a6'; C.fiocco = '#e4574d'; C.saetta = '#86c440';
 const FUORI = MARE ? '#5fbcd8' : MONTI ? '#f6fafd' : CITTA ? '#dedbd2' : C.erba;   // quello che c'è tutt'attorno: il mare, la neve, i marciapiedi, i campi
 // (27/12 sera: «evidenzia meglio i gates, la pulizia, le aree di sosta») ogni tipo di posto ha il suo colore: la zona a terra, l'insegna,
@@ -695,6 +697,8 @@ function paesaggioCitta({ X0, X1, zS, t0, t1, piste }) {
   for (const s of [-0.27, 0.27]) Q.push([LX0, zV + s - 0.035, LX1, zV + s + 0.035, 0.025, '#8b9096']);
   // il prato dell'aeroporto, con le macchie; il parcheggio e il vialetto, come negli altri aeroporti
   Q.push([fx0 - 0.3, fz0 - 0.25, fx1 + 0.3, fz1 + 0.3, 0.012, C.erba]);
+  for (let x = fx0 + 1.6; x < fx1; x += 1.9) Q.push([x - 0.02, fz0 - 0.2, x + 0.02, fz1 + 0.25, 0.0128, '#cfcabd']);   // le lastre del piazzale
+  for (let z = fz0 + 1.6; z < fz1; z += 1.9) Q.push([fx0 - 0.25, z - 0.02, fx1 + 0.25, z + 0.02, 0.0129, '#cfcabd']);
   Q.push([p0, -13.8, p1, -11.0, 0.017, ASF], [p1 - 0.05, -14.0, p1 + 1.25, -11.0, 0.0172, ASF], [ex - 0.26, -11.0, ex + 0.26, -7.0, 0.0185, C.vialetto]);
   for (let x = p0 + 0.1; x <= p1 - 0.05; x += 0.72) Q.push([x, -12.02, x + 0.05, -11.05, 0.019, C.strisce], [x, -13.75, x + 0.05, -12.78, 0.019, C.strisce]);
   // il parco: il prato, i sentieri, il laghetto con la riva
@@ -3299,6 +3303,7 @@ function segnaOk(id) {   // il «✓» sul posto appena prenotato
 const $ = id => document.getElementById(id);
 function aggiornaConti() {
   $('c-partiti').textContent = G.partiti; $('c-pass').textContent = G.passeggeri; $('c-monete').textContent = NEG.monete;
+  { const q = $('q-luogo'), si = luoghiMiei().length > 1; q.hidden = !si; if (si && q.dataset.l !== LUOGO) { q.dataset.l = LUOGO; q.innerHTML = ICONA_LUOGHI[LUOGO]; q.title = QUI.nome; } }
   $('c-giorno').textContent = (luoghiMiei().length > 1 ? QUI.nome + ' · ' : '') + tr('Giornata ', 'Day ') + G.giorno + tr(' · aerei ', ' · planes ') + G.arrivati + '/' + giornata(G.giorno).aerei;
   invitoNegozio();
 }
@@ -3506,12 +3511,14 @@ const NOVITA = EN ? [['gate', 'one more gate: the terminal gets longer'], ['pomp
   : [['gate', 'un gate in più: il terminal si allunga'], ['pompe', 'una pompa in più'],
   ['officine', "un'officina in più"], ['lavaggi', "l'hangar del lavaggio: gli aerei sporchi, grigi di polvere e con gli schizzi di fango, si lavano lì (come pieno e officina, fra lo scendere e il salire)"],
   ['soste', 'una piazzola di sosta in più']];
+// (27/12 pomeriggio) la foto del posto col nome grande, sulla scheda d'inizio e su «Bentornato»: si vede subito in quale aeroporto si è
+const FOTO_QUI = () => `<div class="foto-qui"><img src="cartoline/${{ campagna: 'campagna', mare: 'isola', monti: 'montagna', citta: 'citta' }[LUOGO]}.jpg" data-c="${LUOGO}" alt=""><b>${QUI.nome}</b></div>`;
 function carta(titolo, righe, bottoni, tipo = '', disegno = tipo) {
   SUONI.smetti();
   $('giorno').dataset.tipo = tipo;
   $('g-titolo').textContent = titolo;
   $('g-disegno').innerHTML = disegnoCarta(disegno || 'giorno', EN);   // (27/12) un aeroplanino disegnato, diverso per ogni finestra
-  $('g-corpo').innerHTML = righe.map(r => `<p>${r}</p>`).join('');
+  $('g-corpo').innerHTML = (['', 'pausa'].includes(tipo) && disegno !== 'pausa' && !VETRINA && !FILM && luoghiMiei().length > 1 ? FOTO_QUI() : '') + righe.map(r => `<p>${r}</p>`).join('');
   const b = $('g-bottoni'); b.innerHTML = '';
   for (const [testo, fai, secondario] of bottoni) {
     const el = document.createElement('button'); el.textContent = testo; if (secondario) el.className = secondario === true ? 'secondario' : 'secondario ' + secondario;
