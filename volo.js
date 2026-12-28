@@ -63,7 +63,7 @@ body.film #tela{cursor:default}
 #volo .cartello .oro{background:#f2b632;color:var(--ink);font-size:20px;padding:17px 34px;box-shadow:0 5px 18px rgba(200,140,20,.4);animation:vOro 1s ease-in-out infinite alternate}
 @keyframes vOro{to{box-shadow:0 5px 18px rgba(200,140,20,.4),0 0 0 8px rgba(242,182,50,.28)}}
 #volo .cartello .chiaro{background:rgba(255,255,255,.92);color:var(--ink)}
-#v-cartolina img[data-c=citta]{object-position:50% 35%}
+#v-cartolina img[data-c=citta]{object-position:50% 35%}#v-cartolina img[data-c=oasi]{object-position:18% 22%}
 @media (max-aspect-ratio:1/1){#v-cartolina img[data-c=isola]{object-position:17% 50%}#v-cartolina img[data-c=montagna]{object-position:88% 50%}#v-cartolina img[data-c=citta]{object-position:73% 50%}}
 #v-fine{transition-delay:.35s}
 @media (max-width:560px){#v-dice{padding:12px 15px 13px 82px;gap:10px;border-radius:22px;min-height:84px}#v-dice .elio{width:80px;height:80px}#v-dice p{font-size:16.5px}#v-dice .che{width:36px;height:36px;border-radius:11px}#v-dice .che svg{width:26px;height:26px}}
@@ -86,12 +86,12 @@ export function creaVolo(X) {
   const liscio = u => { u = clamp(u, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); }, mescola = (a, b, u) => a + (b - a) * u;
 
   /* ---------------- il cielo, l'orizzonte e le colline: dall'elicottero si vede lontano ---------------- */
-  const NEBBIA = X.LUOGO === 'monti' ? '#e6f0f7' : '#d9edf4';
+  const NEBBIA = X.LUOGO === 'monti' ? '#e6f0f7' : X.LUOGO === 'deserto' ? '#f8e8cb' : '#d9edf4';
   scena.fog = new THREE.Fog(NEBBIA, 85, 330); scena.background = new THREE.Color(NEBBIA);
   { const g = new THREE.SphereGeometry(700, 32, 20), p = g.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(NEBBIA), b = new THREE.Color('#7cc0e6'), q = new THREE.Color();
     for (let i = 0; i < p.count; i++) { q.copy(a).lerp(b, liscio(p.getY(i) / 330)); c.set([q.r, q.g, q.b], i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); scena.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
-    const mare = X.LUOGO === 'mare', monti = X.LUOGO === 'monti', colori = mare ? ['#8fc48a', '#a3cf98'] : ['#a4d08a', '#93c582', '#b2d896', '#86bb7f'];
+    const mare = X.LUOGO === 'mare', monti = X.LUOGO === 'monti', colori = mare ? ['#8fc48a', '#a3cf98'] : X.LUOGO === 'deserto' ? ['#ebc493', '#e0b07c', '#f0d2a2', '#d9a27c'] : ['#a4d08a', '#93c582', '#b2d896', '#86bb7f'];
     for (let i = 0; i < (mare ? 7 : monti ? 0 : 30); i++) { const an = -Math.PI * (0.04 + 0.92 * (i + 0.5) / (mare ? 7 : 30)) + Math.sin(i * 7.3) * 0.05, d = (mare ? 200 : 120) + 70 * Math.abs(Math.sin(i * 3.7)), r = 16 + 18 * Math.abs(Math.sin(i * 5.1));
       const m = mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshLambertMaterial({ color: colori[i % colori.length] }), { x: Math.cos(an) * d * 1.3, y: -2, z: Math.sin(an) * d, ombra: false, riceve: false }); m.scale.set(r * 1.9, r * 0.55, r); } }
 
@@ -99,7 +99,7 @@ export function creaVolo(X) {
   document.body.classList.add('film');
   { const s = document.createElement('style'); s.textContent = STILE; document.head.appendChild(s); }
   const D = document.createElement('div'); D.id = 'volo';
-  D.innerHTML = `<div id="v-cartolina"><img data-c="isola" alt=""><img data-c="montagna" alt=""><img data-c="citta" alt=""></div><div id="v-monete"></div>
+  D.innerHTML = `<div id="v-cartolina"><img data-c="isola" alt=""><img data-c="montagna" alt=""><img data-c="citta" alt=""><img data-c="oasi" alt=""></div><div id="v-monete"></div>
     <div id="v-segno"><b>1</b></div><div id="v-mano"><span></span><svg viewBox="-14 -4 44 44">${MANO}</svg></div><div id="v-nuvola"></div>
     <div id="v-dice" class="via" role="status">${ELIO}<p></p><span class="che"></span></div>
     <div id="v-tasti" style="opacity:0;pointer-events:none"><button class="t" id="v-suono"></button><button class="t" id="v-pausa"></button><button id="v-salta">${tr('Salta', 'Skip')} ✕</button></div><div id="v-strada"><i></i></div>
@@ -135,7 +135,7 @@ export function creaVolo(X) {
   /* ---------------- gli attori ---------------- */
   let A = {}, fermi = new Set(), visti = new Set();
   const TUTTI = { scendi: false, pieno: false, officina: false, lavaggio: false, sali: false };
-  const DI_QUI = { mare: 'ondina', monti: 'fiocco', citta: 'saetta' }[X.LUOGO];   // (nelle cartoline: al posto di Pippo il personaggio di quell'aeroporto)
+  const DI_QUI = { mare: 'ondina', monti: 'fiocco', citta: 'saetta', deserto: 'cammilla' }[X.LUOGO];   // (nelle cartoline: al posto di Pippo il personaggio di quell'aeroporto)
   function attore(nome, tipo, trav, dove, { b = {}, pass = 10, paz = 0.95, tieni = true, ...altro } = {}) {
     if (DI_QUI && tipo === 'pippo') tipo = DI_QUI;
     const a = A[nome] = new Aereo(TIPI[tipo], { tipo, trav, b: { ...TUTTI, ...b }, pass, paz, coda: [], dove, ...altro }); a.pazFilm = paz; G.aerei.push(a);
@@ -206,9 +206,9 @@ export function creaVolo(X) {
     { d: 12.5, cam: t => { const g = 0.5 - t * 0.075, l = KV * (0.72 + 0.62 * liscio(t / 10.5)); return { p: V(Math.sin(g) * 36 * l - 3 - (KV > 1 ? 11 * liscio(t / 10) : 0), 20 * l, 8 + Math.cos(g) * 32 * l), m: V(mescola(0, KV > 1 ? -15 : -2.5, liscio(t / 10)), 0, 5.5) }; },
       testi: [[1, 'All’inizio è piccolino: <b>una pista e un gate</b>.', 'At first it is tiny: <b>one runway and one gate</b>.', 'moneta'], [4.2, 'Con i TinEuro, al <b>negozio</b>, compri piste, gate, pompe, officine…', 'With your TinEuro, at the <b>shop</b>, you buy runways, gates, pumps, workshops…', 'moneta'], [8.8, '…e perfino la fontana e la <b>gelateria</b>!', '…and even a fountain and an <b>ice-cream kiosk</b>!', 'moneta']],
       prima: nuvola, fatti: [[0.02, () => { IMPR.pulisci(); sgombra(); cresci(0, 1, null); rimbalzo = 0; }], [3.6, () => cresci({ pista: 1 }, 1)], [4.6, () => cresci({ pista: 1, gate: 1, pompa: 1 }, 1)], [5.6, () => cresci(1, 1)], [6.6, () => cresci(1, 2)], [7.6, () => cresci(2, 2)], [8.6, () => cresci(2, 3)], [9.6, () => { cresci(2, 3, true); SUONI.suona('cassa', { vol: 0.5 }); }]] },
-    { d: 16.4, cam: () => ({ p: V(-12, 24, 44), m: V(0, 0, 6) }), prima: nuvola,
-      testi: [[0.5, 'E con tanti TinEuro si vola lontano: all’<b>Isola</b>, con Ondina l’idrovolante…', 'And with lots of TinEuro you fly far away: to the <b>Island</b>, with Ondina the seaplane…', 'isola'], [5.9, '…in <b>Montagna</b>, con Fiocco e i suoi sci. Brrr!', '…to the <b>Mountains</b>, with Fiocco and his skis. Brrr!', 'montagna'], [11.3, '…e in <b>Città</b>, fra i grattacieli, con Saetta che ha sempre fretta!', '…and to the <b>City</b>, among the skyscrapers, with Saetta who is always in a hurry!', 'citta']],
-      fatti: [[0, () => cartolina('isola')], [4.85, nuvola], [5.45, () => cartolina('montagna')], [0.6, () => SUONI.suona('gabbiani', { vol: 0.4 })], [6, () => SUONI.suona('vento', { vol: 0.35, lungo: true })], [10.3, nuvola], [10.9, () => cartolina('citta')], [11.4, () => SUONI.suona('decollo', { vol: 0.3 })], [15.75, nuvola]] },
+    { d: 21.9, cam: () => ({ p: V(-12, 24, 44), m: V(0, 0, 6) }), prima: nuvola,
+      testi: [[0.5, 'E con tanti TinEuro si vola lontano: all’<b>Isola</b>, con Ondina l’idrovolante…', 'And with lots of TinEuro you fly far away: to the <b>Island</b>, with Ondina the seaplane…', 'isola'], [5.9, '…in <b>Montagna</b>, con Fiocco e i suoi sci. Brrr!', '…to the <b>Mountains</b>, with Fiocco and his skis. Brrr!', 'montagna'], [11.3, '…e in <b>Città</b>, fra i grattacieli, con Saetta che ha sempre fretta!', '…and to the <b>City</b>, among the skyscrapers, with Saetta who is always in a hurry!', 'citta'], [16.8, '…e nel deserto, all’<b>Oasi</b>, con Cammilla, i cammelli e i miraggi!', '…and to the <b>Oasis</b>, in the desert, with Cammilla, the camels and the mirages!', 'oasi']],
+      fatti: [[0, () => cartolina('isola')], [4.85, nuvola], [5.45, () => cartolina('montagna')], [0.6, () => SUONI.suona('gabbiani', { vol: 0.4 })], [6, () => SUONI.suona('vento', { vol: 0.35, lungo: true })], [10.3, nuvola], [10.9, () => cartolina('citta')], [11.4, () => SUONI.suona('decollo', { vol: 0.3 })], [15.75, nuvola], [16.35, () => cartolina('oasi')], [16.9, () => SUONI.suona('v:brontolio', { rate: 0.62, vol: 0.4 })], [21.25, nuvola]] },
     { d: 7, cam: t => { const g = 0.5 - t * 0.05; return { p: V(Math.sin(g) * 34 * KV, 13 * KV, 8 + Math.cos(g) * 32 * KV), m: V(-1, 3, 3) }; },
       testi: [[0.6, 'Il mio giro finisce qui. <b>Adesso tocca a te!</b>', 'My tour ends here. <b>Now it is your turn!</b>'], [4, 'Ci vediamo in cielo!', 'See you up in the sky!']],
       fatti: [[0, () => { cartolina(null); saluto(); eLoc.set(8, 6, -9); eMeta.set(-2.7, 0.9, -11.5); mettiUmore(eu.faccia, ev, 'felice'); }], [0.8, () => SUONI.suona('applauso', { vol: 0.4 })], [1.4, () => A.a.parla('evviva', { subito: true })], [2.3, () => A.b.parla('allegra-2', { subito: true })]] }
@@ -217,6 +217,7 @@ export function creaVolo(X) {
   const ICO = { ...ICONE, ...ICONE_IMP, moneta: MONETA, isola: '<svg viewBox="0 0 24 24"><path d="M2 18q3-2 5 0t5 0 5 0 5 0v4H2z" fill="#5fbcd8"/><path d="M5 18q7-5 14 0z" fill="#efd9a0"/><path d="M12 16q1-6 0-9" stroke="#a8784f" stroke-width="1.800" fill="none"/><path d="M12 7q-5-3-7 1 4-1 7-1zm0 0q5-3 7 1-4-1-7-1zm0 0q-3-5-6-4 4 1 6 4zm0 0q3-5 6-4-4 1-6 4z" fill="#4fae62"/></svg>',
     montagna: '<svg viewBox="0 0 24 24"><path d="M1.500 21 9 6l4.500 8L16 10l6.500 11z" fill="#8fa6b8"/><path d="M9 6l3.200 5.700-2 1.300-1.600-1.500-2.200 1.200zM16 10l2.700 4.600-1.700.9-1.300-1.200-1.300.4z" fill="#fff"/></svg>',
     citta: '<svg viewBox="0 0 24 24"><rect x="1.500" y="10.500" width="6" height="11" rx=".6" fill="#eab9a0"/><rect x="8" y="3" width="7" height="18.500" rx=".6" fill="#7fa9cc"/><rect x="15.600" y="8" width="6.900" height="13.500" rx=".6" fill="#f2c94c"/><path d="M9.500 6h4M9.500 9h4M9.500 12h4M9.500 15h4M9.500 18h4" stroke="#e9f4fa" stroke-width="1.300"/><path d="M3 13.500h1.200M5 13.500h1.200M3 16.500h1.200M5 16.500h1.200M17.200 11h1.400M19.600 11h1.400M17.200 14h1.400M19.600 14h1.400M17.200 17h1.400M19.600 17h1.400" stroke="#5f7f95" stroke-width="1.500"/></svg>',
+    oasi: '<svg viewBox="0 0 24 24"><circle cx="17.800" cy="5.300" r="3" fill="#f2a33c"/><path d="M.800 16q6-6.500 12-2.500t10.400-1.500v9.500H.800z" fill="#edc584"/><path d="M.800 18.500q7-4 13-1t9.400-1v5.500H.800z" fill="#dda765"/><path d="M7.800 19.500q-.300-5 1-9" stroke="#a8784f" stroke-width="1.700" fill="none"/><path d="M8.800 10.500q-4-2.300-6 1M8.800 10.500q-2-3.800-5.300-3.300M8.800 10.500q3.500-2.800 6 .800M8.800 10.500q1.300-3.700 4.300-4" stroke="#4fa85c" stroke-width="1.900" fill="none" stroke-linecap="round"/></svg>',
     pazienza: '<svg viewBox="0 0 24 24"><rect x="1.500" y="8" width="21" height="8" rx="2.500" fill="#34322f"/><rect x="3.200" y="9.800" width="6" height="4.400" rx="1" fill="#e5484d"/><rect x="9.200" y="9.800" width="5" height="4.400" fill="#f2c22e"/><rect x="14.200" y="9.800" width="6.600" height="4.400" rx="1" fill="#43b96a"/></svg>' };
   function cartolina(c) { $('v-cartolina').classList.toggle('si', !!c); for (const i of D.querySelectorAll('#v-cartolina img')) i.classList.toggle('si', i.dataset.c === c); }
   function saluto() {   // il finale: tutti contenti, e tre in cielo
@@ -310,14 +311,14 @@ export function creaVolo(X) {
    panorama (k = 0). Lo usano il volo d'arrivo e, dal 27/12 pomeriggio, lo zoom con due dita (gioco.js, PAN). */
 const liscio = (u, clamp) => { u = clamp(u, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); }, mescola = (a, b, u) => a + (b - a) * u;
 export function creaLontano({ THREE, V, clamp, scena, camera, terra, mesh, FUORI, LUOGO, MIRA, DIR_CAM }) {
-  const NEBBIA = LUOGO === 'monti' ? '#e6f0f7' : '#d9edf4', MIO = new THREE.Group(); MIO.visible = false; scena.add(MIO);
+  const NEBBIA = LUOGO === 'monti' ? '#e6f0f7' : LUOGO === 'deserto' ? '#f8e8cb' : '#d9edf4', MIO = new THREE.Group(); MIO.visible = false; scena.add(MIO);
   // il cielo, la terra che sfuma verso l'orizzonte, le colline o le isole lontane
   const colora = (g, f) => { const p = g.attributes.position, c = new Float32Array(p.count * 3), q = new THREE.Color(); for (let i = 0; i < p.count; i++) { f(q, p, i); c.set([q.r, q.g, q.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
   const lontano = new THREE.Color(NEBBIA), alto = new THREE.Color('#7cc0e6'), vicino = new THREE.Color(FUORI);
   const cielo = new THREE.Mesh(colora(new THREE.SphereGeometry(700, 32, 20), (q, p, i) => q.copy(lontano).lerp(alto, liscio(p.getY(i) / 330, clamp))), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false })); MIO.add(cielo);
   { const g = new THREE.RingGeometry(0.01, 690, 48, 40); g.rotateX(-Math.PI / 2); colora(g, (q, p, i) => q.copy(vicino).lerp(lontano, liscio((Math.hypot(p.getX(i), p.getZ(i)) - 110) / 330, clamp)));
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; MIO.add(m); }
-  if (LUOGO !== 'monti') { const mare = LUOGO === 'mare', n = mare ? 7 : 26, colori = (mare ? ['#8fc48a', '#a3cf98'] : ['#a4d08a', '#93c582', '#b2d896', '#86bb7f']).map(c => '#' + new THREE.Color(c).lerp(lontano, 0.4).getHexString());
+  if (LUOGO !== 'monti') { const mare = LUOGO === 'mare', duna = LUOGO === 'deserto', n = mare ? 7 : 26, colori = (mare ? ['#8fc48a', '#a3cf98'] : duna ? ['#e3b06e', '#d99f5f', '#ecc286', '#c97f55'] : ['#a4d08a', '#93c582', '#b2d896', '#86bb7f']).map(c => '#' + new THREE.Color(c).lerp(lontano, 0.4).getHexString());
     for (let i = 0; i < n; i++) { const an = -Math.PI * (0.04 + 0.92 * (i + 0.5) / n) + Math.sin(i * 7.3) * 0.05, d = (mare ? 210 : 150) + 70 * Math.abs(Math.sin(i * 3.7)), r = 16 + 18 * Math.abs(Math.sin(i * 5.1));
       const m = mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshLambertMaterial({ color: colori[i % colori.length] }), { x: Math.cos(an) * d * 1.3, y: -2, z: Math.sin(an) * d, ombra: false, riceve: false, padre: MIO }); m.scale.set(r * 1.9, r * 0.55, r); } }
   const cam = new THREE.PerspectiveCamera(45, 1, 1, 1500), P = V(0, 0, 0), M = V(0, 0, 0), DX = V(0, 0, 0), SU = V(0, 0, 0);
@@ -344,6 +345,7 @@ const ARRIVI = {
   mare: ["Eccoci <b>all'Isola</b>, il tuo nuovo aeroporto!", 'Here we are at <b>the Island</b>, your new airport!', 'Tutt\'intorno spiaggia, palme e mare. <b>Si scende!</b>', 'Beach, palm trees and sea all around. <b>Down we go!</b>'],
   monti: ['Eccoci in <b>Montagna</b>, il tuo nuovo aeroporto!', 'Here we are in <b>the Mountains</b>, your new airport!', 'Cime, abeti e tanta neve. Brrr! <b>Si scende!</b>', 'Peaks, fir trees and lots of snow. Brrr! <b>Down we go!</b>'],
   citta: ['Eccoci in <b>Città</b>, il tuo nuovo aeroporto!', 'Here we are in <b>the City</b>, your new airport!', 'Grattacieli, strade e tram tutt\'intorno. <b>Si scende!</b>', 'Skyscrapers, streets and trams all around. <b>Down we go!</b>'],
+  deserto: ["Eccoci <b>all'Oasi</b>, il tuo nuovo aeroporto!", 'Here we are at <b>the Oasis</b>, your new airport!', 'Dune, palme e cammelli tutt\'intorno. <b>Si scende!</b>', 'Dunes, palm trees and camels all around. <b>Down we go!</b>'],
   campagna: ['Eccoci in <b>Campagna</b>!', 'Here we are in <b>the Countryside</b>!', 'Campi, filari e cascine tutt\'intorno. <b>Si scende!</b>', 'Fields, trees and farms all around. <b>Down we go!</b>']
 };
 export function creaArrivo(X) {

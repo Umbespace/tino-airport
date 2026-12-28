@@ -99,7 +99,7 @@ function sblocca(){
 
 /* la musica di sottofondo (27/12): due brani per aeroporto (si sceglie nelle impostazioni), ognuno si ripete senza stacco. I file (musica/<nome>.mp3) li prepara
    strumenti/musica/prepara.py: 0,3 secondi in più prima e dopo, e la durata del giro in DURATE. Si carica solo il brano che serve */
-const DURATE={'campagna-4':52.8271,'campagna-5':35.4838,'isola-4':41.9889,'isola-5':29.9363,'montagna-4':42.6392,'montagna-5':43.9998,'altri-1':39.0056,'altri-2':29.7434};
+const DURATE={'campagna-4':52.8271,'campagna-5':35.4838,'isola-4':41.9889,'isola-5':29.9363,'montagna-4':42.6392,'montagna-5':43.9998,'altri-1':39.0056,'altri-2':29.7434,'oasi-1':28.6108,'oasi-2':28.6478};
 let banda=null,volBanda=.34,mutaBanda=false;   // banda = {nome, g, s}
 async function musica(nome){
   if(banda&&banda.nome===nome)return;
