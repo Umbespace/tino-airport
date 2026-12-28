@@ -73,7 +73,7 @@ const C = {
   bianco_aereo: '#f6f3ec', ali: '#e7e2d8', motore: '#d9d3c7', finestrino: '#7fb2cf',
   occhio: '#2b2a28', guancia: '#f29bae', bocca: '#2b2a28', ruota: '#3d3b38', elica: '#8a857c',
   manica: '#f08a4b', palo: '#d9d4cc', oro: '#f2b632', scuro: '#55524d',
-  lavaggio: '#8fd0e6', lavaggioScuro: '#4f9fbf', spazzola: '#3f7fd6', spazzola2: '#8cc0f2', fango: '#6b5338', fango2: '#8a7556', sporco: '#c9c0ad', sporcoAli: '#bfb6a2', cemento: '#a8a39b', rotaia: '#dfe2e6',
+  lavaggio: '#8fd0e6', lavaggioScuro: '#4f9fbf', spazzola: '#3f7fd6', spazzola2: '#8cc0f2', fango: '#6b5338', fango2: '#8a7556', sporco: '#bca67f', sporcoAli: '#a58e66', cemento: '#a8a39b', rotaia: '#dfe2e6',
   asfalto: '#a3a6aa', strisce: '#f4f4ef', roggia: '#9fd0e0', argine: '#a6cc8a', sterrato: '#dccfb1', recinto: '#c4c9ce',
   muro: '#f0e5d2', coppi: '#d98a69', fienile: '#c98f6d', fieno: '#e9cf7c', silo: '#e5e1d9', finestra: '#6f7f8c',
   pioppo: '#6fa86a', pioppo2: '#7fb974', pioppo3: '#5f9a61', siepe: '#7cb46c', siepe2: '#8cc27a', vetroAuto: '#d2e4ec',
@@ -1012,8 +1012,11 @@ function costruisci(L) {
     NODI['T' + k] = [-xc, v.z]; NODI['U' + k] = [xc, v.z];
     if (k) ARCHI.push(['T' + (k - 1), 'T' + k, 1], ['U' + k, 'U' + (k - 1), 1]);   // (il terzo elemento: si percorre solo in quel verso)
   });
-  NODI.H = [-xc, z1 - 3.1]; ARCHI.push(['T' + (vie.length - 1), 'H', 1]);
+  // (28/12) due posti in coda per decollare (H davanti, K dietro) e, a est, W: chi ha lasciato la pista e aspetta che si liberi il suo posto
+  const zu = vie[vie.length - 1].z; NODI.H = [-xc, z1 - 3.1]; NODI.K = [-xc, Math.max(z1 - 8.2, zu + 0.01)]; NODI.W = [xc, z1 - 5.4];
+  ARCHI.push(['T' + (vie.length - 1), 'K', 1], ['K', 'H', 1]);
 
+  ARCHI.push(['W', 'U' + (vie.length - 1), 1]);
   // le piste, tutte uguali, una sotto l'altra: chi atterra si ferma in R, prima del raccordo, così non blocca chi sale dalle altre
   const piste = []; for (const k in RISCALDI) delete RISCALDI[k];
   for (let k = 1; k <= cfg.piste; k++) {
@@ -1034,7 +1037,7 @@ function costruisci(L) {
       const c = cartello(k, sx, 1.0, sz + 0.05, 1.35); c.rotation.x = -0.5;
     }
     NODI['R' + k] = [p.xr, p.z]; NODI['C' + k] = [xc, p.z];   // fine della pista; dove si entra nel raccordo a est
-    ARCHI.push(['R' + k, 'C' + k, 1], k > 1 ? ['C' + k, 'C' + (k - 1), 1] : ['C1', 'U' + (vie.length - 1), 1]);
+    ARCHI.push(['R' + k, 'C' + k, 1], k > 1 ? ['C' + k, 'C' + (k - 1), 1] : ['C1', 'W', 1]);
     // l'area per toccarla è piatta (alta, rubava i tocchi alle pompe) e prende anche la striscia d'erba fino alla pista accanto
     bersaglio(p.id, cx, p.z, new THREE.PlaneGeometry(lun - 1.5, LP + 0.1), new THREE.BoxGeometry(lun, 0.12, DPZ - 0.1), V(cx, 0.06, p.z));
   }
@@ -1533,13 +1536,18 @@ function creaAereo(tipo) {
   };
   const faccia = { corpo, centro, R, Y, NASO, k, sulla, boccaG, bocca, boccaAperta, guance, occhiF, goccia, anima: animaFaccia, fase: Math.random() * 9, umore: '' };
 
-  // il fango: schizzi piccoli sui fianchi, più fitti verso la coda, mai sul muso (si vede solo quando ha bisogno del lavaggio)
+  // il fango (si vede solo quando ha bisogno del lavaggio). 28/12: «quando un aereo è sporco si deve vedere bene già da quando è in volo»:
+  // chiazze grandi sulla schiena e sui fianchi, schizzi attorno, e in volo una scia di polvere (vedi aggiorna); mai sugli occhi e sulla bocca
   const fango = new THREE.Group(); fango.visible = false; corpo.add(fango);
   { const rf = semeCasuale(tipo.id.length * 7 + 3), geo = new THREE.SphereGeometry(1, 8, 5);
     const schizzo = (th, z, r, col) => {
       const rr = rAt(z) || F.rb * 0.5, m = mesh(geo, col, { padre: fango, ombra: false, x: Math.sin(th) * rr, y: Y + Math.cos(th) * rr, z });
       m.scale.set(r * (0.8 + rf() * 0.6), r * 0.3, r * (0.9 + rf() * 1.3)); m.rotation.z = -th;
     };
+    for (let i = 0; i < 9; i++) {   // le chiazze, una per parte e una in cima, dalla coda fin quasi al muso
+      const th = [-1, 0, 1][i % 3] * (0.75 + rf() * 0.45) + (rf() - 0.5) * 0.3, z = CODA + (Math.floor(i / 3) + 0.3 + rf() * 0.4) / 3 * (Lf * 0.86);
+      schizzo(th, z, R * (0.24 + rf() * 0.12), i % 2 ? C.fango : C.fango2);
+    }
     for (let i = 0; i < 8; i++) {
       const lato = i % 2 ? 1 : -1, th = lato * (0.4 + rf() * 0.9), z = CODA - R * 0.4 + Math.pow(rf(), 0.75) * (Lf * 0.72 + R * 0.4);
       const r = 0.035 + rf() * 0.05, col = rf() < 0.6 ? C.fango : C.fango2;
@@ -1582,6 +1590,7 @@ const GOCCE = [], GEO_GOCCIA = new THREE.SphereGeometry(1, 10, 8);
 const MAT_SCHIUMA = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.92 });
 const MAT_SPRUZZO = new THREE.MeshBasicMaterial({ color: C.goccia, transparent: true, opacity: 0.85 });
 const MAT_LUCE = new THREE.MeshBasicMaterial({ color: '#fff4c2' });
+const MAT_POLVERE = new THREE.MeshBasicMaterial({ color: '#8a7149', transparent: true, opacity: 0.6, depthWrite: false });
 const COL_SPORCO = new THREE.Color(C.sporco), COL_SPORCO_ALI = new THREE.Color(C.sporcoAli);
 function goccia(m, p, v, vita, r0, r1, peso) {
   let g = GOCCE.find(x => !x.m.visible);
@@ -2149,18 +2158,148 @@ const VELOCITA = [0, 1, 1.5, 2];
 let V_TAXI = 3.3;   // velocità in rullaggio (su tre file un po' di più: costruisci)
 let NUMERO = 0;       // ogni aereo ha il suo numero: a parità, passa chi è arrivato prima
 // la pista: OCC[pista] = chi atterra (dall'avvicinamento fino a quando la lascia), RUNWAY[pista].via = chi sta decollando
-const liberaPerAtterrare = p => !OCC[p] && !RUNWAY[p].via && !IMPR.niente.atterraggi();
+// qualcuno occupa il nodo n, o ci sta andando, o sta per lasciarlo ma è ancora lì?
+const nelNodo = (n, io) => G.aerei.find(o => o !== io && (o.nodo === n || o.mira === n || (o.tratto && !o.tratto.via && (o.stato === 'decolla' ? o.da2 : o.da) === n)));
+const liberaPerAtterrare = p => !OCC[p] && !nelNodo('C' + RUNWAY[p].k) && !RUNWAY[p].via && !IMPR.niente.atterraggi();
 function tempoAlTocco(o) {   // fra quanto tocca terra chi sta atterrando
   if (!o || o.stato !== 'atterra' || o.toccato) return 0;
   const k = o.p.kf.find(k => k.ev === 'tocca'); return k ? (k.s - o.p.s) / 6.2 : 0;
 }
 // si può decollare se nessuno sta decollando e chi atterra è ancora lontano
 const liberaPerDecollare = p => !IMPR.niente.decolli() && !RUNWAY[p].via && (!OCC[p] || tempoAlTocco(OCC[p]) > 8);
+/* IL PIANO DI VIAGGIO (28/12: «talvolta alcuni aerei si fondono tra di loro… si piantano e si scontrano»). Prima di muoversi a terra ogni
+   aereo sa dove sarà istante per istante, e confronta il suo viaggio con quello di tutti gli altri: parte al primo momento in cui non
+   tocca nessuno fino in fondo. Così per strada non si ferma mai nessuno, e nessuno passa attraverso un altro (prima c'erano tante regole
+   di precedenza, e quando due si bloccavano una valvola li faceva passare l'uno attraverso l'altro). Chi chiede prima parte prima, con
+   un piccolo vantaggio a chi ha meno tappe da fare; chi viene dopo può infilarsi solo se non fa ritardare chi c'era prima */
+const PASSO = 0.12;
+function tabella(p) {   // dove passa, un punto ogni PASSO secondi
+  if (p.tab) return p.tab;
+  const X = [], Z = [], S = [], a = V(0, 0, 0), b = V(0, 0, 0);
+  for (let s = 0; ; s = Math.min(p.L, s + Math.max(p.vel(s), 0.3) * PASSO)) { p.punto(s, a, b); X.push(a.x); Z.push(a.z); S.push(s); if (s >= p.L || S.length > 900) break; }
+  return p.tab = { X, Z, S };
+}
+function quiInTabella(t, s) {   // a che punto della tabella è chi ha percorso s
+  let lo = 0, hi = t.S.length - 1; if (s >= t.S[hi]) return hi;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t.S[m] <= s) lo = m; else hi = m; }
+  return lo + (s - t.S[lo]) / Math.max(1e-6, t.S[hi] - t.S[lo]);
+}
+// come si muoverà o da adesso: { t: la tabella, da: a che punto è, fra: quanti secondi prima di muoversi }; senza tabella resta dov'è
+const fermoQui = o => ({ x: o.m.position.x, z: o.m.position.z, lung: o.lung, passi: 0 });
+function previsione(o) {
+  const mai = fermoQui(o);
+  if (!o.p || !(o.stato === 'rulla' || o.stato === 'gira' || o.stato === 'decolla') || o.p.s >= o.p.L) return mai;
+  const gira = o.stato === 'gira' && o.girata ? Math.abs(angolo(o.girata.h - o.m.rotation.y)) / 3.4 : 0;
+  if (o.tratto && !o.tratto.via) return o.tratto.quando === undefined || o.tratto.quando === null ? mai : viaggio(o, o.p, Math.max(0, o.tratto.quando - G.t) + gira);
+  return viaggio(o, o.p, gira);
+}
+function viaggio(o, p, fra) { const t = tabella(p), da = quiInTabella(t, p.s); return { t, da, fra: fra / PASSO, lung: o.lung, passi: fra / PASSO + t.S.length - 1 - da, x: 0, z: 0 }; }
+function mossa(v, k, out) {   // dov'è al passo k; torna true se in quel momento si sta muovendo
+  if (!v.t) { out.x = v.x; out.z = v.z; return false; }
+  const n = v.t.X.length - 1, i = clamp(v.da + k - v.fra, v.da, n), a = Math.floor(i), b = Math.min(n, a + 1), f = i - a;
+  out.x = v.t.X[a] + (v.t.X[b] - v.t.X[a]) * f; out.z = v.t.Z[a] + (v.t.Z[b] - v.t.Z[a]) * f; return k > v.fra && i < n;
+}
+const qA = { x: 0, z: 0 }, qB = { x: 0, z: 0 };
+function siToccano(a, b) {   // due viaggi si toccano, da adesso alla fine? (chi è fermo al suo posto occupa meno: gli si può passare accanto)
+  const m = (a.lung + b.lung) / 2, R1 = m + 0.35, R2 = m * 0.72, n = Math.ceil(Math.max(a.passi, b.passi)) + 1;
+  for (let k = 0; k <= n; k++) {
+    const va = mossa(a, k, qA), vb = mossa(b, k, qB); if (!va && !vb && k < n) continue;
+    const dx = qA.x - qB.x, dz = qA.z - qB.z, d = dx * dx + dz * dz, R = va && vb ? R1 : R2;
+    if (d >= R * R) continue;
+    // già vicini adesso: va bene se si stanno allontanando
+    if (k < 25) { mossa(a, k + 1, qA); mossa(b, k + 1, qB); const ex = qA.x - qB.x, ez = qA.z - qB.z; if (d > 4 && ex * ex + ez * ez > d + 1e-5 && k < 12) continue; }
+    return true;
+  }
+  return false;
+}
+const aTerra = o => o.m.position.y < 0.3 && !o.inPista && o.stato !== 'atterra' && o.stato !== 'cerchio' && o.stato !== 'arriva';
+let pianoT = -1;
+function pianifica() {   // chi aspetta di partire: in ordine, ognuno prende il primo momento buono
+  if (G.t < pianoT + 0.15 && G.t >= pianoT) return; pianoT = G.t;
+  const fila = G.aerei.filter(a => a.tratto && !a.tratto.via && (a.stato === 'rulla' || a.stato === 'decolla'));
+  if (!fila.length) return;
+  const punti = a => { const o = OCC[a.stato === 'decolla' ? a.da2 : a.da]; return a.tratto.chiesto + 2 * a.restano() - (o && o !== a && o.da && 'RCW'.includes(o.da[0]) ? 12 : 0) - (a.da2 === 'K' ? 30 : 0); };
+  for (const a of fila) { if (!a.tratto.promesso) a.tratto.quando = null; a.punti = punti(a); }
+  fila.sort((a, b) => a.punti - b.punti || a.id - b.id);
+  for (const a of fila) if (a.stato === 'decolla' && !a.tratto.promesso) {   // davanti se la coda è vuota, se no dietro
+    const n = !nelNodo('H', a) && !nelNodo('K', a) ? 'H' : 'K'; if (n !== a.verso) a.versoFila(n);
+  }
+  const altri = new Map(), daFare = fila.filter(a => !a.tratto.promesso); for (const o of G.aerei) if (aTerra(o)) altri.set(o, previsione(o));
+  for (let giro = 0; giro < 2; giro++) for (const a of daFare) {
+    if (a.tratto.quando !== null) continue;
+    for (let d = 0; d <= 22; d += d < 4 ? 0.3 : 0.6) {
+      const v = viaggio(a, a.p, d); let ok = true; a.perChi = null;
+      for (const [o, w] of altri) if (o !== a && siToccano(v, w)) { ok = false; a.perChi = o; break; }
+      if (ok) { a.tratto.quando = G.t + d; altri.set(a, v); break; }
+    }
+  }
+  // chi è sulla pista e per adesso non può andare al suo posto aspetta sul raccordo: la pista serve a chi deve decollare
+  for (const a of fila) {
+    const da = a.stato === 'decolla' ? a.da2 : a.da; if (a.tratto.quando !== null || !da || da[0] !== 'R' || G.t - a.tratto.chiesto < 1) continue;
+    const st = a.dest; if (a.cambio) { if (OCC[a.cambio] === a) OCC[a.cambio] = null; a.cambio = null; }
+    a.nodo = da; if (!a.lasciaLaPista()) { a.nodo = null; continue; }
+    if (st && STAZ[st]) { if (OCC[st] === a) OCC[st] = null; if (!a.perso && a.coda[0] !== st) a.coda.unshift(st); }
+    return;
+  }
+  // si parte. Se il viaggio conta sul fatto che un altro nel frattempo se ne vada, quello non può più rimandare: è una promessa
+  const mira = a => { if (a.stato === 'decolla') a.mira = a.verso; }, via = fila.filter(a => a.tratto.quando !== null && a.tratto.quando <= G.t + 1e-6), conta = via.slice();
+  for (let i = 0; i < conta.length; i++) {
+    const v = altri.get(conta[i]);
+    for (const b of fila) if (!conta.includes(b) && b.tratto.quando !== null && siToccano(v, fermoQui(b))) { b.tratto.promesso = true; mira(b); conta.push(b); }
+  }
+  for (const a of via) { a.tratto.via = true; a.tratto.chiesto = -1; mira(a); }
+}
+
+/* GLI SCAMBI (28/12: «quando due aerei sono indecisi perché si devono scambiare il posto»). Se in un giro di aerei ognuno aspetta il posto
+   del successivo, nessuno si muoverà mai: uno si fa da parte (in un posto libero, o per un momento sulla via) e gli altri passano */
+let SCAMBI = [];   // quelli in corso
+function aspettaChi(a) {   // chi deve spostarsi perché a possa andare avanti? (null: nessuno, o sta già per farlo da solo)
+  if (a.perso && a.stato !== 'decolla' && !a.inAttesaPista) return null;
+  if (a.inAttesaPista || a.inFila || a.stato === 'decolla') return null;   // la coda per decollare si scioglie da sola: la pista si libera sempre
+  if (a.stato !== 'fermo' || !a.aspettaPosto || a.inPausa()) return null;
+  const o = OCC[a.aspettaPosto]; return o && o.m && G.aerei.includes(o) && o !== a ? o : null;
+}
+function scambi() {
+  SCAMBI = SCAMBI.filter(({ chi, meta, dove, t }) => G.aerei.includes(chi) && chi.dest !== meta && !chi.finito && !chi.perso && G.t - t < 45
+    && !(chi.stato === 'fermo' && chi.nodo === dove && chi.coda[0] !== meta));   // (l'ultimo caso: hai cambiato idea tu)
+  // chi si è fatto da parte sulla via non ci resta: se il suo posto non si libera va nel primo posto libero
+  for (const a of G.aerei) if (a.stato === 'fermo' && a.nodo && 'JTU'.includes(a.nodo[0]) && !SCAMBI.some(S => S.chi === a)) { const s = postiLiberi(a)[0]; if (s) { a.vai(s); return; } }
+  if (G.t < (G.guardaScambi || 0)) return; G.guardaScambi = G.t + 0.4;
+  for (const a of G.aerei) {
+    const giro = [a]; let o = a;
+    while (giro.length < 9 && (o = aspettaChi(o)) && !giro.includes(o)) giro.push(o);
+    if (!o || o !== a) { a.inGiro = 0; continue; }
+    if (!a.inGiro) { a.inGiro = G.t; continue; }
+    if (G.t - a.inGiro > 0.6 && !SCAMBI.some(S => S.membri.some(x => giro.includes(x))) && faiSpazio(giro)) return;
+  }
+}
+const postiLiberi = a => Object.keys(STAZ).filter(s => !OCC[s] && !G.aerei.some(o => o !== a && o.inPiazzola(s))).sort((x, y) => eSosta(y) - eSosta(x));
+function faiSpazio(giro) {   // ognuno del giro aspetta il posto del successivo: uno si sposta
+  const n = giro.length, puo = giro.map((a, i) => ({ a, i })).filter(({ a }) => a.stato === 'fermo' && !a.inAttesaPista && a.aspettaPosto);
+  const vai = (a, dove) => {
+    SCAMBI.push({ chi: a, dove, meta: a.coda[0], posti: giro.map(x => x.nodo), membri: giro.slice(), t: G.t }); a.aspettaPosto = null; a.vai(dove); G.scambi = (G.scambi || 0) + 1;
+    const b = giro.find(x => x !== a); flash(a.nome + tr(' lascia il posto a ', ' makes room for ') + b.nome); for (const x of giro) x.inGiro = 0; return true;
+  };
+  for (const { a } of puo) { const s = postiLiberi(a)[0]; if (s) return vai(a, s); }
+  // nessun posto libero: aspetta sulla via, in un punto dove non dà fastidio ai viaggi degli altri del giro
+  const passa = (da, a, w, l) => { const P = strada(da, a).map(punto); let m = Infinity; for (let i = 1; i < P.length; i++) { const A = P[i - 1], B = P[i], dx = B.x - A.x, dz = B.z - A.z, L = dx * dx + dz * dz, f = L ? clamp(((w[0] - A.x) * dx + (w[1] - A.z) * dz) / L, 0, 1) : 0; m = Math.min(m, Math.hypot(A.x + dx * f - w[0], A.z + dz * f - w[1])); } return m > l; };
+  let meglio = null;
+  for (const { a, i } of puo) for (const k in NODI) {
+    if (!'JTU'.includes(k[0]) || k === 'J' + a.nodo || nelNodo(k, a) || SCAMBI.some(S => !STAZ[S.dove])) continue;   // (sulla via uno solo per volta)
+    const w = NODI[k]; let ok = true;
+    for (let j = 0; j < n && ok; j++) if (j !== i) { const x = giro[j], y = giro[(j + 1) % n]; const da = x.nodo, verso = x.inAttesaPista ? null : x.stato === 'decolla' ? 'H' : y.nodo; if (verso && !passa(x.da2 && x.stato === 'decolla' ? x.da2 : da, verso, w, (a.lung + x.lung) / 2 * 0.95)) ok = false; }
+    if (!ok) continue;
+    const lun = strada(a.nodo, k).length + strada(k, a.coda[0]).length + Math.hypot(w[0] - NODI[a.nodo][0], w[1] - NODI[a.nodo][1]) / 10;
+    if (!meglio || lun < meglio.lun) meglio = { a, k, lun };
+  }
+  return meglio ? vai(meglio.a, meglio.k) : false;
+}
+
 /* la via di rullaggio è come un binario: prima di partire si guarda il tratto che serve.
    (25/12 sera) Su tre file le vie sono due, e il tratto è fatto di pezzi: uno per ogni via che si percorre (z, da xa a xb).
    Chi attraversa soltanto una via, scendendo o salendo per un raccordo, non la prenota: lì ci si mette in fila */
 function trattoDi(nodi, verso) {
-  const pezzi = pezziDi(nodi); if (!pezzi.length) return null;
+  const pezzi = pezziDi(nodi);
   return { pezzi, via: false, chiesto: G.t, verso, sFine: Infinity };
 }
 // i pezzi di via di un percorso; inizio = { x, z }: è già su quella via (cambia strada a metà), il primo pezzo parte da lì
@@ -2263,10 +2402,13 @@ class Aereo {
       aTerra(d.nodo, Math.PI / 2); OCC['pista' + d.nodo.slice(1)] = this; this.stato = 'fermo'; this.toccato = true;
     } else if (d.k === 'fermo' && STAZ[d.nodo]) {
       aTerra(d.nodo, VERSO_DI_NOI); OCC[d.nodo] = this; this.stato = 'fermo';
+    } else if (d.k === 'fermo' && NODI[d.nodo] && !nelNodo(d.nodo, this)) {   // aspettava sul raccordo o sulla via
+      aTerra(d.nodo, d.nodo[0] === 'W' || d.nodo[0] === 'C' ? Math.PI : 0); this.stato = 'fermo';
     } else if (d.k === 'pista') {   // ha finito: aspetta il suo turno per decollare
       this.pistaDecollo = this.scegliPistaDecollo(); const H = 'H';
-      const davanti = G.aerei.filter(x => x.nodo === H).length;
-      aTerra(H, 0); m.position.z -= davanti * 6.2; this.stato = 'fermo'; this.inAttesaPista = true; this.coda = [];
+      this.coda = []; this.stato = 'fermo';
+      if (!nelNodo(H, this)) { aTerra(H, 0); this.inAttesaPista = true; } else if (!nelNodo('K', this)) { aTerra('K', 0); this.inFila = true; }
+      else { const n = [d.da, ...Object.keys(STAZ), 'W'].find(x => NODI[x] && !OCC[x] && !nelNodo(x, this)) || 'W'; aTerra(n, VERSO_DI_NOI); this.decolla(); }
     } else {   // in cielo, nel cerchio d'attesa
       const a = this.ang = d.ang || 0; this.stato = 'cerchio';
       m.position.copy(nelCerchio(a)); { const t = lungoCerchio(a); m.rotation.y = Math.atan2(t.x, t.z); }
@@ -2299,59 +2441,13 @@ class Aereo {
   giraVerso(h, poi) { this.girata = { h, poi }; this.stato = 'gira'; }
   /* ---- il tratto di via di rullaggio: si parte solo se nessuno viene incontro ---- */
   chiediTratto(nodi, verso) {
-    const t = this.tratto = trattoDi(nodi, verso); if (!t) return;
+    const t = this.tratto = trattoDi(nodi, verso);
     this.segna(t, this.p);
   }
   // dove comincia e dove finisce ogni pezzo lungo il percorso: oltre sFine l'ha lasciato
   segna(t, perc) {
     for (const q of t.pezzi) { q.sIn = q.primo ? 0 : perc.vicino(punto(q.na)); q.sFine = perc.vicino(punto(q.nb)) + this.lung / 2 + 0.6; }
-    t.sFine = t.pezzi[t.pezzi.length - 1].sFine;
-  }
-  intervallo(q) {   // la parte del pezzo di via q che gli serve ancora (null se l'ha già lasciato)
-    const t = this.tratto, lo = Math.min(q.xa, q.xb), hi = Math.max(q.xa, q.xb);
-    if (!t.via) return [lo, hi];
-    const s = this.p.s; if (s > q.sFine) return null;
-    const x = s >= q.sIn ? clamp(this.m.position.x, lo, hi) : q.xa;
-    return [Math.min(x, q.xb), Math.max(x, q.xb)];
-  }
-  // questo aereo (col tratto t) e o si verrebbero incontro su un pezzo di via? (nello stesso verso si va in fila)
-  incontra(o, t = this.tratto) {
-    const M = 3.9;
-    for (const q of t.pezzi) {
-      const A = t === this.tratto ? this.intervallo(q) : [Math.min(q.xa, q.xb), Math.max(q.xa, q.xb)]; if (!A) continue;
-      for (const r of o.tratto.pezzi) {
-        if (r.z !== q.z || (r.dir === q.dir && q.dir)) continue;
-        const B = o.intervallo(r); if (B && A[0] < B[1] + M && B[0] < A[1] + M) return true;
-      }
-    }
-    return false;
-  }
-  // (27/12 pomeriggio) chi è già in viaggio e viene incontro: si fa in tempo lo stesso? Sì se per ogni pezzo in comune questo aereo ne
-  // è già uscito prima che arrivi l'altro, o l'altro ne è già uscito prima che arrivi questo (prima si aspettava sempre che avesse finito)
-  ciSta(o) {
-    if (o.bloccatoDa || !this.p || !o.p) return false;
-    const h = (this.lung + o.lung) / 2 + 1, s = this.p.s, so = o.p.s, tra = (x, r) => clamp(x, Math.min(r.xa, r.xb), Math.max(r.xa, r.xb));
-    for (const q of this.tratto.pezzi) for (const r of o.tratto.pezzi) {
-      if (r.z !== q.z || (r.dir === q.dir && q.dir)) continue;
-      const B = o.intervallo(r); if (!B || Math.min(q.xa, q.xb) >= B[1] + 3.9 || B[0] >= Math.max(q.xa, q.xb) + 3.9) continue;
-      const esco = (q.sFine - s) / V_TAXI + 1.6, arriva = (r.sIn + Math.abs(tra(q.xb, r) - r.xa) - h - so) / V_TAXI;
-      const esce = (r.sFine - so) / V_TAXI + 1.6, arrivo = (q.sIn + Math.abs(tra(r.xb, q) - q.xa) - h - s) / V_TAXI;
-      if (esco + 0.8 > arriva && esce + 0.8 > arrivo) return false;
-    }
-    return true;
-  }
-  // chi è in viaggio passa proprio dove questo aereo entra nella via, nel momento in cui ci entra?
-  taglia(o, q0) {
-    const h = (this.lung + o.lung) / 2, op = o.m.position, entro = (q0.sIn - this.p.s) / V_TAXI + 1;
-    if (Math.abs(op.z - q0.z) < 1.2 && Math.abs(op.x - q0.xa) < h + (o.bloccatoDa ? 2.5 : 0.3)) return true;
-    for (const r of o.tratto.pezzi) {
-      // sta uscendo anche lui da una piazzola lungo la strada di questo: non ci si arriva nello stesso momento
-      if (o.p.s < r.sIn) for (const q of this.tratto.pezzi) if (q.z === r.z && r.xa > Math.min(q.xa, q.xb) - 0.1 && r.xa < Math.max(q.xa, q.xb) + 0.1
-        && Math.abs((q.sIn + Math.abs(r.xa - q.xa) - this.p.s) / V_TAXI + 0.5 - (r.sIn - o.p.s) / V_TAXI) < (h + 1) / V_TAXI) return true;
-      if (r.z !== q0.z || o.p.s > r.sFine || q0.xa < Math.min(r.xa, r.xb) - 0.1 || q0.xa > Math.max(r.xa, r.xb) + 0.1) continue;
-      const passa = (r.sIn + Math.abs(q0.xa - r.xa) - o.p.s) / V_TAXI; if (passa > -h / V_TAXI && passa < entro + (h + 0.6) / V_TAXI) return true;
-    }
-    return false;
+    t.sFine = t.pezzi.length ? t.pezzi[t.pezzi.length - 1].sFine : Infinity;
   }
   // è fermo nella piazzola st? (e allora chi ci deve andare lo lascia uscire per primo)
   inPiazzola(st) {
@@ -2360,55 +2456,13 @@ class Aereo {
   }
   // quante tappe gli mancano prima di decollare (0: ha finito e va verso la pista)
   restano() { return ORDINE.filter(x => this.b[x]).length; }
-  // l'ordine di partenza fra chi aspetta (25/12 sera): prima chi è più vicino al decollo, cioè chi ha meno tappe da fare; a pari
-  // tappe chi ha chiesto prima. Chi occupa la piazzola dove va un altro eredita il suo turno e passa davanti (una catena
-  // così non chiude mai il cerchio: un posto si prenota solo quando è libero)
-  turno(visti = new Set()) {
-    // (chi aspetta da più di 8 secondi passa comunque: se no chi ha tante tappe potrebbe restare fermo a lungo)
-    visti.add(this); let r = G.t - this.tratto.chiesto > 8 ? 0 : this.restano(), c = this.tratto.chiesto, p = 0;
-    for (const w of G.aerei) if (!visti.has(w) && w.tratto && !w.tratto.via && this.inPiazzola(w.tratto.verso)) {
-      const [rw, cw, pw] = w.turno(visti);
-      if (rw < r || (rw === r && cw < c)) { r = rw; c = cw; p = pw + 1; } else if (rw === r && cw === c) p = Math.max(p, pw + 1);
-    }
-    return [r, c, p];
-  }
-  primaDi(o) {   // o parte prima di questo aereo?
-    if (o.tratto.via) return true;
-    if (o.inPiazzola(this.tratto.verso)) return true;
-    if (this.inPiazzola(o.tratto.verso)) return false;
-    const [r1, c1, p1] = this.turno(), [r2, c2, p2] = o.turno();
-    return r2 < r1 || (r2 === r1 && (c2 < c1 || (c2 === c1 && (p2 > p1 || (p2 === p1 && o.id < this.id)))));
-  }
-  puoPartire() {
-    const t = this.tratto, q0 = t.pezzi[0], pista = this.da && this.da[0] === 'R' ? RUNWAY['pista' + this.da.slice(1)] : null;
-    // va a decollare ma in fondo al raccordo c'è già qualcuno che aspetta la pista (o ci sta andando): il secondo della fila resterebbe con
-    // la coda sulla via e bloccherebbe tutti, quindi aspetta nella sua piazzola. Non se il suo posto serve a un altro, e non per sempre
-    if (this.stato === 'decolla' && t.verso === 'H' && this.fermoDa < 60 && !this.perso
-      && !G.aerei.some(o => o !== this && this.da2 && (o.aspettaPosto === this.da2 || (o.coda && o.coda[0] === this.da2)))
-      && G.aerei.some(o => o !== this && (o.inAttesaPista || (o.stato === 'decolla' && o.tratto && o.tratto.via && o.tratto.verso === 'H')))) { this.motivo = 'fila'; return false; }
-    for (const o of G.aerei) {
-      if (o === this || o.m.position.y > 0.3) continue;
-      const ot = o.tratto, op = o.m.position;
-      // (27/12 sera) esce dalla pista: il raccordo a est è di tutte le piste, e chi sta già salendo passa prima
-      if (pista && o.stato === 'rulla' && Math.abs(op.x - pista.xe) < 3 && op.z > pista.z - 6 && op.z < pista.z + 9) { this.motivo = 'raccordo'; return false; }
-      // qualcuno viene incontro sul tratto che serve (e tocca a lui): si aspetta
-      if (ot && this.incontra(o) && this.primaDi(o) && !(ot.via && this.ciSta(o))) { this.motivo = 'incontro'; this.perChi = o; return false; }
-      // qualcuno sta passando proprio dove si entra nella via
-      if (ot && ot.via && this.taglia(o, q0)) { this.motivo = 'incrocio'; this.perChi = o; return false; }
-      // qualcuno aspetta di partire da più di 12 secondi e questo gli passerebbe davanti: prima lui (se no passavano sempre gli altri)
-      if (ot && !ot.via && o.fermoDa > 12 && o.fermoDa > this.fermoDa && o.motivo !== 'piazzola' && o.motivo !== 'raccordo' && this.primaDi(o)
-        && t.pezzi.some(q => q.z === ot.pezzi[0].z && ot.pezzi[0].xa > Math.min(q.xa, q.xb) - 0.1 && ot.pezzi[0].xa < Math.max(q.xa, q.xb) + 0.1)) { this.motivo = 'turno'; this.perChi = o; return false; }
-      // la piazzola dove va è ancora sgombra?
-      if (o.inPiazzola(t.verso)) { this.motivo = 'piazzola'; return false; }
-    }
-    this.motivo = ''; return true;
-  }
   // lascia libero il posto dove si trova (piazzola, o la fine della pista dopo l'atterraggio)
   libera() {
     const n = this.nodo; if (!n) return;
     if (STAZ[n] && OCC[n] === this) OCC[n] = null;
     if (n[0] === 'R') this.lasciaPista = 'pista' + n.slice(1);   // la pista si libera solo quando l'ha lasciata davvero
   }
+  sulRaccordo() { return this.stato === 'fermo' && !!this.nodo && (this.nodo === 'W' || this.nodo[0] === 'C'); }
   suPista() { return this.stato === 'fermo' && !!this.nodo && this.nodo[0] === 'R'; }
   sostaLibera() { return Object.keys(STAZ).find(s => eSosta(s) && !OCC[s]); }
 
@@ -2556,7 +2610,7 @@ class Aereo {
   provaCambio() {
     const P = this.cambio, m = this.m;
     if (this.nodo === this.dest) return this.riparti(this.dest);   // è già arrivato: riparte da lì
-    if (this.da && m.position.distanceTo(punto(this.da)) < 0.35) return this.riparti(this.da);   // non è ancora partito: riparte da capo
+    if (this.da && m.position.distanceTo(punto(this.da)) < 0.35) { if (!this.tratto || !this.tratto.promesso) this.riparti(this.da); return; }   // non è ancora partito: riparte da capo
     if (this.stato !== 'rulla' || !this.tratto || !this.tratto.via) return;   // ha già lasciato la via: arriva e riparte
     const r = this.rotta, k = r.findIndex((x, i) => i > 0 && x.s > this.p.s + 0.05);
     if (k < 1) return;
@@ -2567,11 +2621,11 @@ class Aereo {
     const pezzi = pezziDi(R2, zv === undefined ? null : { x: m.position.x, z: zv });
     if (!pezzi.length) return;
     const t = { pezzi, via: true, chiesto: -1, verso: P, sFine: Infinity };
-    if (!this.viaLibera(t, P)) return;   // la via non è libera: prosegue e riprova fra un attimo
     const wps = [{ p: m.position.clone(), v: inversione ? 0.8 : clamp(this.p.vel(this.p.s), 0.8, V_TAXI) },
       ...R2.map((n, i) => ({ p: punto(n), v: i === R2.length - 1 ? 0.3 : V_TAXI, r: 1.2 }))];
     if (wps.length > 2 && wps[0].p.distanceTo(wps[1].p) < 0.1) wps.splice(1, 1);
     const perc = new Percorso(conRampe(wps, V_TAXI, inversione));
+    if (!this.viaLibera(perc, P)) return;   // la via non è libera: prosegue e riprova fra un attimo
     if (OCC[this.dest] === this) OCC[this.dest] = null;   // il posto di prima torna libero per gli altri
     this.dest = P; this.cambio = null;
     this.rotta = [{ n: null, s: 0, dietro: inversione ? avanti : dietro }, ...R2.map(n => ({ n, s: perc.vicino(punto(n)) }))];
@@ -2585,18 +2639,10 @@ class Aereo {
     this.tratto = null; this.girata = null; this.dest = null; this.nodo = n;
     this.vai(P);
   }
-  // la via fino al posto nuovo è libera? (chi viene incontro sul tratto, chi passa proprio dove entra, chi sta ancora uscendo da lì)
-  viaLibera(t, P) {
-    const q0 = t.pezzi[0], entra = Math.abs(this.m.position.z - q0.z) > 0.6;
-    for (const o of G.aerei) {
-      if (o === this || o.m.position.y > 0.3) continue;
-      if (o.inPiazzola(P)) return false;
-      const op = o.m.position;
-      if (entra && o.tratto && o.tratto.via && Math.abs(op.z - q0.z) < 1.2 && Math.abs(op.x - q0.xa) < (this.lung + o.lung) / 2 + 2.5) return false;
-      const ot = o.tratto; if (!ot || !ot.via) continue;   // chi aspetta di partire aspetta lui
-      if (this.incontra(o, t)) return false;
-    }
-    return true;
+  // il viaggio nuovo (perc, dopo essersi girato sul posto) non tocca nessuno?
+  viaLibera(perc, P) {
+    perc.punto(0.001, tmpE, tmpF); const gira = Math.abs(angolo(Math.atan2(tmpF.x, tmpF.z) - this.m.rotation.y)), v = viaggio(this, perc, gira > 0.12 ? gira / 3.4 : 0);
+    return !G.aerei.some(o => o !== this && (o.inPiazzola(P) || (aTerra(o) && siToccano(v, o.tratto && !o.tratto.via && !o.tratto.promesso ? fermoQui(o) : previsione(o)))));
   }
   prenota(st) {
     const prima = G.flashTesto;
@@ -2617,9 +2663,14 @@ class Aereo {
     const st = this.coda.find(x => STAZ[x]), da = G.t - this.riposa;
     return da < PAUSA || (da < PAUSA_MAX && G.aerei.some(o => o !== this && !o.perso && !o.finito && !o.parcheggio && o.coda.find(x => STAZ[x] && !eSosta(x)) === st));
   }
+  dietroAdAltri() {   // sul raccordo a est, più avanti, c'è uno fermo che aspetta?
+    const k = +this.nodo.slice(1), da = this.nodo[0] === 'R' ? k : k - 1; if (nelNodo('W', this)) return true;
+    for (let j = da; j >= 1; j--) if (nelNodo('C' + j, this)) return true; return false;
+  }
   provaPrenotazione() {
     let st = this.coda[0]; if (!st || this.inPausa()) return;
-    const occupato = x => (OCC[x] && OCC[x] !== this) || (RUNWAY[x] && (RUNWAY[x].via || IMPR.niente.atterraggi()));
+    const dietro = this.nodo && 'RC'.includes(this.nodo[0]) && this.dietroAdAltri();
+    const occupato = x => (STAZ[x] && dietro) || (OCC[x] && OCC[x] !== this) || (RUNWAY[x] && (RUNWAY[x].via || IMPR.niente.atterraggi() || nelNodo('C' + RUNWAY[x].k, this))) || SCAMBI.some(S => S.posti.includes(x) && !S.membri.includes(this));   // (durante uno scambio quei posti sono di chi si scambia)
     // (27/12) il posto che hai scelto tu resta quello: prima, se era occupato, l'aereo andava da solo in un altro uguale (un'altra
     // pista, un altro gate…) e sembrava che il gioco cambiasse la destinazione. Si cambia da solo solo la pista che ha scelto lui
     // (due tocchi sull'aereo, o un gate toccato prima della pista)
@@ -2632,7 +2683,8 @@ class Aereo {
     if (eSosta(st) && STAZ[this.coda[1]] && (occupato(st) || (st !== this.parcheggio && !occupato(this.coda[1])))) { this.coda.shift(); st = this.coda[0]; }
     if (occupato(st)) {   // il posto è occupato: aspetta il suo turno (e si spazientisce), senza scontrarsi
       if (this.aspettaPosto !== st) { this.aspettaPosto = st; this.aspettaDa = G.t; flash(occupatoDetto(st) + ': ' + this.nome + (IMPR.detto(st) ? tr(' aspetta', ' waits') : tr(' aspetta il suo turno', ' waits for its turn'))); }
-      if (this.suPista()) this.vaiInSosta();   // non resta sulla pista: va ad aspettare in una piazzola
+      // non resta sulla pista (né sul raccordo): va ad aspettare in una piazzola, o almeno lascia libera la pista
+      if ((this.suPista() || this.sulRaccordo()) && !this.vaiInSosta() && this.suPista()) this.lasciaLaPista();
       return;
     }
     this.aspettaPosto = null; this.coda.shift();
@@ -2641,7 +2693,7 @@ class Aereo {
     this.aggiornaFumetto();
   }
   vaiInSosta() {
-    const s = this.sostaLibera(); if (!s) return false;
+    const s = this.sostaLibera(); if (!s || (this.nodo && 'RC'.includes(this.nodo[0]) && this.dietroAdAltri())) return false;
     this.aspettaPosto = null; this.vai(s); flash(this.nome + tr(' va ad aspettare in una piazzola di sosta', ' goes to wait in a parking spot'));
     return true;
   }
@@ -2649,7 +2701,7 @@ class Aereo {
     if (dove === this.nodo) { OCC[dove] = this; this.dest = dove; this.arrivato(dove); return; }   // è già lì (ha cambiato idea prima di partire)
     const nodi = strada(this.nodo, dove);
     if (dove !== this.parcheggio) this.parcheggio = null;
-    this.libera(); OCC[dove] = this; this.dest = dove; this.da = this.nodo;
+    this.libera(); this.mira = null; if (STAZ[dove]) OCC[dove] = this; this.dest = STAZ[dove] ? dove : null; this.da = this.nodo;
     const wps = conRampe(nodi.map((n, i) => ({ p: punto(n), v: i === nodi.length - 1 ? 0.3 : V_TAXI, r: 1.2 })), V_TAXI);
     this.nodo = null;
     const perc = new Percorso(wps);
@@ -2661,6 +2713,7 @@ class Aereo {
   // se per strada ha cambiato idea e non ha potuto cambiare strada, riparte subito
   arrivato(dove) {
     this.nodo = dove;
+    if (!STAZ[dove]) { if (this.lasciaPista) { if (OCC[this.lasciaPista] === this) OCC[this.lasciaPista] = null; this.lasciaPista = null; } this.mira = null; if (this.perso || this.finito) return this.decolla(); this.dest = null; this.tratto = null; this.cambio = null; this.stato = 'fermo'; return; }   // si è fatto da parte sulla via (vedi gli scambi)
     if (this.cambio) return this.riparti(dove);
     this.giraVerso(VERSO_DI_NOI, () => this.cambio ? this.riparti(dove) : this.inizia(dove));
   }
@@ -2804,12 +2857,23 @@ class Aereo {
     if (this.cambio && OCC[this.cambio] === this) OCC[this.cambio] = null;
     this.libera(); this.dest = null; this.cambio = null; this.coda = [];
     // (27/12 sera) si aspetta tutti in fondo al raccordo a ovest (H); la pista si decide lì, appena se ne libera una
-    this.pistaDecollo = this.scegliPistaDecollo(); const H = 'H';
-    const nodi = strada(this.nodo, H); this.da2 = this.nodo;   // la piazzola che lascia (vedi puoPartire: la fila)
-    const wps = conRampe(nodi.map((n, i) => ({ p: punto(n), v: i === nodi.length - 1 ? 0.3 : V_TAXI, r: 1.2 })), V_TAXI);
-    this.nodo = null;
-    this.parti(new Percorso(wps), 'decolla', () => { this.nodo = H; this.stato = 'fermo'; this.inAttesaPista = true; });
-    this.chiediTratto(nodi, H);
+    this.pistaDecollo = this.scegliPistaDecollo(); this.da2 = this.nodo; this.inFila = false;   // la piazzola che lascia (vedi gli scambi)
+    this.versoFila(nelNodo('H', this) || nelNodo('K', this) ? 'K' : 'H');
+  }
+  // verso l'attesa per decollare: H se la coda è vuota, se no K, il posto dietro (vedi pianifica: si decide all'ultimo momento)
+  versoFila(n) {
+    const da = this.nodo || this.da2, nodi = strada(da, n), chiesto = this.tratto && this.tratto.chiesto > 0 ? this.tratto.chiesto : G.t;
+    const wps = conRampe(nodi.map((x, i) => ({ p: punto(x), v: i === nodi.length - 1 ? 0.3 : V_TAXI, r: 1.2 })), V_TAXI);
+    this.nodo = null; this.da2 = da; this.mira = null; this.verso = n; this.girata = null;
+    this.parti(new Percorso(wps), 'decolla', () => { this.nodo = n; this.mira = null; this.stato = 'fermo'; this.tratto = null; this.inAttesaPista = n === 'H'; this.inFila = n === 'K'; });
+    this.chiediTratto(nodi, n); this.tratto.chiesto = chiesto;
+  }
+  // deve lasciare la pista ma il suo posto è occupato: aspetta sul raccordo a est, così la pista resta libera per gli altri
+  lasciaLaPista() {
+    const k = +this.nodo.slice(1), libero = n => !nelNodo(n, this); let n = null;
+    for (let j = k; j >= 1 && libero('C' + j); j--) { n = 'C' + j; if (j === 1 && libero('W')) n = 'W'; }
+    if (!n) return false;
+    this.vai(n); this.mira = n; return true;
   }
   // in attesa a H: la pista che hai scelto tu, appena è libera; se no la prima libera (a parità quella più a sud: la prima serve a chi atterra)
   pistaPerPartire() {
@@ -2823,7 +2887,7 @@ class Aereo {
     return [...PISTE].reverse().find(p => liberaPerDecollare(p)) || null;
   }
   partiDallaPista(pid) {   // la pista è libera: entra, prende la rincorsa e vola via
-    const P = RUNWAY[pid]; this.pistaDecollo = pid; P.via = this; this.inAttesaPista = false; this.nodo = null; this.tratto = null;
+    const P = RUNWAY[pid]; this.pistaDecollo = pid; P.via = this; this.inAttesaPista = false; this.nodo = null; this.mira = null; this.tratto = null;
     // si stacca da terra in tempo per passare alto sopra il raccordo a est, dove può esserci un altro aereo
     const st = Math.max(P.xh + 10, Math.min(P.xh + 24, P.xe - 11.5));
     const wps = [{ p: this.m.position.clone(), v: 1.8 }, { p: V(P.xh, 0, P.z), v: 2.2, r: 1.6, ev: 'pista' }, { p: V(P.xh + 3, 0, P.z), v: 3.6 },
@@ -2898,22 +2962,6 @@ class Aereo {
     return tr('Ci va già: scegli la tappa dopo', 'It is already going there: choose the next stop');
   }
   dici_no() { this.no = 0.5; this.parla('oh-oh', { subito: true }); }
-  // a terra non si scontrano: se c'è un aereo davanti, si ferma e aspetta
-  davanti() {
-    if (this.stato !== 'rulla' && !(this.stato === 'decolla' && !this.inPista && this.m.position.y < 0.05)) return null;
-    this.p.punto(this.p.s, tmpE, tmpF);
-    const l = Math.hypot(tmpF.x, tmpF.z); if (l < 1e-6) return null;
-    const p = this.m.position;
-    for (const o of G.aerei) {
-      // (27/12 pomeriggio: «spesso gli aerei si piantano») chi è fermo nella sua piazzola non è sulla strada di chi passa: prima chi
-      // passava si fermava per lui, e lui non poteva uscire per chi passava, e restavano piantati mezzo minuto
-      if (o !== this && Object.keys(STAZ).some(s => s !== this.dest && Math.abs(STAZ[s].x - o.m.position.x) < 0.6 && Math.abs(STAZ[s].z - o.m.position.z) < 0.6) && (!o.tratto || !o.tratto.via)) continue;
-      if (o === this || o.m.position.y > 0.3 || (o.inPista && o.m.position.x > RUNWAY.pista1.xh + 6)) continue;
-      const vx = o.m.position.x - p.x, vz = o.m.position.z - p.z, d = Math.hypot(vx, vz);
-      if (d < (this.lung + o.lung) / 2 + 0.5 && (vx * tmpF.x + vz * tmpF.z) / (d * l) > 0.55) return o;
-    }
-    return null;
-  }
   punta(dx, dy, dz, dt) {
     const oriz = Math.hypot(dx, dz), m = this.m, corpo = this.u.corpo;
     if (oriz > 1e-6) {
@@ -2933,8 +2981,8 @@ class Aereo {
       case 'cerchio': {
         this.ang += W_CERCHIO * dt; const a = this.ang;
         const ve = IMPR.quantoVento();   // col vento balla
-        m.position.copy(nelCerchio(a, CENTRO.y + Math.sin(this.t * 1.4) * 0.15 + (ve ? (Math.sin(this.t * 4.3) + Math.sin(this.t * 6.7)) * 0.28 * ve : 0)));
-        { const t = lungoCerchio(a); this.punta(t.x, 0, t.z, dt); if (ve) u.corpo.rotation.z += Math.sin(this.t * 5.1) * 0.22 * ve; } break;
+        m.position.copy(nelCerchio(a, CENTRO.y + Math.sin(this.t * 1.4) * 0.15 + (ve ? (Math.sin(this.t * 4.3) + Math.sin(this.t * 6.7)) * 0.42 * ve : 0)));
+        { const t = lungoCerchio(a); this.punta(t.x, 0, t.z, dt); if (ve) u.corpo.rotation.z += Math.sin(this.t * 5.1) * 0.34 * ve; } break;
       }
       case 'gira': {
         const d = angolo(this.girata.h - m.rotation.y), passo = 3.4 * dt;
@@ -2942,12 +2990,9 @@ class Aereo {
         break;
       }
       case 'arriva': case 'atterra': case 'rulla': case 'decolla': {
-        // prima di partire: il tratto di via di rullaggio dev'essere libero (nessuno che viene incontro)
-        if (this.tratto && !this.tratto.via) { if (this.puoPartire()) { this.tratto.via = true; this.tratto.chiesto = -1; } else { this.fermoDa += dt; break; } }
-        // c'è qualcuno davanti? aspetta; se ci si blocca a vicenda passa chi è arrivato prima
-        const o = this.davanti();
-        if (o) { this.bloccatoDa = o; this.fermoDa += dt; if (!(o.bloccatoDa === this && this.id < o.id) && this.fermoDa < 30) break; }
-        else { this.bloccatoDa = null; this.fermoDa = 0; }
+        // prima di partire aspetta il suo momento (vedi pianifica); poi non si ferma più fino all'arrivo
+        if (this.tratto && !this.tratto.via) { this.fermoDa += dt; break; }
+        this.fermoDa = 0;
         const fatto = this.p.avanza(dt, ev => this.evento(ev));
         this.p.punto(this.p.s, tmpP, tmpD); m.position.copy(tmpP); this.punta(tmpD.x, tmpD.y, tmpD.z, dt);
         if (this.tratto && this.p.s >= this.tratto.sFine) this.tratto = null;   // ha lasciato la via
@@ -2955,7 +3000,7 @@ class Aereo {
         if (fatto) { this.tratto = null; const f = this.fine; this.fine = null; if (f) f(); }
         break;
       }
-      case 'servizio': this.aggiornaServizio(dt); break;
+      case 'servizio': this.aggiornaServizio(dt * IMPR.fiacca()); break;
       case 'contento': {
         this.tc += dt; u.corpo.position.y = Math.abs(Math.sin(this.tc * 9)) * 0.24 * Math.max(0, 1 - this.tc / 1.5);
         if (this.tc > 1.6) { u.corpo.position.y = 0; this.decolla(); }
@@ -2963,6 +3008,10 @@ class Aereo {
       }
     }
     if (!this.m.parent) return;   // è appena sparito
+    if (this.sporco > 0.5 && m.position.y > 0.6 && !VETRINA && (this.polvere = (this.polvere || 0) - dt) < 0) {   // sporco, in volo: perde sbuffi di polvere
+      this.polvere = 0.13; const F = FORME[this.tipo.id];
+      goccia(MAT_POLVERE, m.localToWorld(V((caso() - 0.5) * 0.5, F.Y + (caso() - 0.5) * 0.3, -this.lung / this.scala * 0.5)), V((caso() - 0.5) * 0.5, 0.15 + caso() * 0.3, (caso() - 0.5) * 0.5), 1.3, 0.16, 0.46, 0);
+    }
     this.aggiornaFumetto();
     // la pazienza: il timer nel fumetto
     if (!this.perso && !this.finito && this.stato !== 'arriva' && !guarda()) {   // (chi guarda il panorama non fa spazientire nessuno)
@@ -2971,6 +3020,7 @@ class Aereo {
       if (aspetta && NEG.livelli.sala) v *= 0.85;
       if (aspetta && eSosta(this.nodo)) v *= PAZ.sosta;
       const conVento = this.stato === 'cerchio' && IMPR.niente.atterraggi();   // non è colpa tua: aspetta più tranquillo
+      if (aspetta && IMPR.niente.decolli()) v *= 0.6;   // neanche il temporale è colpa tua
       if (conVento) v *= 0.35; else if (this.aspettaPosto) v *= PAZ.occupato;
       if (aspetta && this.ospite) v *= 1.35;   // l'ospite speciale ha fretta
       this.paz = Math.max(0, this.paz - v * dt);
@@ -2988,9 +3038,10 @@ class Aereo {
     }
     const libero = this.stato === 'fermo' || this.stato === 'cerchio';
     if (this.stato === 'fermo' && this.inAttesaPista) { const p = this.pistaPerPartire(); if (p) this.partiDallaPista(p); }
+    else if (this.stato === 'fermo' && this.inFila) { if (!nelNodo('H', this)) { this.inFila = false; this.versoFila('H'); } }
     else if (!this.perso && this.paz <= 0 && libero) this.vaVia();
     else if ((libero || this.stato === 'arriva') && this.coda.length) this.provaPrenotazione();
-    else if (this.suPista() && !this.coda.length) this.vaiInSosta();   // a fine pista senza una meta: in sosta, se c'è posto
+    else if ((this.suPista() || this.sulRaccordo()) && !this.coda.length) this.vaiInSosta();   // a fine pista senza una meta: in sosta, se c'è posto
     // quando è arrabbiato, da fermo trema e sbuffa
     if (this.umore === 'arrabbiato' && (this.stato === 'fermo' || (this.stato === 'servizio' && this.serv.k !== 'officina'))) {
       this.sbuffo -= dt; if (this.sbuffo < -2.2) { this.sbuffo = 0.45; this.parla(unoDi(['sbuffo-1', 'sbuffo-3']), { vol: 0.7 }); }
@@ -3862,12 +3913,12 @@ function fotografa() {
     const pistaMia = PISTE.find(p => OCC[p] === a);
     const r = { tipo: a.tipo.id, nome: a.nome, trav: TRAVESTIMENTI.indexOf(a.trav), b: { ...a.b }, pass: a.pass, paz: +a.paz.toFixed(4), finito: a.finito, timbro: a.timbro, coda: a.coda.slice(), pistaVoluta: a.pistaVoluta || null, parcheggio: a.parcheggio, ...(a.ospite ? { ospite: true } : {}) };
     if (a.serv) r.dove = { k: 'servizio', st: a.serv.st, sk: a.serv.k, t: +(a.serv.t || 0).toFixed(2) };
-    else if (a.finito) r.dove = a.stato === 'contento' && STAZ[a.nodo] ? { k: 'contento', st: a.nodo } : { k: 'pista' };
+    else if (a.finito) r.dove = a.stato === 'contento' && STAZ[a.nodo] ? { k: 'contento', st: a.nodo } : { k: 'pista', da: a.da2 };
     else if (a.meta()) r.dove = { k: 'posto', st: a.meta() };
     else if (a.stato === 'arriva' || a.stato === 'cerchio' || (a.stato === 'atterra' && !a.toccato))
       r.dove = { k: 'cielo', ang: a.stato === 'arriva' ? a.angArrivo : a.ang, pista: a.stato === 'atterra' ? pistaMia : null };
     else if ((a.nodo && a.nodo[0] === 'R') || a.stato === 'atterra') r.dove = { k: 'fermo', nodo: a.nodo && a.nodo[0] === 'R' ? a.nodo : 'R' + RUNWAY[pistaMia || PISTE[0]].k };
-    else if (STAZ[a.nodo]) r.dove = { k: 'fermo', nodo: a.nodo };
+    else if (NODI[a.nodo]) r.dove = { k: 'fermo', nodo: a.nodo };
     else r.dove = { k: 'cielo', ang: 0 };
     aerei.push(r);
   }
@@ -4007,6 +4058,7 @@ function giro(ora) {
   }
   if (TEST && !Q.has('mano')) { autopilota(); IMPR.autopilota(); }   // (con «mano» nella prova si gioca a mano: serve a provare i tocchi)
   if ((traSalva -= dtReale) <= 0) { traSalva = 4; if (!G.pausa) salvaPartita(); }   // si salva da sola ogni 4 secondi di gioco
+  if (dt > 0) { pianifica(); scambi(); }
   for (const a of [...G.aerei]) a.aggiorna(dt);
   // nel panorama si vede oltre il bordo da cui gli aerei entrano ed escono: lì rimpiccioliscono, come chi si perde in lontananza
   for (const a of G.aerei) if (PAN.p > 0 || a.piccolo) {
@@ -4106,6 +4158,7 @@ function autopilota() {
     // prenota tutto appena può, preferendo i posti liberi (mai le piazzole: quelle le usa solo se serve)
     const v = a.prenotabili().filter(s => !eSosta(s));
     if (v.length) { const s = v.find(s => RUNWAY[s] ? liberaPerAtterrare(s) : !OCC[s]) || v[0]; if (RUNWAY[s]) a.pistaAuto = s; a.prenota(s); }
+    if (Q.has('testardo')) continue;   // (28/12) per le prove: come chi manda gli aerei nei posti occupati e poi non li aiuta
     // (27/12) il posto scelto non cambia più da solo: come farebbe chi gioca, se aspetta un posto occupato e ce n'è uno uguale
     // libero, glielo cambia
     if (a.stato === 'fermo' && a.aspettaPosto && STAZ[a.aspettaPosto] && !eSosta(a.aspettaPosto)) {
