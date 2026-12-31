@@ -32,7 +32,7 @@ const VETRINA = Q.has('vetrina');                 // la vetrina dei travestiment
 // per provare: ?lang=en). Le scritte stanno a coppie: tr('italiano', 'english')
 const EN = document.documentElement.lang === 'en';
 const tr = (it, en) => EN ? en : it;
-// (27/12 sera) DOVE SI GIOCA: 'campagna' (il primo aeroporto), 'mare' (l'Isola), 'monti' (la Montagna), 'citta' (la Città), 'deserto' (l'Oasi, dal 28/12) o 'luna' (dal 31/12, vedi mondi.js): gli altri
+// (27/12 sera) DOVE SI GIOCA: 'campagna' (il primo aeroporto), 'mare' (l'Isola), 'monti' (la Montagna), 'citta' (la Città), 'deserto' (l'Oasi, dal 28/12) 'luna' o 'cameretta' (dal 31/12, vedi mondi.js): gli altri
 // si comprano nel negozio, uno dopo l'altro. Ogni aeroporto ha la sua giornata, la sua partita salvata e i suoi edifici; le monete e i
 // travestimenti sono in comune. Si cambia posto salvando e ricaricando la pagina (cambiaLuogo). Nella prova: ?luogo=mare, ?luogo=monti o ?luogo=citta
 // Per aggiungerne un altro: una voce qui (in ORDINE_LUOGHI l'ordine in cui si comprano), i colori, le GIORNATE, il paesaggio e l'icona.
@@ -64,14 +64,19 @@ const LUOGHI = {
     la: tr('la Luna', 'the Moon'), uno: tr('la Luna, il tuo sesto aeroporto', 'the Moon, your sixth airport'), tua: tr('La Luna è tua!', 'The Moon is yours!'),
     breve: tr('il tuo sesto aeroporto, fra i crateri', 'your sixth airport, among the craters'), detto: tr('crateri, razzi e marzianini: si atterra a saltelli', 'craters, rockets and little Martians: planes bounce as they land'),
     lungo: tr('un sesto aeroporto, sulla Luna: la gravità è leggera e si atterra a saltelli, i marzianini fanno il picnic in pista, piovono stelle cadenti e c’è un personaggio nuovo, Cosmo, la navetta distratta', 'a sixth airport, on the Moon: gravity is light and planes bounce as they land, little Martians have picnics on the runway, shooting stars rain down and there is a new character, Cosmo, the absent-minded shuttle'),
-    benvenuto: tr('<b>Benvenuto sulla Luna!</b> Il tuo sesto aeroporto, fra i crateri: si riparte da una pista e un gate, col lavaggio già pronto. Qui la gravità è leggera, e gli aerei <b>atterrano a saltelli</b>: nel negozio c’è la <b>calamita</b>, che li tiene giù. Se i <b>marzianini</b> fanno il picnic in pista, toccali. E occhio a <b>Cosmo</b>: ogni tanto si ricorda all’ultimo di una cosa.', '<b>Welcome to the Moon!</b> Your sixth airport, among the craters: you start again from one runway and one gate, with the wash ready. Gravity is light here, and planes <b>bounce as they land</b>: the shop has a <b>magnet</b> that holds them down. If the <b>little Martians</b> have a picnic on the runway, tap them. And watch out for <b>Cosmo</b>: now and then he remembers something at the last minute.') }
+    benvenuto: tr('<b>Benvenuto sulla Luna!</b> Il tuo sesto aeroporto, fra i crateri: si riparte da una pista e un gate, col lavaggio già pronto. Qui la gravità è leggera, e gli aerei <b>atterrano a saltelli</b>: nel negozio c’è la <b>calamita</b>, che li tiene giù. Se i <b>marzianini</b> fanno il picnic in pista, toccali. E occhio a <b>Cosmo</b>: ogni tanto si ricorda all’ultimo di una cosa.', '<b>Welcome to the Moon!</b> Your sixth airport, among the craters: you start again from one runway and one gate, with the wash ready. Gravity is light here, and planes <b>bounce as they land</b>: the shop has a <b>magnet</b> that holds them down. If the <b>little Martians</b> have a picnic on the runway, tap them. And watch out for <b>Cosmo</b>: now and then he remembers something at the last minute.') },
+  cameretta: { nome: tr('La Cameretta', 'The Bedroom'), in: tr('nella Cameretta', 'to the Bedroom'), prezzo: 27000, caro: 4, pazienza: 0.82, chi: 'foglietto', imprevisti: { gatto: 1, robot: 2, ospite: 3, buio: 4, pompa: 5 }, tipico: 'gatto',
+    la: tr('la Cameretta', 'the Bedroom'), uno: tr('la Cameretta, il tuo settimo aeroporto', 'the Bedroom, your seventh airport'), tua: tr('La Cameretta è tua!', 'The Bedroom is yours!'),
+    breve: tr('il tuo settimo aeroporto, sul tappeto', 'your seventh airport, on the carpet'), detto: tr('un aeroporto giocattolo sul tappeto, col gattone che dorme in pista', 'a toy airport on the carpet, with a big cat asleep on the runway'),
+    lungo: tr("l'ultimo aeroporto, sul tappeto della stanza di un bambino: il gattone si addormenta in pista, passa il robot aspirapolvere, la mamma spegne la luce e c'è un personaggio nuovo, Foglietto, l'aereo di carta", "the last airport, on the carpet of a child's bedroom: a big cat falls asleep on the runway, the robot vacuum cleaner comes by, mum turns off the light and there is a new character, Foglietto, the paper plane"),
+    benvenuto: tr("<b>Benvenuto nella Cameretta!</b> L'ultimo aeroporto, sul tappeto della stanza di un bambino: si riparte da una pista e un gate, col lavaggio già pronto. Se il <b>gattone</b> si addormenta in pista, toccalo. Quando passa il <b>robot aspirapolvere</b> a terra ci si ferma, ma poi sono tutti puliti. E <b>Foglietto</b> è di carta: niente benzina e niente acqua, solo un po' di scotch in officina. Guarda bene i disegni sul muro…", "<b>Welcome to the Bedroom!</b> The last airport, on the carpet of a child's room: you start again from one runway and one gate, with the wash ready. If the <b>big cat</b> falls asleep on the runway, tap it. When the <b>robot vacuum cleaner</b> comes by, everybody on the ground stops, but then they are all clean. And <b>Foglietto</b> is made of paper: no fuel and no water, just a bit of sticky tape in the workshop. Have a good look at the drawings on the wall…") }
 };
-const ORDINE_LUOGHI = ['campagna', 'mare', 'monti', 'citta', 'deserto', 'luna'];
+const ORDINE_LUOGHI = ['campagna', 'mare', 'monti', 'citta', 'deserto', 'luna', 'cameretta'];
 const LUOGO = (() => {
   if (TEST || VETRINA) return LUOGHI[Q.get('luogo')] ? Q.get('luogo') : 'campagna';
   try { const l = localStorage.getItem('aeroportino.luogo'); return LUOGHI[l] && (JSON.parse(localStorage.getItem('aeroportino.negozio')) || {})[l + 'Mio'] ? l : 'campagna'; } catch (e) { return 'campagna'; }
 })();
-const MARE = LUOGO === 'mare', MONTI = LUOGO === 'monti', CITTA = LUOGO === 'citta', DESERTO = LUOGO === 'deserto', LUNA = LUOGO === 'luna', FANTASIA = LUNA, PRIMO = LUOGO === 'campagna', QUI = LUOGHI[LUOGO];
+const MARE = LUOGO === 'mare', MONTI = LUOGO === 'monti', CITTA = LUOGO === 'citta', DESERTO = LUOGO === 'deserto', LUNA = LUOGO === 'luna', CAMERETTA = LUOGO === 'cameretta', FANTASIA = LUNA || CAMERETTA, PRIMO = LUOGO === 'campagna', QUI = LUOGHI[LUOGO];
 const CHIAVE = PRIMO ? 'aeroportino.' : `aeroportino.${LUOGO}.`;   // le memorie di questo aeroporto
 
 /* ---------------- colori ---------------- */
@@ -103,8 +108,10 @@ if (CITTA) Object.assign(C, { erba: '#e3dfd5', erba2: '#b5d692', terminal: '#f3f
 if (DESERTO) Object.assign(C, { erba: '#e2a67c', erba2: '#d99769', terminal: '#fbeed6', tetto: '#cf7a52', recinto: '#9a6a45', vialetto: '#f1dfba', nuvola: '#fffaf0' });
 // la Luna: polvere grigio lilla, il terminal bianco coi tetti viola
 if (LUNA) Object.assign(C, { erba: '#bcb9cf', erba2: '#aeabc4', terminal: '#fbfaff', tetto: '#8f86c9', recinto: '#8b87a6', vialetto: '#e3e1ee', asfalto: '#8d8aa3', pista: '#77758c', taxi: '#94929f', nuvola: '#ffffff' });
-C.ondina = '#35b9a6'; C.fiocco = '#e4574d'; C.saetta = '#86c440'; C.cammilla = '#cf9a5e'; C.cosmo = '#7f8ff0';
-const FUORI = MARE ? '#5fbcd8' : MONTI ? '#f6fafd' : CITTA ? '#dedbd2' : DESERTO ? '#efd09a' : LUNA ? '#c3c0d4' : C.erba;   // quello che c'è tutt'attorno: il mare, la neve, i marciapiedi, i campi
+// la Cameretta: il tappeto verde chiaro, il terminal crema col tetto rosso, come un gioco di legno
+if (CAMERETTA) Object.assign(C, { erba: '#cfe6c0', erba2: '#bfdcae', terminal: '#fff3d9', tetto: '#e8534a', recinto: '#c98f56', vialetto: '#f3e4c8', asfalto: '#8f959e', pista: '#7f858f', nuvola: '#ffffff' });
+C.ondina = '#35b9a6'; C.fiocco = '#e4574d'; C.saetta = '#86c440'; C.cammilla = '#cf9a5e'; C.cosmo = '#7f8ff0'; C.foglietto = '#fbeccb';
+const FUORI = MARE ? '#5fbcd8' : MONTI ? '#f6fafd' : CITTA ? '#dedbd2' : DESERTO ? '#efd09a' : LUNA ? '#c3c0d4' : CAMERETTA ? '#d9a66e' : C.erba;   // quello che c'è tutt'attorno: il mare, la neve, i marciapiedi, i campi
 // (27/12 sera: «evidenzia meglio i gates, la pulizia, le aree di sosta») ogni tipo di posto ha il suo colore: la zona a terra, l'insegna,
 // l'icona nel fumetto. Così si vede a colpo d'occhio dove deve andare l'aereo
 const ZONE = { gate: '#eda91c', officina: '#7a5cc4', lavaggio: '#18a9d6', pompa: '#e0483c', sosta: '#3b6fd4' };
@@ -132,7 +139,7 @@ const SBIECO = 0.05, ELEV = [0.56, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8];   // (27/1
 const DIR_CAM = V(VETRINA ? 0.22 : SBIECO, 1, 1).normalize();   // di sbieco dall'alto, come guardare un plastico
 const VERSO_DI_NOI = Math.atan2(DIR_CAM.x, DIR_CAM.z);   // la direzione in cui un aereo ci guarda in faccia
 
-const emisfero = new THREE.HemisphereLight(0xffffff, MONTI ? 0xb4c3d2 : CITTA ? 0xb3b8b4 : DESERTO ? 0xd9b88a : LUNA ? 0x8f8bb0 : 0x9fbf86, 1.25); scena.add(emisfero);
+const emisfero = new THREE.HemisphereLight(0xffffff, MONTI ? 0xb4c3d2 : CITTA ? 0xb3b8b4 : DESERTO ? 0xd9b88a : LUNA ? 0x8f8bb0 : CAMERETTA ? 0xcfa77c : 0x9fbf86, 1.25); scena.add(emisfero);
 const sole = new THREE.DirectionalLight(MONTI ? 0xf6f8ff : 0xfff3df, 2.0);
 sole.position.set(-14, 30, 16); sole.target.position.set(0, 0, -3);
 sole.castShadow = true; sole.shadow.mapSize.set(2048, 2048);
@@ -156,7 +163,7 @@ const nuvole = [];
     const g = new THREE.Group();
     for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9 + r() * 0.7, 1), matN); s.position.set(k * 1.1 - 1.6, r() * 0.4, (r() - .5) * 0.8); s.scale.y = 0.7; g.add(s); }
     g.position.set(-40 + i * 15 + r() * 4, 12 + r() * 2, -26 + r() * 22);
-    g.visible = !FANTASIA; scena.add(g); nuvole.push(g);   // (sulla Luna niente nuvole)
+    g.visible = !FANTASIA; scena.add(g); nuvole.push(g);   // (sulla Luna e nella Cameretta niente nuvole)
   } }
 
 /* ---------------- le giornate: gli aerei aumentano piano piano, l'aeroporto cresce ----------------
@@ -180,6 +187,7 @@ if (!PRIMO) GIORNATE.splice(1, GIORNATE.length - 1, ...(MARE ? [[8, 3, 18, 'pipp
   : CITTA ? [[9, 3, 20, 'pippo lilla saetta'], [10, 3, 18.5, 'pippo saetta bruno lilla'], [11, 4, 16.5], [13, 4, 15], [14, 5, 13.5], [15, 5, 12.5], [16, 6, 11.5]]
   : DESERTO ? [[9, 3, 19.5, 'pippo lilla cammilla'], [11, 4, 18, 'pippo cammilla bruno lilla'], [12, 4, 16], [14, 5, 14.5], [15, 5, 13], [16, 6, 12], [18, 7, 11]]
   : LUNA ? [[10, 3, 19, 'pippo lilla cosmo'], [11, 4, 17.5, 'pippo cosmo bruno lilla'], [13, 4, 15.5], [14, 5, 14], [15, 5, 12.5], [17, 6, 11.5], [18, 7, 10.8]]
+  : CAMERETTA ? [[10, 3, 18.5, 'pippo lilla foglietto'], [12, 4, 17, 'pippo foglietto bruno lilla'], [14, 4, 15], [15, 5, 13.5], [16, 6, 12.3], [18, 7, 11.3], [19, 7, 10.6]]
   : [[8, 3, 21, 'pippo pippo fiocco'], [9, 3, 19.5, 'pippo bruno fiocco lilla'], [10, 4, 17], [12, 4, 15.5], [13, 5, 14], [14, 5, 13], [15, 6, 12]])
   .map(([aerei, insieme, ogni, tipi]) => ({ piste: 1, gate: 1, pompe: 1, officine: 1, lavaggi: 1, soste: 1, tipi: (tipi || `pippo lilla ${QUI.chi} bruno gigia`).split(' '), aerei, insieme, ogni })));
 const PAZIENTI = QUI.pazienza;
@@ -197,7 +205,7 @@ function pisteDiPrima() {
   return MARE ? (d >= 5 ? 2 : 1) : MONTI || CITTA || DESERTO || FANTASIA ? 0 : d >= 6 ? 2 : d >= 3 ? 1 : 0;
 }
 const NEG = (() => {
-  const base = { miei: {}, altri: {}, monete: 0, livelli: { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0, riscaldo: 0, pozzo: 0, calamita: 0 }, extra: { pista: 0, gate: 0, pompa: 0, officina: 0, lavaggio: 0, sosta: 0 }, belli: {}, trav: [] };
+  const base = { miei: {}, altri: {}, monete: 0, livelli: { gate: 1, pompa: 1, officina: 1, lavaggio: 1, sala: 0, riscaldo: 0, pozzo: 0, calamita: 0, pile: 0 }, extra: { pista: 0, gate: 0, pompa: 0, officina: 0, lavaggio: 0, sosta: 0 }, belli: {}, trav: [] };
   // (27/12 sera) monete e travestimenti sono di tutti gli aeroporti; livelli, extra e belli di quello dove si gioca; quelli degli altri
   // restano in «altri» e si riscrivono uguali (salvaNegozio). In memoria la Campagna sta dov'è sempre stata, l'Isola in «mare» e la
   // Montagna in «monti»; miei: gli aeroporti comprati (in memoria mareMio, montiMio, cittaMio, desertoMio)
@@ -219,6 +227,7 @@ if (TEST && Q.has('livello')) for (const k of ['gate', 'pompa', 'officina', 'lav
 if (TEST && Q.has('riscaldo')) NEG.livelli.riscaldo = clamp(Number(Q.get('riscaldo')) || 1, 1, 2);   // ?riscaldo=1 o 2: i riscaldatori della pista
 if (TEST && Q.has('pozzo')) NEG.livelli.pozzo = clamp(Number(Q.get('pozzo')) || 1, 1, 2);   // ?pozzo=1 o 2: il pozzo dell'Oasi
 if (TEST && Q.has('calamita')) NEG.livelli.calamita = clamp(Number(Q.get('calamita')) || 1, 1, 2);   // ?calamita=1 o 2: la calamita della Luna
+if (TEST && Q.has('pile')) NEG.livelli.pile = clamp(Number(Q.get('pile')) || 1, 1, 2);   // ?pile=1 o 2: le pile della Cameretta
 if (TEST) for (const l of ORDINE_LUOGHI.slice(1, ORDINE_LUOGHI.indexOf(LUOGO) + 1)) NEG.miei[l] = true;
 function salvaNegozio() {
   if (TEST) return;
@@ -251,6 +260,9 @@ const MERCE = [
   // (31/12) sulla Luna gli aerei atterrano a saltelli e ci mettono di più a fermarsi: la calamita li tiene giù (vedi atterra)
   { k: 'calamita', nome: tr('Calamita', 'Magnet'), prezzi: [0, 230, 420], max: 2, uno: tr('la calamita per gli atterraggi', 'the landing magnet'),
     fino: ['', tr('in fondo a ogni pista: gli aerei atterrano senza saltelli e liberano prima la pista', 'at the end of every runway: planes land without bouncing and clear the runway sooner'), tr('più grande e più forte: la pista si libera in un attimo', 'bigger and stronger: the runway is clear in no time')] },
+  // (31/12) nella Cameretta l'aeroporto è un giocattolo, e va a pile: con quelle nuove a terra si gira più svelti (vedi V_TAXI)
+  { k: 'pile', nome: tr('Pile nuove', 'New batteries'), prezzi: [0, 260, 480], max: 2, uno: tr('le pile nuove', 'the new batteries'),
+    fino: ['', tr('accanto al parcheggio: a terra gli aerei si muovono più in fretta', 'next to the car park: planes move faster on the ground'), tr('due pile giganti: a terra si fila via come il vento', 'two giant batteries: planes whizz about on the ground')] },
   { k: 'gate', nome: 'Gate', piu: [200, 300], prezzi: [0, 0, 150, 400], max: 3, uno: tr('un gate in più: il terminal si allunga', 'one more gate: the terminal gets longer'),
     cosa: tr('i passeggeri scendono e salgono più in fretta, e il terminal cresce di un piano', 'passengers get off and on faster, and the terminal grows a floor') },
   { k: 'pompa', nome: tr('Pompa', 'Fuel pump'), piu: [150, 250], prezzi: [0, 0, 120, 320], max: 3, uno: tr('una pompa in più', 'one more fuel pump'),
@@ -273,7 +285,7 @@ const BELLI = [
   { k: 'fontana', prezzo: 300, nome: tr('Fontana', 'Fountain'), cosa: tr("una fontana con gli zampilli d'acqua", 'a fountain with jets of water'), uno: tr('la fontana', 'a fountain'), fatto: tr('Già comprata', 'Bought') },
   { k: 'lucine', prezzo: 350, plur: true, nome: tr('Lucine', 'Fairy lights'), cosa: tr('lucine colorate sul terminal e sulla torre, che si accendono a turno', 'coloured lights on the terminal and the tower, lighting up in turn'), uno: tr('le lucine', 'the fairy lights'), fatto: tr('Già comprate', 'Bought') },
 ];
-// all'Isola tutto costa una volta e mezza, in Montagna il doppio, in Città due volte e mezza, all'Oasi il triplo, sulla Luna tre volte e mezza (i travestimenti no: valgono dappertutto)
+// all'Isola tutto costa una volta e mezza, in Montagna il doppio, in Città due volte e mezza, all'Oasi il triplo, sulla Luna tre volte e mezza, nella Cameretta quattro (i travestimenti no: valgono dappertutto)
 if (!PRIMO) { const caro = p => Math.round(p * QUI.caro / 10) * 10; for (const m of MERCE) { if (m.piu) m.piu = m.piu.map(caro); m.prezzi = m.prezzi.map(caro); } for (const b of BELLI) b.prezzo = caro(b.prezzo); }
 const TRAV_NUOVI = TRAVESTIMENTI.filter(t => t.prezzo);
 let TRAV_NUOVO = null;   // il travestimento appena comprato: lo porta il prossimo aereo che arriva
@@ -986,8 +998,8 @@ function aggiornaOasi(dt) {
   for (const m of K.palloni) { m.m.position.set(m.x + Math.sin(t * 0.07 + m.f) * 2.4, m.y + Math.sin(t * 0.23 + m.f * 2) * 0.8, m.z); m.m.rotation.y = t * 0.06 + m.f; }
   K.acqua.material.opacity = 0.62 + 0.2 * Math.sin(t * 0.8); for (const f of K.bandiere) { f.rotation.y = Math.sin(t * 2.3) * 0.25; f.scale.y = 1 + 0.06 * Math.sin(t * 5); }
 }
-// (31/12) la Luna: il paesaggio, Cosmo, la calamita e il disco volante stanno in mondi.js
-const MONDI = creaMondi({ THREE, V, clamp, C, AERO, am, mesh, inSerie, fuso, MAT_FUSO, isola, tappeto, semeCasuale, dentroRecinto,
+// (31/12) la Luna e la Cameretta: i paesaggi, Cosmo e Foglietto, la calamita, il disco volante, il gattone e il robot stanno in mondi.js
+const MONDI = creaMondi({ THREE, V, clamp, C, AERO, am, mesh, inSerie, fuso, MAT_FUSO, isola, tappeto, semeCasuale, dentroRecinto, terra: TERRA, pile: () => NEG.livelli.pile || 0, occhio: () => ARRIVO ? ARRIVO.cam : PAN.p > 0 && PAN.L ? PAN.L.cam : null,
   tira: id => G.aerei.some(a => OCC[id] === a && a.stato === 'atterra' && a.toccato) });   // (sta frenando su quella pista: la calamita tira)
 /* ---------------- il miraggio (28/12) ----------------
    All'Oasi ogni tanto nel giro d'attesa compare un aereo che trema e non ha il fumetto: non c'è davvero. Se lo tocchi svanisce con un puf
@@ -1222,6 +1234,7 @@ function costruisci(L) {
   const cfg = conAcquisti(L), D = DISP = scegliDisposizione(cfg), { vie, xc, z1 } = D;
   VIE = vie.map(v => v.z);
   V_TAXI = [0, 4.1, 4.6, 5.0][vie.length];   // con più righe i giri sono più lunghi: si rulla un po' più svelti
+  if (CAMERETTA) V_TAXI *= [1, 1.15, 1.3][NEG.livelli.pile || 0];   // le pile nuove
   const zm = (D.zS - 9) / 2;
   sole.position.set(-14, 30, 19 + zm); sole.target.position.set(0, 0, zm);   // il sole segue il centro dell'aeroporto
 
@@ -1543,6 +1556,9 @@ const TIPI = {
   cammilla: { nome: 'Cammilla', colore: C.cammilla, scala: 1.83, posti: [16, 26], serbatoio: 4, pazienza: 78, voce: 0.92, sempre: ['pieno'],
            canti: { arrivo: ['dolce', 'canticchia'], attesa: 'dolce' }, chi: tr("l'aereo del deserto con le gobbe: sono i suoi serbatoi. Vuole sempre il pieno, e beve tantissimo, ma nessuno è paziente come lei", 'the desert plane with humps: they are her fuel tanks. She always wants fuel, and drinks an enormous amount, but nobody is as patient as she is') },
   // (31/12) il personaggio della Luna. smemorato: a volte si ricorda all'ultimo di una cosa (vedi ricorda)
+  // (31/12) il personaggio della Cameretta. mai: quello che non gli serve mai (la benzina non la beve, l'acqua lo scioglie)
+  foglietto: { nome: 'Foglietto', colore: C.foglietto, scala: 1.87, posti: [6, 12], serbatoio: 1, pazienza: 44, voce: 1.3, sempre: ['officina'], mai: ['pieno', 'lavaggio'],
+           canti: { arrivo: ['allegra-3', 'canticchia'], attesa: 'dolce' }, chi: tr('l’aereo di carta a quadretti: niente benzina e niente lavaggio, che si bagna; solo un po’ di scotch in officina', 'the plane made of squared paper: no fuel and no wash, he would get wet; just a bit of sticky tape in the workshop') },
   cosmo: { nome: 'Cosmo', colore: C.cosmo, scala: 1.85, posti: [10, 18], serbatoio: 2, pazienza: 60, voce: 1.15, smemorato: true,
            canti: { arrivo: ['canticchia', 'allegra-3'], attesa: 'canticchia' }, chi: tr('la navetta spaziale con la testa fra le stelle: è distratto, e ogni tanto si ricorda all’ultimo di una cosa che gli serviva', 'the space shuttle with his head in the stars: he is absent-minded, and now and then remembers something he needed at the last minute') },
 };
@@ -1554,7 +1570,8 @@ const NOMI = {
   bruno: 'Bobo Bartolo Berto Biagio Baldo Bastiano Beppe Bernardo Bombo Brando Biscotto Baffo', gigia: 'Gina Greta Gilda Ginevra Gaia Geltrude Gemma Giuditta Gisella Ginestra Guendalina Gelsomina',
   ondina: 'Olivia Ortensia Ottavia Ofelia Odetta Orsola Oriana Ornella Olimpia Onda Ondetta Orchidea', fiocco: 'Felix Furio Fausto Fedro Fritz Fulvio Febo Ferruccio Folletto Frizzo Frullo Fiordo',
   saetta: 'Sofia Susi Stella Selene Serena Sibilla Silvia Samanta Scintilla Smeralda Stellina Sissi', cammilla: 'Carovana Clementina Cannella Corallina Clotilde Celeste Carlotta Camomilla Colombina Carmela Cosetta Cipria',
-  cosmo: 'Cirillo Calogero Camillo Carletto Cicerone Ciro Celestino Clemente Corrado Cosimo Cometa Cipollino'
+  cosmo: 'Cirillo Calogero Camillo Carletto Cicerone Ciro Celestino Clemente Corrado Cosimo Cometa Cipollino',
+  foglietto: 'Filippo Fagiolo Fifì Fantino Frittella Fusillo Fiammifero Ferdinando Furbetto Federico Formaggino Fischietto'
 };
 const casoNomi = TEST ? semeCasuale(11) : Math.random;   // (a parte, così le prove restano uguali)
 // gli accordi in italiano: Lisetta è atterrata, Paco è atterrato
@@ -1572,7 +1589,7 @@ function nuovoNome(tipo) {
 // (27/12: «la testa ancora più grande ed espressiva e il corpo più piccolo»: testa +19%, corpo più magro del 15% e più corto del 13%)
 // (27/12 sera: «grandi fino a praticamente il doppio») ali e code più corte, corpo appena più corto: a parità di spazio in piazzola
 // (5,4 di apertura) l'aereo, e soprattutto la faccia, è più grande di un terzo; il resto lo fa la disposizione nuova dell'aeroporto
-const FORME = { elio: { R: 0.62, rb: 0.36, Lf: 0.95, Y: 0.98 }, pippo: { R: 0.57, rb: 0.3, Lf: 1.0, Y: 0.86 }, lilla: { R: 0.57, rb: 0.3, Lf: 1.45, Y: 0.88 }, bruno: { R: 0.66, rb: 0.38, Lf: 1.25, Y: 0.98 }, gigia: { R: 0.63, rb: 0.35, Lf: 1.85, Y: 0.94 }, ondina: { R: 0.58, rb: 0.33, Lf: 1.3, Y: 1.08 }, fiocco: { R: 0.58, rb: 0.33, Lf: 1.2, Y: 1.0 }, saetta: { R: 0.58, rb: 0.31, Lf: 1.45, Y: 0.9 }, cammilla: { R: 0.61, rb: 0.36, Lf: 1.55, Y: 0.95 }, cosmo: { R: 0.6, rb: 0.36, Lf: 1.5, Y: 0.95 } };
+const FORME = { elio: { R: 0.62, rb: 0.36, Lf: 0.95, Y: 0.98 }, pippo: { R: 0.57, rb: 0.3, Lf: 1.0, Y: 0.86 }, lilla: { R: 0.57, rb: 0.3, Lf: 1.45, Y: 0.88 }, bruno: { R: 0.66, rb: 0.38, Lf: 1.25, Y: 0.98 }, gigia: { R: 0.63, rb: 0.35, Lf: 1.85, Y: 0.94 }, ondina: { R: 0.58, rb: 0.33, Lf: 1.3, Y: 1.08 }, fiocco: { R: 0.58, rb: 0.33, Lf: 1.2, Y: 1.0 }, saetta: { R: 0.58, rb: 0.31, Lf: 1.45, Y: 0.9 }, cammilla: { R: 0.61, rb: 0.36, Lf: 1.55, Y: 0.95 }, cosmo: { R: 0.6, rb: 0.36, Lf: 1.5, Y: 0.95 }, foglietto: { R: 0.55, rb: 0.13, Lf: 1.5, Y: 0.92 } };
 // quanto è grosso il corpo a una distanza z dal centro (il muso verso +z): la testa tonda, il collo che si stringe, poi il corpo
 // che si assottiglia fino a metà verso la coda, che finisce tonda
 function raggioCorpo(F, z) {
@@ -1701,6 +1718,8 @@ function creaAereo(tipo) {
     ruote = [[-0.46, -0.02, 0.15], [0.46, -0.02, 0.15], [0, NASO + 0.12, 0.14]];
   } else if (tipo.id === 'cosmo') {   // la navetta spaziale della Luna (mondi.js)
     ruote = MONDI.cosmo({ corpo, col, ALI, R, Y, NASO, CODA, finestrini, deriva, g });
+  } else if (tipo.id === 'foglietto') {   // l'aereo di carta della Cameretta (mondi.js)
+    ruote = MONDI.foglietto({ corpo, Y, NASO, CODA });
   } else if (tipo.id === 'elio') {   // (27/12) Elio, l'elicottero che guida il video introduttivo: niente ali, il rotore, la trave di coda e i pattini
     const trave = mesh(new THREE.CylinderGeometry(0.13, 0.06, 1.5, 14), PELLE, { padre: corpo, y: Y + 0.05, z: CODA - 0.95 }); trave.rotation.x = Math.PI / 2;
     mesh(new THREE.BoxGeometry(0.07, 0.62, 0.34), col, { padre: corpo, y: Y + 0.3, z: CODA - 1.62 }).rotation.x = -0.35;
@@ -1803,7 +1822,7 @@ function creaAereo(tipo) {
   // la pazienza: una barretta colorata sull'ala, accanto alla carlinga, che si accorcia verso la fusoliera e passa dal verde al rosso
   // (richiesta del 25/12 mattina: prima stava in fondo al fumetto). Gigia ha le ali a freccia: la barretta segue l'ala.
   const SU_ALA = { elio: [0, Y, 0, 0, rAt(0), 0.4], pippo: [0, Y - 0.08, 0.05, 0, rAt(0.05) + 0.06, 0.86], lilla: [0, Y + rAt(0.3) - 0.02, 0.3, 0, rAt(0.3) + 0.07, 0.9],
-                   ondina: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], fiocco: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], saetta: [0.74, Y - 0.15, -0.02, 0.3, -0.42, 0.94], cammilla: [0, Y - 0.1, 0.02, 0, rAt(0.02) + 0.06, 0.86], cosmo: [0, Y - 0.13, -0.55, 0, rAt(-0.55) + 0.05, 0.78], bruno: [0, Y + rAt(0.2) - 0.03, 0.2, 0, rAt(0.2) + 0.06, 0.88], gigia: [0.8, Y - 0.14, -0.15, 0.32, -0.42, 1.0] }[tipo.id];
+                   ondina: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], fiocco: [0, Y + rAt(0.2) - 0.02, 0.2, 0, rAt(0.2) + 0.06, 0.9], saetta: [0.74, Y - 0.15, -0.02, 0.3, -0.42, 0.94], cammilla: [0, Y - 0.1, 0.02, 0, rAt(0.02) + 0.06, 0.86], cosmo: [0, Y - 0.13, -0.55, 0, rAt(-0.55) + 0.05, 0.78], foglietto: [0.14, Y + 0.17, -0.86, 0, 0, 0.8], bruno: [0, Y + rAt(0.2) - 0.03, 0.2, 0, rAt(0.2) + 0.06, 0.88], gigia: [0.8, Y - 0.14, -0.15, 0.32, -0.42, 1.0] }[tipo.id];
   // (27/12: «evidenzia meglio la barra sull'ala, usa un colore anche più vivido») su tutte e due le ali, più spessa, su un binario
   // scuro col bordo bianco (si vede su qualunque colore), e coi colori accesi: verde, giallo, arancio, rosso
   const LB = SU_ALA[5], BARRA = new THREE.MeshBasicMaterial({ color: 0x22dd55 });
@@ -2340,6 +2359,7 @@ class Percorso {
     const L = c[i + 1] - c[i], f = L > 1e-9 ? clamp((s - c[i]) / L, 0, 1) : 0;
     pos.lerpVectors(this.pts[i], this.pts[i + 1], f); dir.subVectors(this.pts[i + 1], this.pts[i]);
   }
+  tempo(s1) { let t = 0; const n = 30, d = (s1 - this.s) / n; if (d <= 0) return 0; for (let i = 0; i < n; i++) t += d / Math.max(this.vel(this.s + d * (i + 0.5)), 0.3); return t; }   // fra quanto arriva al punto s1
   avanza(dt, eventi) {
     const s0 = this.s; this.s = Math.min(this.L, this.s + Math.max(this.vel(this.s), 0.3) * dt);
     for (const k of this.kf) if (k.ev && k.s > s0 && k.s <= this.s) eventi(k.ev);
@@ -2410,10 +2430,23 @@ const nelNodo = (n, io) => G.aerei.find(o => o !== io && (o.nodo === n || o.mira
 const liberaPerAtterrare = p => !OCC[p] && !nelNodo('C' + RUNWAY[p].k) && !RUNWAY[p].via && !IMPR.niente.atterraggi();
 function tempoAlTocco(o) {   // fra quanto tocca terra chi sta atterrando
   if (!o || o.stato !== 'atterra' || o.toccato) return 0;
-  const k = o.p.kf.find(k => k.ev === 'tocca'); return k ? (k.s - o.p.s) / 6.2 : 0;
+  const k = o.p.kf.find(k => k.ev === 'tocca'); return k ? o.p.tempo(k.s) : 0;
+}
+const toccaTerra = P => P.xh + clamp(0.3 * (P.xr - P.xh), 6, 11);   // dove tocca chi atterra
+function rincorsa(P, da) {   // dall'attesa in fondo al raccordo (H) al cielo
+  // si stacca da terra in tempo per passare alto sopra il raccordo a est, dove può esserci un altro aereo
+  const st = Math.max(P.xh + 10, Math.min(P.xh + 24, P.xe - 11.5));
+  return [{ p: da, v: 1.8 }, { p: V(P.xh, 0, P.z), v: 2.2, r: 1.6, ev: 'pista' }, { p: V(P.xh + 3, 0, P.z), v: 3.6 },
+    { p: V(st, 0, P.z), v: 8, r: 3, ev: 'stacca' }, { p: V(st + 10, 4.8, P.z), v: 9, r: 5 }, { p: V(st + 55, 16, P.z), v: 11 }];
+}
+// (31/12) quanto ci mette chi parte ad aver passato il punto dove gli altri toccano terra: dalla pista 3, che è più lontana, quasi dieci
+// secondi. Prima erano otto per tutte, e ogni tanto chi atterrava sulla 3 finiva addosso a chi decollava
+function tempoPerPartire(P) {
+  if (!P.sgombera) { const q = new Percorso(rincorsa(P, punto('H'))), x = toccaTerra(P) + 5, i = q.pts.findIndex(p => p.x > x && Math.abs(p.z - P.z) < 0.5); P.sgombera = Math.max(8, q.tempo(q.cum[i < 0 ? q.cum.length - 1 : i]) + 0.5); }
+  return P.sgombera;
 }
 // si può decollare se nessuno sta decollando e chi atterra è ancora lontano
-const liberaPerDecollare = p => !IMPR.niente.decolli() && !RUNWAY[p].via && (!OCC[p] || tempoAlTocco(OCC[p]) > 8);
+const liberaPerDecollare = p => !IMPR.niente.decolli() && !RUNWAY[p].via && (!OCC[p] || tempoAlTocco(OCC[p]) > tempoPerPartire(RUNWAY[p]));
 /* IL PIANO DI VIAGGIO (28/12: «talvolta alcuni aerei si fondono tra di loro… si piantano e si scontrano»). Prima di muoversi a terra ogni
    aereo sa dove sarà istante per istante, e confronta il suo viaggio con quello di tutti gli altri: parte al primo momento in cui non
    tocca nessuno fino in fondo. Così per strada non si ferma mai nessuno, e nessuno passa attraverso un altro (prima c'erano tante regole
@@ -2463,7 +2496,7 @@ const aTerra = o => o.m.position.y < 0.3 && !o.inPista && o.stato !== 'atterra' 
 let pianoT = -1;
 function pianifica() {   // chi aspetta di partire: in ordine, ognuno prende il primo momento buono
   if (G.t < pianoT + 0.15 && G.t >= pianoT) return; pianoT = G.t;
-  const fila = G.aerei.filter(a => a.tratto && !a.tratto.via && (a.stato === 'rulla' || a.stato === 'decolla'));
+  const fila = G.aerei.filter(a => a.tratto && !a.tratto.via && (a.stato === 'rulla' || a.stato === 'decolla') && (a.tratto.promesso || !IMPR.niente.strade()));   // (mentre passa il robot parte solo chi l'aveva promesso)
   if (!fila.length) return;
   const punti = a => { const o = OCC[a.stato === 'decolla' ? a.da2 : a.da]; return a.tratto.chiesto + 2 * a.restano() - (o && o !== a && o.da && 'RCW'.includes(o.da[0]) ? 12 : 0) - (a.da2 === 'K' ? 30 : 0); };
   for (const a of fila) { if (!a.tratto.promesso) a.tratto.quando = null; a.punti = punti(a); }
@@ -2615,12 +2648,12 @@ class Aereo {
     this.altFum = Math.max(2.7, (this.u.faccia.Y + this.u.faccia.R + this.vest.alto + 0.4) * this.scala);
     this.u.colpo.userData.aereo = this; PICK.push(this.u.colpo);
     this.b = rip ? { ...rip.b } : { scendi: true, sali: true, ...(TEST && Q.has('tutto') ? { pieno: true, officina: true, lavaggio: (giornata(G.giorno).lavaggi || 0) > 0 } : bisogniACaso()) };
-    if (!rip) for (const k of tipo.sempre || []) this.b[k] = true;
+    if (!rip) { for (const k of tipo.sempre || []) this.b[k] = true; for (const k of tipo.mai || []) this.b[k] = false; }
     if (rip) this.smemora = rip.smemora; else if (tipo.smemorato && caso() < 0.5) { const v = ['pieno', 'officina'].filter(k => !this.b[k]); if (v.length) this.smemora = unoDi(v); }   // (Cosmo: quello che per ora non si ricorda)
     const [p0, p1] = tipo.posti; this.pass = rip ? rip.pass : p0 + Math.floor(caso() * (p1 - p0 + 1));
     this.coda = []; this.dest = null; this.cambio = null; this.da = null; this.rotta = []; this.paz = 1; this.umore = ''; this.perso = false; this.finito = false; this.aspettaPosto = null; this.sbuffo = 0; this.parcheggio = null; this.riposa = 0;
     this.nodo = null; this.serv = null; this.t = 0; this.giri = 1.3; this.rollio = 0; this.fermoDa = 0;
-    this.battito = 0; this.prossimoBattito = 1 + caso() * 3; this.rimb = 0; this.balzo = 0; this.no = 0; this.toccato = false; this.inPista = false;
+    this.battito = 0; this.prossimoBattito = 1 + caso() * 3; this.rimb = 0; this.balzo = 0; this.scavalca = 0; this.no = 0; this.toccato = false; this.inPista = false;
     this.timbro = tipo.voce * (0.96 + caso() * 0.08); this.zitto = 0; this.canzone = 0.6;   // ogni aereo ha la voce un filo diversa
     this.pistaVoluta = rip && RUNWAY[rip.pistaVoluta] ? rip.pistaVoluta : null;   // la pista da cui vuoi che parta (se l'hai scelta)
     if (rip) { this.paz = rip.paz; this.finito = !!rip.finito; if (rip.timbro) this.timbro = rip.timbro; }
@@ -2975,7 +3008,7 @@ class Aereo {
     // (27/12 sera) tutto dipende da dov'è la pista: passa alto sopra il raccordo a ovest (lì sotto c'è chi va a decollare), tocca terra
     // poco dopo e si ferma prima del raccordo a est. Più la pista è a sud, più l'avvicinamento è lungo: allora vola più svelto
     const vv = clamp(6.2 + (P.z - 14) * 0.07, 6.2, 9.5);
-    const tocca = P.xh + clamp(0.3 * (P.xr - P.xh), 6, 11), cal = LUNA ? NEG.livelli.calamita || 0 : 0, frena = Math.max(tocca + 1.5, P.xr - (cal > 1 ? 3.6 : 5));   // (cal: la calamita, che lo ferma prima)
+    const tocca = toccaTerra(P), cal = LUNA ? NEG.livelli.calamita || 0 : 0, frena = Math.max(tocca + 1.5, P.xr - (cal > 1 ? 3.6 : 5));   // (cal: la calamita, che lo ferma prima)
     const wps = [
       { p: P0, v: 3.8 }, { p: P0.clone().addScaledVector(d0, 4), v: 5, r: 4 },
       { p: V(P.xh + 3, 7, P.z - 18), v: vv, r: 4 }, { p: V(P.xh - 2.2, 6, P.z - 8), v: vv, r: 4 }, { p: V(P.xh - 1.4, 4.6, P.z), v: 6.2, r: 3.4 },
@@ -3096,6 +3129,11 @@ class Aereo {
     const b = this.u.gobbe; if (b && b.z.some(z => Math.abs(lz - z) < b.r)) y = Math.max(y, b.alto);   // le gobbe di Cammilla
     return y * this.scala;
   }
+  aspirato() {   // (31/12) è passato il robot aspirapolvere: pulito, senza andare al lavaggio. Vero se il lavaggio gli serviva
+    if (this.serv && this.serv.k === 'lavaggio') return false; const serviva = this.b.lavaggio; this.splende();
+    if (serviva) { this.b.lavaggio = false; const b = { ...this.b }; this.coda = this.coda.filter(st => !STAZ[st] || eSosta(st) || faiServizi(st, b).length); this.aggiornaFumetto(); }
+    return serviva;
+  }
   splende() {   // lavato: il fango sparisce e l'aereo luccica
     this.sporca(0);
     const F = FORME[this.tipo.id];
@@ -3149,11 +3187,7 @@ class Aereo {
   }
   partiDallaPista(pid) {   // la pista è libera: entra, prende la rincorsa e vola via
     const P = RUNWAY[pid]; this.pistaDecollo = pid; P.via = this; this.inAttesaPista = false; this.nodo = null; this.mira = null; this.tratto = null;
-    // si stacca da terra in tempo per passare alto sopra il raccordo a est, dove può esserci un altro aereo
-    const st = Math.max(P.xh + 10, Math.min(P.xh + 24, P.xe - 11.5));
-    const wps = [{ p: this.m.position.clone(), v: 1.8 }, { p: V(P.xh, 0, P.z), v: 2.2, r: 1.6, ev: 'pista' }, { p: V(P.xh + 3, 0, P.z), v: 3.6 },
-      { p: V(st, 0, P.z), v: 8, r: 3, ev: 'stacca' }, { p: V(st + 10, 4.8, P.z), v: 9, r: 5 }, { p: V(st + 55, 16, P.z), v: 11 }];
-    this.parti(new Percorso(wps), 'decolla', () => this.sparisci());
+    this.parti(new Percorso(rincorsa(P, this.m.position.clone())), 'decolla', () => this.sparisci());
   }
   vaVia() {   // la pazienza è finita: se ne va arrabbiato verso un altro aeroporto
     const tappa = this.stato === 'cerchio' ? { k: 'pista' } : this.piano().find(x => x.k !== 'sosta') || { k: 'decollo' }, manca = this.fum.querySelector('.manca');   // che cosa aspettava
@@ -3281,7 +3315,7 @@ class Aereo {
       if (aspetta && NEG.livelli.sala) v *= 0.85;
       if (aspetta && eSosta(this.nodo)) v *= PAZ.sosta;
       const conVento = this.stato === 'cerchio' && IMPR.niente.atterraggi();   // non è colpa tua: aspetta più tranquillo
-      if (aspetta && IMPR.niente.decolli()) v *= 0.6;   // neanche il temporale è colpa tua
+      if (aspetta && (IMPR.niente.decolli() || IMPR.niente.strade())) v *= 0.6;   // neanche il temporale è colpa tua, né il robot
       if (conVento) v *= 0.35; else if (this.aspettaPosto) v *= PAZ.occupato;
       if (aspetta && this.ospite) v *= 1.35;   // l'ospite speciale ha fretta
       this.paz = Math.max(0, this.paz - v * dt);
@@ -3324,6 +3358,8 @@ class Aereo {
     if (this.rimb > 0) { this.rimb -= dt; u.corpo.position.y = Math.sin((0.4 - Math.max(this.rimb, 0)) / 0.4 * Math.PI) * 0.12; if (this.rimb <= 0) u.corpo.position.y = 0; }
     // sulla Luna, senza la calamita, tre balzi sempre più piccoli
     if (this.balzo > 0) { this.balzo += dt; const q = altoBalzo(this.balzo); u.corpo.position.y = Math.max(0, q); u.corpo.rotation.x = q < 0 ? 0 : -0.05 * Math.sin(this.balzo * 5); if (q < 0) this.balzo = 0; }
+    // il robot aspirapolvere gli passa sotto: un saltino
+    if (this.scavalca > 0) { this.scavalca = Math.max(0, this.scavalca - dt / 1.1); const q = 1 - this.scavalca; u.corpo.position.y = 4 * q * (1 - q) * 0.95; u.corpo.rotation.x = -0.1 * Math.sin(q * Math.PI * 2); }
     if (u.fiamme) { u.fiamme.visible = m.position.y > 0.05 || this.inPista; u.fiamme.scale.z = 1 + 0.22 * Math.sin(this.t * 43) + 0.12 * Math.sin(this.t * 71); }   // i razzi di Cosmo, accesi solo in volo
     // «no» con la testa quando si sbaglia posto
     if (this.no > 0) { this.no -= dt; u.corpo.rotation.y = Math.sin(this.no * 30) * 0.18 * (this.no / 0.5); if (this.no <= 0) u.corpo.rotation.y = 0; }
@@ -3729,7 +3765,7 @@ const ORDINE_ACQUISTI = [['sosta', 2], ['pista', 2], ['gate', 2], ['pompa', 2], 
   ['gate', 'L2'], ['pompa', 'L2'], ['officina', 'L2'], ['lavaggio', 'L2'], ['gate', 'L3'], ['pompa', 'L3'], ['officina', 'L3'], ['lavaggio', 'L3']];
 // i riscaldatori: in Montagna, dove gela spesso, subito dopo la seconda pista; in Campagna quando il resto c'è quasi tutto
 ORDINE_ACQUISTI.splice(MONTI ? 2 : 11, 0, ['riscaldo', 1]); ORDINE_ACQUISTI.splice(MONTI ? 9 : 14, 0, ['riscaldo', 2]);
-{ const suo = DESERTO ? 'pozzo' : LUNA ? 'calamita' : ''; if (suo) { ORDINE_ACQUISTI.splice(3, 0, [suo, 1]); ORDINE_ACQUISTI.splice(10, 0, [suo, 2]); } }
+{ const suo = DESERTO ? 'pozzo' : LUNA ? 'calamita' : CAMERETTA ? 'pile' : ''; if (suo) { ORDINE_ACQUISTI.splice(3, 0, [suo, 1]); ORDINE_ACQUISTI.splice(10, 0, [suo, 2]); } }
 // (27/12, a tarda sera: «se vedi che il gioco si fa difficile per un principiante suggerisci il prossimo acquisto») quanti secondi hanno
 // aspettato gli aerei, in questa giornata, per ogni tipo di posto: dove c'è più fila c'è l'acquisto che serve di più
 const ATTESE = { pista: 0, gate: 0, pompa: 0, officina: 0, lavaggio: 0, sosta: 0 }, FILA = 12;   // FILA: i secondi da cui conta come una fila vera
@@ -3766,7 +3802,7 @@ function suggerisci(dt) {
   G.flash = 7; G.flashTesto = tr(`Troppa fila per ${PERCHE[c.k]}: `, `Too long a queue for ${PERCHE[c.k]}: `) + (manca <= 0 ? tr(`nel negozio puoi comprare ${c.testo}!`, `the shop has ${c.testo}!`) : tr(`con altri ${manca} TinEuro compri ${c.testo}`, `${manca} more TinEuro buy you ${c.testo}`));
   if (manca <= 0) { INVITO.visto = null; INVITO.detto = c.id; invitoNegozio(); SUONI.suona('moneta', { vol: 0.5, rate: 1.2 }); }
 }
-const SECONDO = { pozzo: tr("la ruota dell'acqua per il pozzo", 'the water wheel for the well'), calamita: tr('la calamita più forte', 'the stronger magnet') };   // il secondo livello di quello che c'è solo in un aeroporto
+const SECONDO = { pozzo: tr("la ruota dell'acqua per il pozzo", 'the water wheel for the well'), calamita: tr('la calamita più forte', 'the stronger magnet'), pile: tr('le pile giganti', 'the giant batteries') };   // il secondo livello di quello che c'è solo in un aeroporto
 const LUOGO_NUOVO = l => ({ id: 'luogo-' + l, luogo: l, prezzo: LUOGHI[l].prezzo, testo: LUOGHI[l].uno });   // un aeroporto da comprare
 function acquistoConsigliato() {
   if (luogoPronto()) return LUOGO_NUOVO(luogoPronto());   // (richiesta del 27/12) un aeroporto nuovo prima di tutto il resto
@@ -3840,7 +3876,7 @@ function consiglio() {
     const v = G.sel === x ? x.scelte().map(n => nome(n)) : []; if (!v.length) return '';
     return x.inViaggio() ? x.nome + tr(' va ', ' is going ') + nome(x.meta(), 1) + tr(' · per cambiare o prenotare tocca ', ' · to change or book, tap ') + elenco(v) : tr('Prenota la prossima tappa di ', 'Book the next stop for ') + x.nome + tr(': tocca ', ': tap ') + elenco(v);
   };
-  if (VETRINA) t = Q.get('vetrina') === 'umori' ? tr('Gli umori: contento, aspetta, impaziente, arrabbiato', 'The moods: happy, waiting, impatient, angry') : Q.get('vetrina') === 'tipi' ? tr('Gli aeroplanini: Pippo, Lilla, Bruno, Gigia, Ondina, Fiocco, Saetta, Cammilla e Cosmo', 'The little planes: Pippo, Lilla, Bruno, Gigia, Ondina, Fiocco, Saetta, Cammilla and Cosmo') : tr('La vetrina dei travestimenti', 'The costume parade');
+  if (VETRINA) t = Q.get('vetrina') === 'umori' ? tr('Gli umori: contento, aspetta, impaziente, arrabbiato', 'The moods: happy, waiting, impatient, angry') : Q.get('vetrina') === 'tipi' ? tr('Gli aeroplanini: Pippo, Lilla, Bruno, Gigia, Ondina, Fiocco, Saetta, Cammilla, Cosmo e Foglietto', 'The little planes: Pippo, Lilla, Bruno, Gigia, Ondina, Fiocco, Saetta, Cammilla, Cosmo and Foglietto') : tr('La vetrina dei travestimenti', 'The costume parade');
   else if (PAN.m === 1 || PAN.p > 0.3) t = tr('Trascina per guardarti intorno, tocca per tornare a giocare', 'Drag to look around, tap to go back to the game');
   else if (G.flash > 0) t = G.flashTesto;
   else if (G.sel && G.sel === a && prossimaTappa(a)) t = prossimaTappa(a);
@@ -3900,7 +3936,8 @@ const MUSICHE = {
   monti: [['montagna-4', tr('Carillon', 'Music box')], ['montagna-5', tr('Il pinguino', 'The penguin')]],
   citta: [['altri-1', tr('Città', 'City')], ['altri-2', tr('Anni Sessanta', 'The Sixties')]],
   deserto: [['oasi-1', tr('Carovana', 'Caravan')], ['oasi-2', tr('Tè alla menta', 'Mint tea')]],
-  luna: [['luna-1', tr('Valzer delle stelle', 'Waltz of the stars')], ['luna-2', tr('Passo leggero', 'Light steps')]]
+  luna: [['luna-1', tr('Valzer delle stelle', 'Waltz of the stars')], ['luna-2', tr('Passo leggero', 'Light steps')]],
+  cameretta: [['cameretta-1', tr('Filastrocca', 'Nursery rhyme')], ['cameretta-2', tr('Soldatini', 'Toy soldiers')]]
 };
 const QUALE = 'aeroportino.musica.' + LUOGO, unaMusica = Q.get('musica') && Q.get('musica') !== 'si' ? Q.get('musica') : '';
 let quale = 0; try { quale = localStorage.getItem(QUALE) === '1' ? 1 : 0; } catch (e) { }
@@ -3931,7 +3968,7 @@ const NOVITA = EN ? [['gate', 'one more gate: the terminal gets longer'], ['pomp
   ['officine', "un'officina in più"], ['lavaggi', "l'hangar del lavaggio: gli aerei sporchi, grigi di polvere e con gli schizzi di fango, si lavano lì (come pieno e officina, fra lo scendere e il salire)"],
   ['soste', 'una piazzola di sosta in più']];
 // (27/12 pomeriggio) la foto del posto col nome grande, sulla scheda d'inizio e su «Bentornato»: si vede subito in quale aeroporto si è
-const FOTO_QUI = () => `<div class="foto-qui"><img src="cartoline/${{ campagna: 'campagna', mare: 'isola', monti: 'montagna', citta: 'citta', deserto: 'oasi', luna: 'luna' }[LUOGO]}.jpg" data-c="${LUOGO}" alt=""><b>${QUI.nome}</b></div>`;
+const FOTO_QUI = () => `<div class="foto-qui"><img src="cartoline/${{ campagna: 'campagna', mare: 'isola', monti: 'montagna', citta: 'citta', deserto: 'oasi', luna: 'luna', cameretta: 'cameretta' }[LUOGO]}.jpg" data-c="${LUOGO}" alt=""><b>${QUI.nome}</b></div>`;
 function carta(titolo, righe, bottoni, tipo = '', disegno = tipo) {
   SUONI.smetti();
   $('giorno').dataset.tipo = tipo;
@@ -4026,7 +4063,7 @@ function sceltaTipo(cfg) {   // il primo aereo della giornata è il personaggio 
 
 /* ---------------- il negozio: si spendono le monete, in ogni momento ---------------- */
 const MONETA = '<svg class="moneta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2b632" stroke="#c98a12" stroke-width="2"/><path d="M7.900 7.700h8.200M12 7.700v9.300M9.300 11.300h5.400M9.300 13.900h5.400" stroke="#9a6608" stroke-width="1.700" fill="none" stroke-linecap="round"/></svg>';
-const ICONA_MERCE = { pista: ICONE.pista, calamita: '<svg viewBox="0 0 24 24"><path d="M4.500 3.500v8a7.500 7.500 0 0 0 15 0v-8" fill="none" stroke="#e8483e" stroke-width="5"/><path d="M2 3h5v4H2zM17 3h5v4h-5z" fill="#f4f2fb" stroke="#8b87a6" stroke-width=".9"/><path d="M10 3.500l2.500 1.800-1.500 1.200 2.500 2" stroke="#f2b632" stroke-width="1.600" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>', pozzo: '<svg viewBox="0 0 24 24"><path d="M3 9.500L12 3l9 6.500z" fill="#cf7a52"/><path d="M5.500 9v7M18.500 9v7M5.500 11.500h13" stroke="#8a5d36" stroke-width="1.800" fill="none"/><path d="M12 11.500v2.500" stroke="#2b2a28" stroke-width="1.200"/><path d="M10 13.600h4l-.600 3h-2.800z" fill="#4f9fd0"/><path d="M3.500 16h17v5.500h-17z" fill="#d9b98a" stroke="#a67c4c" stroke-width="1.200"/><path d="M3.500 18.700h17M9 16v2.700M15 16v2.700M12 18.700v2.800M6.500 18.700v2.800M17.500 18.700v2.800" stroke="#a67c4c" stroke-width="1"/></svg>', riscaldo: '<svg viewBox="0 0 24 24"><rect x="2.500" y="14.500" width="19" height="6.500" rx="2.200" fill="#4d5660"/><rect x="5" y="16.600" width="14" height="2.300" rx="1.100" fill="#ff8a2e"/><path d="M6.500 12q-2-2.200 0-4.500t0-4.500M12 12q-2-2.200 0-4.500t0-4.500M17.500 12q-2-2.200 0-4.500t0-4.500" fill="none" stroke="#e0483c" stroke-width="2" stroke-linecap="round"/></svg>', gate: ICONE.scendi, pompa: ICONE.pieno, officina: ICONE.officina, lavaggio: ICONE.lavaggio, sosta: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill="none" stroke="#2b2a28" stroke-width="2"/><path d="M10 16.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" stroke="#2b2a28" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>', sala: '<svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v11.5" stroke="#2b2a28" stroke-width="2" fill="none" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.8" ry="2.2" fill="#2b2a28"/><ellipse cx="16.6" cy="15.1" rx="2.8" ry="2.2" fill="#2b2a28"/></svg>' };
+const ICONA_MERCE = { pista: ICONE.pista, pile: '<svg viewBox="0 0 24 24"><rect x="9.300" y="1.500" width="5.400" height="3" rx=".800" fill="#b9bcc6"/><rect x="6" y="3.800" width="12" height="18.700" rx="2.200" fill="#3b3d46"/><path d="M6 10.500V6a2.200 2.200 0 0 1 2.200-2.200h7.600A2.200 2.200 0 0 1 18 6v4.500z" fill="#e39a4b"/><path d="M10 7.200h4M12 5.200v4" stroke="#fff" stroke-width="1.500" stroke-linecap="round"/><path d="M13.300 11.700l-4 5.200h2.600l-1.200 4 4.200-5.400h-2.700z" fill="#ffd94a"/></svg>', calamita: '<svg viewBox="0 0 24 24"><path d="M4.500 3.500v8a7.500 7.500 0 0 0 15 0v-8" fill="none" stroke="#e8483e" stroke-width="5"/><path d="M2 3h5v4H2zM17 3h5v4h-5z" fill="#f4f2fb" stroke="#8b87a6" stroke-width=".9"/><path d="M10 3.500l2.500 1.800-1.500 1.200 2.500 2" stroke="#f2b632" stroke-width="1.600" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>', pozzo: '<svg viewBox="0 0 24 24"><path d="M3 9.500L12 3l9 6.500z" fill="#cf7a52"/><path d="M5.500 9v7M18.500 9v7M5.500 11.500h13" stroke="#8a5d36" stroke-width="1.800" fill="none"/><path d="M12 11.500v2.500" stroke="#2b2a28" stroke-width="1.200"/><path d="M10 13.600h4l-.600 3h-2.800z" fill="#4f9fd0"/><path d="M3.500 16h17v5.500h-17z" fill="#d9b98a" stroke="#a67c4c" stroke-width="1.200"/><path d="M3.500 18.700h17M9 16v2.700M15 16v2.700M12 18.700v2.800M6.500 18.700v2.800M17.500 18.700v2.800" stroke="#a67c4c" stroke-width="1"/></svg>', riscaldo: '<svg viewBox="0 0 24 24"><rect x="2.500" y="14.500" width="19" height="6.500" rx="2.200" fill="#4d5660"/><rect x="5" y="16.600" width="14" height="2.300" rx="1.100" fill="#ff8a2e"/><path d="M6.500 12q-2-2.200 0-4.500t0-4.500M12 12q-2-2.200 0-4.500t0-4.500M17.500 12q-2-2.200 0-4.500t0-4.500" fill="none" stroke="#e0483c" stroke-width="2" stroke-linecap="round"/></svg>', gate: ICONE.scendi, pompa: ICONE.pieno, officina: ICONE.officina, lavaggio: ICONE.lavaggio, sosta: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill="none" stroke="#2b2a28" stroke-width="2"/><path d="M10 16.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" stroke="#2b2a28" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>', sala: '<svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v11.5" stroke="#2b2a28" stroke-width="2" fill="none" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.8" ry="2.2" fill="#2b2a28"/><ellipse cx="16.6" cy="15.1" rx="2.8" ry="2.2" fill="#2b2a28"/></svg>' };
 const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="#2b2a28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICONA_BELLI = {
   aiuole: SVG('<path d="M12 12.5V21M12 18c-2.6 0-4.2-1.4-4.7-3.4 2.6 0 4.2 1.4 4.7 3.4z"/><circle cx="12" cy="7.6" r="1.6" fill="#2b2a28"/><circle cx="12" cy="4.2" r="1.7"/><circle cx="15.3" cy="6.6" r="1.7"/><circle cx="14" cy="10.4" r="1.7"/><circle cx="10" cy="10.4" r="1.7"/><circle cx="8.7" cy="6.6" r="1.7"/>'),
@@ -4037,6 +4074,7 @@ const ICONA_BELLI = {
 
 };
 const ICONA_LUOGHI = {
+  cameretta: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.300" fill="#b9deee"/><circle cx="6.300" cy="6.800" r="3" fill="#b9834f"/><circle cx="17.700" cy="6.800" r="3" fill="#b9834f"/><circle cx="6.300" cy="6.900" r="1.500" fill="#e8c698"/><circle cx="17.700" cy="6.900" r="1.500" fill="#e8c698"/><ellipse cx="12" cy="12" rx="7.600" ry="6.900" fill="#b9834f"/><ellipse cx="12" cy="14.600" rx="3.700" ry="2.900" fill="#e8c698"/><circle cx="8.900" cy="10.800" r="1.100" fill="#2b2a28"/><circle cx="15.100" cy="10.800" r="1.100" fill="#2b2a28"/><ellipse cx="12" cy="13.200" rx="1.300" ry=".900" fill="#4a3524"/><path d="M10.400 15q1.600 1.500 3.200 0" stroke="#4a3524" stroke-width=".900" fill="none" stroke-linecap="round"/><path d="M12 19.700l-4.200-2v4zM12 19.700l4.200-2v4z" fill="#e8534a"/><circle cx="12" cy="19.700" r="1.200" fill="#f7c93e"/></svg>',
   luna: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.300" fill="#2b2d55"/><circle cx="6" cy="6.500" r=".900" fill="#ffe88a"/><circle cx="18.500" cy="4.800" r=".700" fill="#fff"/><circle cx="19.800" cy="10" r=".900" fill="#ffe88a"/><path d="M1.700 16.500q10-5.500 20.600 0A11.300 11.300 0 0 1 1.700 16.500z" fill="#cfccdf"/><ellipse cx="7.500" cy="18" rx="2.300" ry=".900" fill="#a09cb8"/><ellipse cx="16.500" cy="19" rx="1.700" ry=".700" fill="#a09cb8"/><path d="M12 2.500q3.300 3 3.300 7.500v4.500H8.700V10q0-4.500 3.300-7.500z" fill="#fff"/><path d="M12 2.500q1.900 1.700 2.700 4H9.300q.8-2.300 2.700-4z" fill="#e8483e"/><circle cx="12" cy="9.500" r="1.500" fill="#7f8ff0"/><path d="M8.700 11.500L6 15.500h2.700zM15.300 11.500l2.700 4h-2.700z" fill="#e8483e"/><path d="M10 14.500h4l-2 3.500z" fill="#f2a33c"/></svg>',
   deserto: '<svg viewBox="0 0 24 24"><circle cx="17.800" cy="5.300" r="3" fill="#f2a33c"/><path d="M0.800 16q6-6.500 12-2.500t10.400-1.500v9.500H.800z" fill="#edc584"/><path d="M.800 18.500q7-4 13-1t9.400-1v5.500H.800z" fill="#dda765"/><ellipse cx="8.500" cy="19.300" rx="5.200" ry="1.500" fill="#4fb8c9"/><path d="M7.800 18.500q-.300-4 1-8" stroke="#a8784f" stroke-width="1.700" fill="none"/><path d="M8.800 10.500q-4-2.300-6 1M8.800 10.500q-2-3.800-5.300-3.300M8.800 10.500q3.500-2.800 6 .800M8.800 10.500q1.300-3.700 4.300-4" stroke="#4fa85c" stroke-width="1.900" fill="none" stroke-linecap="round"/></svg>',
   campagna: '<svg viewBox="0 0 24 24"><circle cx="17.5" cy="6" r="3" fill="#f2c94c"/><path d="M1.500 17q5-6 10.500-3.500T22.500 13v8.500h-21z" fill="#8cc46c"/><path d="M6 16.500V11" stroke="#a8784f" stroke-width="1.600"/><ellipse cx="6" cy="8.300" rx="2.200" ry="4.300" fill="#5f9a61"/></svg>',
@@ -4095,7 +4133,7 @@ function apriNegozio(poi) {   // poi(cambiato): dove si torna con «Fatto»; cam
     const cons = acquistoUtile() || (inCima ? null : acquistoConsigliato());   // il prossimo acquisto consigliato, con la sua etichetta
     for (const m of MERCE) {
       if (m.k === 'riscaldo' && !QUI.imprevisti.ghiaccio) continue;   // all'Isola non gela mai
-      if (m.k === 'pozzo' && !DESERTO || m.k === 'calamita' && !LUNA) continue;
+      if (m.k === 'pozzo' && !DESERTO || m.k === 'calamita' && !LUNA || m.k === 'pile' && !CAMERETTA) continue;
       const l = NEG.livelli[m.k], conta = m.k in MAX_POSTI, q = conta ? quanti(m.k) : 0, mx = conta ? MAX_POSTI[m.k] : 0;
       let cosa, prezzo = 0, fermo = '', fai = null;
       if (m.k === 'riscaldo' && !gelaQui()) { cosa = tr(`servono dalla giornata ${QUI.imprevisti.ghiaccio}, quando arriva il ghiaccio`, `you need them from day ${QUI.imprevisti.ghiaccio}, when the ice comes`); fermo = tr('Più avanti', 'Later'); }
@@ -4280,7 +4318,7 @@ function vetrina() {
   const tn = Number(Q.get('t') || 0), solo = Q.get('solo'), quale = Q.get('vetrina');
   const lista = quale === 'umori'
     ? ['contento', 'aspetta', 'impaziente', 'arrabbiato'].map(u => ({ t: TRAVESTIMENTI[tn], umore: u, scritta: u }))
-    : quale === 'tipi' ? Object.values(TIPI).map((tp, i) => ({ tipo: tp, t: TRAVESTIMENTI[[0, 10, 3, 6, 11, 4, 8, 2, 1][i]], umore: 'contento', scritta: tp.nome }))
+    : quale === 'tipi' ? Object.values(TIPI).map((tp, i) => ({ tipo: tp, t: TRAVESTIMENTI[[0, 10, 3, 6, 11, 4, 8, 2, 1, 5][i]], umore: 'contento', scritta: tp.nome }))
     : solo !== null ? [{ t: TRAVESTIMENTI[Number(solo)], umore: 'contento', scritta: EN ? TRAVESTIMENTI[Number(solo)].nomeEn : TRAVESTIMENTI[Number(solo)].nome }]
     : TRAVESTIMENTI.map(t => ({ t, umore: 'contento', scritta: EN ? t.nomeEn : t.nome }));
   const col = Math.min(quale === null || quale === '' ? 6 : quale === 'tipi' ? 10 : 4, lista.length), righe = Math.ceil(lista.length / col), passoX = quale === 'tipi' ? 8.4 : 6.4, passoZ = 7.8;
@@ -4333,7 +4371,7 @@ function giro(ora) {
   }
   if (TEST && !Q.has('mano')) { autopilota(); IMPR.autopilota(); }   // (con «mano» nella prova si gioca a mano: serve a provare i tocchi)
   if ((traSalva -= dtReale) <= 0) { traSalva = 4; if (!G.pausa) salvaPartita(); }   // si salva da sola ogni 4 secondi di gioco
-  if (dt > 0) { pianifica(); scambi(); }
+  if (dt > 0) { pianifica(); if (!IMPR.niente.strade()) scambi(); }
   for (const a of [...G.aerei]) a.aggiorna(dt);
   // nel panorama si vede oltre il bordo da cui gli aerei entrano ed escono: lì rimpiccioliscono, come chi si perde in lontananza
   for (const a of G.aerei) if (PAN.p > 0 || a.piccolo) {
@@ -4451,7 +4489,7 @@ if (TEST) window.addEventListener('error', e => { document.title = 'TEST KO ' + 
 
 /* ---------------- gli imprevisti (27/12): vedi imprevisti.js ---------------- */
 const IMPR = creaImprevisti({ THREE, V, clamp, tr, TEST, Q, VETRINA, G, OCC, STAZ, RUNWAY, PISTE, CENTRO, scena, camera, tela, strato, mesh, goccia, MAT_LUCE, MAT_SPRUZZO, sole, emisfero, SUONI,
-  semeCasuale, nome, carta, giornata, raggioGiro: () => RAGGIO, base: { sole: sole.intensity, emisfero: emisfero.intensity }, luogo: QUI, mare: MARE, caldo: () => NEG.livelli.riscaldo || 0, scaldaPista, vistaIntera: () => ZOOM.base || camera, lontano: () => PAN.p > 0 && PAN.L ? PAN.L.cam : null, disegno: d => { $('g-disegno').innerHTML = d; }, creaCammello: p => creaCammello(p), recinto: () => OASI.recinto, insabbia, MONDI });
+  semeCasuale, nome, carta, giornata, raggioGiro: () => RAGGIO, base: { sole: sole.intensity, emisfero: emisfero.intensity }, luogo: QUI, mare: MARE, caldo: () => NEG.livelli.riscaldo || 0, scaldaPista, vistaIntera: () => ZOOM.base || camera, lontano: () => PAN.p > 0 && PAN.L ? PAN.L.cam : null, disegno: d => { $('g-disegno').innerHTML = d; }, creaCammello: p => creaCammello(p), recinto: () => OASI.recinto, insabbia, MONDI, vie: () => ({ z: VIE.slice(), xc: NODI.U0[0] }) });
 
 /* ---------------- si parte ---------------- */
 G.giorno = Math.max(1, Number(Q.get('giorno')) || Number(localStorage.getItem(SALVA)) || 1);
@@ -4470,7 +4508,7 @@ const ICONE_AIUTO = {
   tocca: `<svg viewBox="-13 -3 38 38">${MANO}</svg>`,
   segnalino: '<svg viewBox="0 0 24 24"><circle cx="12" cy="9.5" r="7.5" fill="#f2b632"/><path d="M12 5.6v6.4M9.4 9.6 12 12.3l2.6-2.7" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 16.4h6L12 21z" fill="#f2b632"/></svg>',
   scegli: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="10" ry="6.5" fill="none" stroke="#f2b632" stroke-width="2"/><rect x="3.5" y="11" width="17" height="3.4" rx="1.7" fill="#d9d1c2"/><circle cx="12" cy="12" r="4.6" fill="#f4c542"/><circle cx="10.5" cy="11.3" r=".9" fill="#2b2a28"/><circle cx="13.5" cy="11.3" r=".9" fill="#2b2a28"/></svg>',
-  isola: ICONA_LUOGHI.mare, montagna: ICONA_LUOGHI.monti, citta: ICONA_LUOGHI.citta, oasi: ICONA_LUOGHI.deserto, luna: ICONA_LUOGHI.luna, imprevisti: ICONE_IMP.temporale,
+  isola: ICONA_LUOGHI.mare, montagna: ICONA_LUOGHI.monti, citta: ICONA_LUOGHI.citta, oasi: ICONA_LUOGHI.deserto, luna: ICONA_LUOGHI.luna, cameretta: ICONA_LUOGHI.cameretta, imprevisti: ICONE_IMP.temporale,
   pista: ICONE.pista, decollo: ICONE.decollo, sosta: ICONE.sosta, lavaggio: ICONE.lavaggio, ordine: ICONE.scendi,
   zoom: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#2b2a28" stroke-width="2.2"/><path d="M15.4 15.4l5.2 5.2M7.6 10.5h5.8M10.5 7.6v5.8" stroke="#2b2a28" stroke-width="2.2" stroke-linecap="round"/></svg>',
   fumetto: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12" rx="6" fill="#fff" stroke="#2b2a28" stroke-width="1.6"/><path d="M10 15.6l2 3.4 2-3.4" fill="#fff" stroke="#2b2a28" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8" cy="10" r="2" fill="#e0606f"/><circle cx="12" cy="10" r="2" fill="#5ea7d8"/><circle cx="16" cy="10" r="2" fill="#3a9c74"/></svg>',
@@ -4498,5 +4536,5 @@ if (primaVolta || Q.has('tutorial')) apriGuida(primaVolta, Math.max(0, (Number(Q
 // la manina: la prima giornata, finché non ha fatto il suo lavoro (per provarla: ?manina)
 if ((G.giorno === 1 && !TEST && !VETRINA && !localStorage.getItem('aeroportino.manina')) || Q.has('manina')) avviaManina();
 requestAnimationFrame(giro);
-window.GIOCO = { MIR, VOLO, arrivo: () => ARRIVO, IMPR, ATTESE, AIUTO, acquistoUtile, acquistoConsigliato, disposizione: () => DISP, ZOOM, PAN, IN_VETRINA, MANINA: () => MANINA, apriGuida, avviaManina, NODI, ARCHI, aggiornaConti, quanti, INVITO, PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
+window.GIOCO = { tempoAlTocco, tempoPerPartire, MIR, VOLO, arrivo: () => ARRIVO, IMPR, ATTESE, AIUTO, acquistoUtile, acquistoConsigliato, disposizione: () => DISP, ZOOM, PAN, IN_VETRINA, MANINA: () => MANINA, apriGuida, avviaManina, NODI, ARCHI, aggiornaConti, quanti, INVITO, PUNTI_TERRA, PUNTI_CIELO, ALTI, G, NEG, apriNegozio, colpisci, puntoAlBordo, fotografa, salvaPartita, leggiPartita, riprendiPartita, mostraPausa, scena, camera, renderer, OCC, STAZ, RUNWAY, PISTE, TIPI, comanda, adatta, THREE, TRAVESTIMENTI, mettiUmore, iniziaGiornata, fineGiornata, Aereo, FOLLA, PEDONI,
   persone: () => ({ folla: { ...FOLLA }, pedoni: PEDONI.length, auto: PARCHEGGIO ? PARCHEGGIO.mobili.filter(m => m.attiva).length : -1, finestre: TERM ? TERM.finestre.length : -1, officine: Object.values(OFFICINE).map(o => +o.att.toFixed(2)) }) };
